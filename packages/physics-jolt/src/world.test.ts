@@ -12,8 +12,10 @@ import {
   createContactRecord,
   createPhysicsWorld,
   type BodyArgs,
+  type CharacterStepMotion,
   type ContactRecord,
   type PhysicsWorld,
+  type PhysicsWorldOptions,
 } from './world.js';
 
 /** Layer bits used across the suite. */
@@ -38,10 +40,11 @@ afterEach(() => {
 /**
  * Create a world that is disposed when the test ends.
  *
+ * @param options Physics options to override.
  * @returns A fresh world.
  */
-function makeWorld(): PhysicsWorld {
-  const world = createPhysicsWorld(jolt, { gravity: [0, -9.81, 0], maxBodies: 256 });
+function makeWorld(options: PhysicsWorldOptions = {}): PhysicsWorld {
+  const world = createPhysicsWorld(jolt, { gravity: [0, -9.81, 0], maxBodies: 256, ...options });
   live.push(world);
   return world;
 }
@@ -122,10 +125,221 @@ describe('loadJolt', () => {
     expect(await loadJolt()).toBe(jolt);
   });
 
+  it('hands the loaded module to a caller that names no url, whatever url it came from', async () => {
+    // A package that only builds shapes does not know where the page got the wasm from.
+    expect(await loadJolt({})).toBe(jolt);
+  });
+
   it('refuses a second, different wasm url', () => {
     expect(() => loadJolt({ wasmUrl: 'https://example.invalid/jolt.wasm' })).toThrow(
       /refusing to load a second Jolt module/,
     );
+  });
+});
+
+describe('a body that starts asleep', () => {
+  it('stays exactly where it was put until something touches it', () => {
+    const world = makeWorld();
+    addFloor(world);
+    // Two boxes put a hand's width above the floor: one asleep, one not.
+    world.addBody(body({ id: 2, position: [0, 0.6, 0], flags: { asleep: true } }));
+    world.addBody(body({ id: 3, position: [3, 0.6, 0] }));
+    const pose = new Float32Array(7);
+    for (let i = 0; i < 60; i += 1) world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    expect(pose[1]).toBeCloseTo(0.6, 5);
+    world.readBodyPose(3, pose, 0);
+    expect(pose[1]).toBeCloseTo(0.5, 2);
+    // A shove wakes it: it drops onto the floor like any other body.
+    world.applyImpulse(2, [0.5, 0, 0]);
+    for (let i = 0; i < 60; i += 1) world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    expect(pose[1]).toBeCloseTo(0.5, 2);
+    expect(pose[0]).toBeGreaterThan(0);
+  });
+
+  it('can be put back to sleep in mid-air, and stays there', () => {
+    const world = makeWorld();
+    addFloor(world);
+    world.addBody(body({ id: 2, position: [0, 3, 0] }));
+    for (let i = 0; i < 10; i += 1) world.step(1 / 60);
+    world.setTransform(2, [1, 2, 1], [0, 0, 0, 1], true);
+    world.sleep(2);
+    const pose = new Float32Array(7);
+    for (let i = 0; i < 60; i += 1) world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    expect([pose[0], pose[1], pose[2]]).toEqual([1, 2, 1]);
+    // Static bodies and unknown ids are left alone.
+    world.sleep(1);
+    world.sleep(999);
+  });
+});
+
+describe('character step guards', () => {
+  it('defers one hero without disturbing another and preserves the pending jump', () => {
+    const world = makeWorld({ characterStepUp: 0.6 });
+    addFloor(world);
+    for (const [id, z] of [
+      [2, -2],
+      [3, 2],
+    ]) {
+      world.addBody(
+        body({
+          id,
+          shape: 'capsule',
+          dims: [0.35, 0.8],
+          position: [0, 1.2, z],
+          kind: 'character',
+          layer: L_PLAYER,
+        }),
+      );
+    }
+    const dt = 1 / 60;
+    for (let i = 0; i < 30; i += 1) world.step(dt);
+    expect(world.groundState(2)).toBe('on-ground');
+    expect(world.groundState(3)).toBe('on-ground');
+
+    const rows = new Float32Array(BODY_STRIDE * 2);
+    expect(world.readBodies(rows)).toBe(2);
+    const before = rows.slice(0, BODY_STRIDE);
+    const observed = new Map<number, CharacterStepMotion>();
+    const release = world.addCharacterStepGuard?.((motion) => {
+      observed.set(motion.id, { ...motion });
+      return motion.id !== 2;
+    });
+    expect(release).toBeTypeOf('function');
+
+    world.moveCharacter(2, [-3, 5, 1.5]);
+    world.moveCharacter(3, [2, 0, 0]);
+    world.step(dt);
+    for (let i = 0; i < 4; i += 1) {
+      world.moveCharacter(2, [-3, 0, 1.5]);
+      world.step(dt);
+    }
+
+    expect(observed.get(2)).toMatchObject({
+      id: 2,
+      x: 0,
+      z: -2,
+      vx: -3,
+      vz: 1.5,
+      dt,
+      dx: -3 * dt,
+      dy: 5 * dt,
+      dz: 1.5 * dt,
+      radius: 0.35,
+      halfHeight: 0.8,
+      extraDown: 0.65,
+      extraUp: 0.75,
+    });
+    expect(observed.get(3)?.vx).toBe(2);
+    expect(world.readBodies(rows)).toBe(2);
+    expect(rows.slice(0, BODY_STRIDE)).toEqual(before);
+    expect(rows[BODY_STRIDE + 1]).toBeGreaterThan(0);
+
+    release?.();
+    release?.();
+    world.step(dt);
+    expect(world.readBodies(rows)).toBe(2);
+    expect(rows[1]).toBeLessThan(before[1]);
+    expect(rows[2]).toBeGreaterThan(before[2]);
+    expect(rows[3]).toBeGreaterThan(before[3]);
+    expect(rows[9]).toBeGreaterThan(0);
+  });
+});
+
+describe('how high a walker steps', () => {
+  /**
+   * Walk a character at a 0.3 m kerb for two seconds and say how high it ended.
+   *
+   * @param characterStepUp The world's option, or undefined for the default.
+   * @returns The height of the character's middle.
+   */
+  function climb(characterStepUp: number | undefined): number {
+    const world = createPhysicsWorld(jolt, {
+      gravity: [0, -9.81, 0],
+      maxBodies: 64,
+      characterStepUp,
+    });
+    live.push(world);
+    addFloor(world);
+    world.addBody(
+      body({
+        id: 2,
+        dims: [1, 0.15, 2],
+        position: [2, 0.15, 0],
+        mass: 0,
+        kind: 'static',
+        layer: L_WORLD,
+      }),
+    );
+    world.addBody(
+      body({
+        id: 100,
+        shape: 'capsule',
+        dims: [0.3, 0.6],
+        position: [0, 0.95, 0],
+        mass: 70,
+        kind: 'character',
+        layer: L_PLAYER,
+      }),
+    );
+    const pose = new Float32Array(7);
+    for (let i = 0; i < 120; i += 1) {
+      world.moveCharacter(100, [1.6, 0, 0]);
+      world.step(1 / 60);
+    }
+    world.readBodyPose(100, pose, 0);
+    return pose[1];
+  }
+
+  it('climbs a 0.3 m kerb by default, and stays on the floor when the world says 0.15', () => {
+    expect(climb(undefined)).toBeGreaterThan(1.1);
+    expect(climb(0.15)).toBeLessThan(1);
+  });
+});
+
+describe('how hard a walker pushes', () => {
+  /**
+   * Walk a character into a 60 kg crate for two seconds and say how far the box went.
+   *
+   * @param characterStrength The world's option, or undefined for the default.
+   * @returns Metres the box moved along x.
+   */
+  function shove(characterStrength: number | undefined): number {
+    const world = createPhysicsWorld(jolt, {
+      gravity: [0, -9.81, 0],
+      maxBodies: 64,
+      characterStrength,
+    });
+    live.push(world);
+    addFloor(world);
+    world.addBody(body({ id: 2, position: [1.2, 0.5, 0], mass: 60, friction: 0.9 }));
+    world.addBody(
+      body({
+        id: 100,
+        shape: 'capsule',
+        dims: [0.3, 0.6],
+        position: [0, 0.95, 0],
+        mass: 70,
+        kind: 'character',
+        layer: L_PLAYER,
+      }),
+    );
+    const pose = new Float32Array(7);
+    for (let i = 0; i < 120; i += 1) {
+      world.moveCharacter(100, [1.6, 0, 0]);
+      world.step(1 / 60);
+    }
+    world.readBodyPose(2, pose, 0);
+    return pose[0] - 1.2;
+  }
+
+  it('stops at a heavy crate by default, and walks it along when the game says so', () => {
+    const light = shove(undefined);
+    const strong = shove(900);
+    expect(light).toBeLessThan(0.3);
+    expect(strong).toBeGreaterThan(1);
   });
 });
 
@@ -411,6 +625,29 @@ describe('characters', () => {
       }),
     );
   }
+
+  it('lists a character taken out of the simulation where it was last put, at rest, and no other', () => {
+    const world = makeWorld();
+    addFloor(world);
+    addCharacter(world);
+    const rows = new Float32Array(BODY_STRIDE * 3);
+    // In the simulation: readBodies has it, the held rows do not.
+    expect(world.readHeldCharacterRows?.(rows, 0)).toBe(0);
+    world.setEnabled(100, false);
+    expect(world.readBodies(rows)).toBe(0);
+    world.setTransform(100, [80, 4, 9], [0, 0, 0, 1], true);
+    // Written after the rows already there (offset 1): id, place, turn, no speed, and 1 as a
+    // character's.
+    expect(world.readHeldCharacterRows?.(rows, 1)).toBe(1);
+    expect(Array.from(rows.subarray(BODY_STRIDE, BODY_STRIDE * 2))).toEqual([
+      100, 80, 4, 9, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+    ]);
+    // No room for a row: none written.
+    expect(world.readHeldCharacterRows?.(new Float32Array(BODY_STRIDE), 1)).toBe(0);
+    world.setEnabled(100, true);
+    expect(world.readHeldCharacterRows?.(rows, 0)).toBe(0);
+    world.dispose();
+  });
 
   it('walks along the desired velocity and stops at a wall', () => {
     const world = makeWorld();
@@ -940,6 +1177,35 @@ describe('commands', () => {
   });
 });
 
+describe('a character taken out of the simulation', () => {
+  it('is no obstacle left standing: a ray passes where it stood, and meets it again once it is back', () => {
+    const world = makeWorld();
+    addFloor(world);
+    world.addBody(
+      body({
+        id: 100,
+        shape: 'capsule',
+        dims: [0.3, 0.6],
+        position: [0, 0.95, 0],
+        mass: 70,
+        kind: 'character',
+        layer: L_PLAYER,
+      }),
+    );
+    for (let i = 0; i < 30; i += 1) world.step(1 / 60);
+    // A ray across the character meets it ...
+    expect(world.raycast([-2, 0.9, 0], [1, 0, 0], 4, ALL)?.body).toBe(100);
+    world.setEnabled(100, false);
+    world.step(1 / 60);
+    // ... and passes where it stood once it is out,
+    expect(world.raycast([-2, 0.9, 0], [1, 0, 0], 4, ALL)).toBeNull();
+    world.setEnabled(100, true);
+    world.step(1 / 60);
+    // and meets it again when it is back.
+    expect(world.raycast([-2, 0.9, 0], [1, 0, 0], 4, ALL)?.body).toBe(100);
+  });
+});
+
 describe('masks', () => {
   it('lets a body pass through one it does not mask', () => {
     const world = makeWorld();
@@ -1027,6 +1293,45 @@ describe('mesh shapes', () => {
       meshShapeFromGeometry(jolt, new Float32Array(9), new Uint32Array([0, 1, 9])),
     ).toThrow(/indexes past/);
     expect(() => convexHullFromPoints(jolt, new Float32Array(9))).toThrow(/at least 4 points/);
+  });
+
+  it('builds a convex or mesh body from raw points when given no geometry', () => {
+    const world = makeWorld();
+    addFloor(world);
+    // A unit cube off its own origin, as a model whose origin is its base.
+    const cube = new Float32Array([
+      -0.5, 0, -0.5, 0.5, 0, -0.5, -0.5, 1, -0.5, 0.5, 1, -0.5, -0.5, 0, 0.5, 0.5, 0, 0.5, -0.5, 1,
+      0.5, 0.5, 1, 0.5,
+    ]);
+    world.addBody(body({ id: 2, shape: 'convex', dims: [], position: [3, 0, 0], points: cube }));
+    // Bounds in the body origin's frame, not the centre of mass's, as the wireframe draws them.
+    const bounds = new Float32Array(13);
+    expect(world.readBodyBounds(2, bounds, 0)).toBe(true);
+    expect(bounds[1]).toBeCloseTo(0, 1);
+    expect(bounds[4]).toBeCloseTo(1, 1);
+    // And the body stands where its points say: its top is a metre up.
+    expect(world.raycast([3, 5, 0], [0, -1, 0], 10, ALL)?.py).toBeCloseTo(1, 1);
+
+    const quad = new Float32Array([-2, 0, -2, 2, 0, -2, 2, 0, 2, -2, 0, 2]);
+    world.addBody(
+      body({
+        id: 3,
+        shape: 'mesh',
+        dims: [],
+        mass: 0,
+        kind: 'static',
+        layer: L_WORLD,
+        position: [0, 5, 0],
+        points: quad,
+        indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
+      }),
+    );
+    expect(world.raycast([0, 8, 0], [0, -1, 0], 10, ALL)?.body).toBe(3);
+
+    // The world owns what it built: removing the bodies frees the shapes.
+    world.removeBody(2);
+    world.removeBody(3);
+    expect(world.bodyCount).toBe(1);
   });
 
   it('demands geometry for mesh and convex bodies', () => {
@@ -1229,4 +1534,62 @@ describe('dispose', () => {
     // Allocator bookkeeping moves a little; a leaked world would be megabytes.
     expect(before - after).toBeLessThan(256 * 1024);
   }, 60_000);
+});
+
+describe('XY plane physics', () => {
+  it.each([false, true])('constrains a falling box with lockRotation=%s', (lockRotation) => {
+    const world = makeWorld({ plane: 'xy' });
+    addFloor(world);
+    world.addBody(body({ id: 2, position: [0, 5, 2], flags: { lockRotation } }));
+    // The offset creates angular impulse about X and Z, as well as translation in Z.
+    world.applyImpulse(2, [2, 0, 3], [0, 5.5, 2]);
+    const pose = new Float32Array(7);
+    world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    if (!lockRotation) expect(Math.abs(pose[5])).toBeGreaterThan(1e-4);
+    for (let i = 1; i < 120; i += 1) world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    expect(pose[0]).toBeGreaterThan(0.1);
+    expect(pose[1]).toBeLessThan(1);
+    expect(Math.abs(pose[2] - 2)).toBeLessThan(1e-4);
+    expect(Math.abs(pose[3])).toBeLessThan(1e-4);
+    expect(Math.abs(pose[4])).toBeLessThan(1e-4);
+    if (lockRotation) {
+      expect(Math.abs(pose[5])).toBeLessThan(1e-4);
+      expect(Math.abs(pose[6])).toBeCloseTo(1, 4);
+    }
+  });
+
+  it('allows the same off-axis impulse to move a 3D box in Z', () => {
+    const world = makeWorld();
+    addFloor(world);
+    world.addBody(body({ id: 2, position: [0, 5, 2] }));
+    world.applyImpulse(2, [2, 0, 3], [0, 5.5, 2]);
+    for (let i = 0; i < 120; i += 1) world.step(1 / 60);
+    const pose = new Float32Array(7);
+    world.readBodyPose(2, pose, 0);
+    expect(Math.abs(pose[2] - 2)).toBeGreaterThan(0.1);
+  });
+
+  it('holds a character at its creation Z despite desired Z velocity', () => {
+    const world = makeWorld({ plane: 'xy' });
+    addFloor(world);
+    world.addBody(
+      body({ id: 2, kind: 'character', shape: 'capsule', dims: [0.3, 0.5], position: [0, 2, 2] }),
+    );
+    world.moveCharacter(2, [1, 0, 3]);
+    const pose = new Float32Array(7);
+    for (let i = 0; i < 120; i += 1) {
+      world.step(1 / 60);
+      world.readBodyPose(2, pose, 0);
+      expect(Math.abs(pose[2] - 2)).toBeLessThan(1e-4);
+    }
+    expect(pose[0]).toBeGreaterThan(1);
+    expect(pose[1]).toBeLessThan(2);
+    // CharacterVirtual can also be displaced outside the desired-velocity path.
+    world.setTransform(2, [pose[0], pose[1], 5], [0, 0, 0, 1]);
+    world.step(1 / 60);
+    world.readBodyPose(2, pose, 0);
+    expect(Math.abs(pose[2] - 2)).toBeLessThan(1e-4);
+  });
 });

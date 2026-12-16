@@ -3,7 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { bundleConfigSource, entrySource, newestMtime, sdkAliases } from './guestBuild.js';
+import {
+  bundleConfigSource,
+  entrySource,
+  newestMtime,
+  resolveToolchain,
+  sdkAliases,
+} from './guestBuild.js';
 import { toPosix } from './paths.js';
 
 const scratch = toPosix(mkdtempSync(join(tmpdir(), 'aos-cli-')));
@@ -24,6 +30,14 @@ describe('entrySource', () => {
     );
     expect(source).toContain("import definition from '../src/game';");
     expect(source).toContain('export const game = createGuestExports(definition);');
+  });
+
+  it('keeps describe-only authored modules lazy and never creates a running guest', () => {
+    const source = entrySource('/game/.work', '/sdk/entry.ts', '/game/describe.ts', true, true);
+    expect(source).toContain("const json = require('../describe').describeSettings();");
+    expect(source).toContain('snapshot() { return description; }');
+    expect(source).not.toContain('createGuestExports');
+    expect(source).not.toContain('import definition');
   });
 
   it('never emits a backslash, whatever it is given', () => {
@@ -103,5 +117,36 @@ describe('newestMtime', () => {
     const file = `${scratch}/a.txt`;
     writeFileSync(file, 'x', 'utf8');
     expect(newestMtime(file)).toBeGreaterThan(0);
+  });
+});
+
+describe('installed scoped SDK', () => {
+  it('resolves the published entry, WIT, and both SDK import names without an umbrella', () => {
+    const game = `${scratch}/scoped-game`;
+    const sdk = `${game}/node_modules/@gameable/sdk`;
+    mkdirSync(`${sdk}/dist/wit`, { recursive: true });
+    writeFileSync(`${game}/package.json`, '{}');
+    writeFileSync(
+      `${sdk}/package.json`,
+      JSON.stringify({
+        name: '@gameable/sdk',
+        exports: {
+          '.': { types: './dist/index.d.ts', import: './dist/index.js' },
+          './prelude': { import: './dist/prelude.js' },
+          './package.json': './package.json',
+        },
+      }),
+    );
+    writeFileSync(`${sdk}/dist/wit/entry.js`, '');
+    writeFileSync(`${sdk}/dist/wit/world.wit`, '');
+    const toolchain = resolveToolchain(game);
+    expect(toolchain.sdkDir).toBe(sdk);
+    expect(toolchain.sdkEntry).toBe(`${sdk}/dist/wit/entry.js`);
+    expect(toolchain.wit).toBe(`${sdk}/dist/wit`);
+    expect(sdkAliases(sdk)).toMatchObject({
+      gameable: `${sdk}/dist/index.js`,
+      '@gameable/sdk': `${sdk}/dist/index.js`,
+      'gameable/sdk/prelude': `${sdk}/dist/prelude.js`,
+    });
   });
 });

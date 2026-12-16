@@ -1,7 +1,7 @@
 /**
  * Test doubles for the client loop's inputs: a `NetService` the test fills
  * by hand, and a `RoomConnection` whose server side the test speaks for.
- * Not exported from the package.
+ * Available through `gameable/net/testing`.
  */
 import type { Command } from '@gameable/sdk';
 
@@ -55,6 +55,7 @@ export class ScriptedNet implements NetService {
   room: string | null = null;
   closeReason = '';
   lastWarning = '';
+  look: string | undefined;
   localPlayer = -1;
   localEntity = 0;
   players: readonly PlayerSummary[] = [];
@@ -127,6 +128,9 @@ export class ScriptedNet implements NetService {
     if (this.state !== 'joined') return false;
     this.inputs.push(seq);
     return true;
+  }
+  setLook(look: string | undefined): void {
+    this.look = look;
   }
   ping(): void {}
   start(): void {

@@ -48,6 +48,7 @@ export class ContactReader {
       target.entityA = entityOfBody(source.a);
       target.entityB = entityOfBody(source.b);
       target.phase = source.phase;
+      target.overlap = source.overlap;
       target.point.x = source.px;
       target.point.y = source.py;
       target.point.z = source.pz;

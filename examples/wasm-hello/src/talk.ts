@@ -28,8 +28,8 @@ export function createTalkHost(
   const player = createSpeechPlayer(
     audio.context,
     {
-      subtitle(text) {
-        if (text) ui.message(config.name, text);
+      subtitle(text, continuation) {
+        if (text && !continuation) ui.message(config.name, text);
       },
       expression(weights) {
         characters.setExpression(1, 'arkit52', weights);

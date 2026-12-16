@@ -4,8 +4,6 @@
  *
  * Lives in its own module so pure-logic consumers can read the canonical channel
  * order without pulling in anything else.
- *
- * Ported from aos-threejs-poc/src/lib/arkitNames.js @ cdd63b10
  */
 export const ARKIT_NAMES: string[] = [
   'EyeBlinkLeft',

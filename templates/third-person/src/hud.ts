@@ -16,9 +16,9 @@
  */
 import type { GameContext } from 'gameable';
 
-import { eachActor, type Actor } from './systems/actors';
+import { eachPlayer, type PlayerView } from './systems/players';
 import { dialogueFor, PHASE_QUESTION } from './systems/dialogue';
-import { interactFor, questState } from './systems/interact';
+import { inventory, questFor, questState } from './systems/quest';
 import { SeatStore } from './systems/seats';
 
 /** The values one HUD last drew. */
@@ -98,7 +98,7 @@ export function resetHud(): void {
  * @returns Nothing.
  */
 export function updateHud(ctx: GameContext): void {
-  eachActor(ctx, drawFor);
+  eachPlayer(ctx, drawFor);
 }
 
 /**
@@ -108,11 +108,11 @@ export function updateHud(ctx: GameContext): void {
  * @param who The player.
  * @returns Nothing.
  */
-function drawFor(ctx: GameContext, who: Actor): void {
+function drawFor(ctx: GameContext, who: PlayerView): void {
   const mirror = mirrors.of(who);
   const dialogueState = dialogueFor(who);
-  const { seat, pocket } = interactFor(who);
-  const keys = pocket.keys;
+  const seat = questFor(who);
+  const keys = inventory.count(who.id, 'key');
   const prompt = dialogueState.active ? '' : seat.prompt;
   const state = who.motion;
   const speaker = dialogueState.speaker;
@@ -130,9 +130,8 @@ function drawFor(ctx: GameContext, who: Actor): void {
     phase === mirror.phase &&
     notice === mirror.notice &&
     message === mirror.message
-  ) {
+  )
     return;
-  }
   mirror.keys = keys;
   mirror.prompt = prompt;
   mirror.state = state;

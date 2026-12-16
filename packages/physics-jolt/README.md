@@ -44,7 +44,7 @@ import { physics } from 'gameable/physics';
 
 const engine = await createEngine({
   canvas,
-  manifest: '/assets/assets.json',
+  manifest: 'assets/assets.json',
   modules: [physics({ gravity: [0, -9.81, 0] })],
 });
 
@@ -93,7 +93,7 @@ if (hit) console.log(`shot body ${String(hit.body)} at ${hit.distance.toFixed(2)
 
 - `physics(options?)` — the `EngineModule` factory. `id: 'physics'`, `order: 0`,
   `fixedUpdate` steps the world and then fires `physics:stepped`. Options:
-  `gravity`, `maxBodies`, `layers`, `substeps`, `maxContactsPerStep`, `wasmUrl`.
+  `gravity`, `maxBodies`, `layers`, `substeps`, `maxContactsPerStep`, `solver`, `maxJoints`, `wasmUrl`.
 - `service.debugWireframe(scene | null)` — attach or detach the line view.
 - `'physics:stepped'` — engine event, one `PhysicsSteppedEvent` per fixed step,
   fired the moment body state is post-step. The payload is reused; never retain
@@ -115,10 +115,74 @@ if (hit) console.log(`shot body ${String(hit.body)} at ${hit.distance.toFixed(2)
   the bodies that asked (`flags.reportContacts`, plus `flags.reportStay` for
   `stay`).
 - `raycast`, `raycastBatch`, `overlapSphere`, `overlapSphereInto` — the only
-  synchronous host imports. Batch stride in 7, out 9.
+  synchronous ray queries. Shape queries and joint readback are synchronous too. Batch stride in 7, out 9.
 - `bodyCount`, `movingBodyCount`, `revision`, `bodyIds()`, `readBodyBounds()`,
   `readBodyPose()` — for debug views and for sizing a read.
+- `createRagdoll(spec)` — parts as bodies joined by swing-twist joints on this
+  world: `place`, `kinematic` / `moveKinematic`, `drive`, `impulse`, `readPose`;
+  `ragdollPartOf(id)` names the part a query landed on.
 - `dispose()` — frees every Jolt object.
+
+**Solver and joints**
+
+- `solver: { velocitySteps?, positionSteps? }` configures Jolt once at creation.
+  Values are rounded and clamped to 1..32 and 1..16; omitted fields keep 10/2.
+  Lower settings such as 4/1 trade stack and joint stability for throughput.
+- `addJoint(args): boolean` creates `fixed`, `point`, `hinge`, `slider`,
+  `distance` or `six-dof` joints with world-space anchors and axes. `bodyB: null`
+  uses Jolt's fixed-to-world body. Limits use metres and radians; absent bounds
+  or `min > max` means unrestricted, except distance without limits keeps its
+  initial length as a rigid rod. Distance uses `anchorB` for its second end.
+  Hinge/slider/distance limits accept `spring: { frequency, damping }` (Hz and
+  damping ratio; 0 Hz is rigid). Hinge/slider accept `maxFriction` (N·m / N).
+  Six-dof `axes` contains tx, ty, tz, rx, ry, rz, each free, locked or limited.
+- `maxJoints` defaults to 1024. Duplicate ids, unknown bodies and capacity
+  overflow return false and warn once per cause. Id storage is a Map.
+- `setJointMotor(id, axis, mode, target, maxForce): boolean` drives hinge/slider
+  axis 0 or six-dof axes 0..5 in `off`, `velocity` or `position` mode. Targets
+  use m/s or rad/s for velocity, metres or radians for position. `maxForce: 0`
+  selects the default 100 N or N·m; pass a larger explicit limit for heavy
+  bodies. Motors wake both bodies.
+- `jointValue(id, axis?): number | null` reads hinge angle, slider position,
+  distance length or a six-dof coordinate. Unknown, fixed and point return null.
+- `removeJoint(id)`, `hasJoint(id)`, `jointIds()` manage the registry. Removing
+  a body first destroys its joints; disposing the world destroys all joints.
+  Connected bodies still collide according to their layers and masks.
+
+**Shape queries**
+
+- `castShape(shape, position, rotation, direction, maxDistance, mask)` returns
+  the closest `RayHit`; distance is how far the shape travels. The hit instance
+  is shared with raycast, so copy retained values.
+- `overlapShapeInto(shape, position, rotation, mask, out)` writes deduplicated
+  body ids nearest first and returns required capacity, like `overlapSphereInto`.
+- `QueryShape` supports box half-extents, sphere radius, and capsule/cylinder
+  radius plus half-height, all in metres. Rotations are xyzw quaternions.
+  Queries share raycast filtering and host-owned part-id mapping. Up to 32
+  dimension combinations are cached and released on disposal. Repeated queries
+  reuse cached shapes, cast data, filters and collectors.
+
+```ts
+world.addJoint({
+  id: 1,
+  kind: 'hinge',
+  bodyA: 2,
+  bodyB: null,
+  anchor: [0, 5, 0],
+  axis: [0, 1, 0],
+  min: -1,
+  max: 1,
+});
+world.setJointMotor(1, 0, 'position', 0.8, 20);
+const cast = world.castShape(
+  { kind: 'sphere', radius: 0.25 },
+  [0, 3, 0],
+  [0, 0, 0, 1],
+  [0, -1, 0],
+  10,
+  0xffff,
+);
+```
 
 **Shapes**
 

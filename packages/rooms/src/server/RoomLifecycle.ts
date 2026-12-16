@@ -40,10 +40,16 @@ export class RoomLifecycle {
    * @param sessionId The Colyseus session.
    * @param name The seat's name.
    * @param identity Who the player is, when the room resolved it.
+   * @param look The player's public character URL.
    */
-  join(sessionId: string, name: unknown, identity: PlayerIdentity | null = null): void {
+  join(
+    sessionId: string,
+    name: unknown,
+    identity: PlayerIdentity | null = null,
+    look?: unknown,
+  ): void {
     const joined = this.failure.run('onJoin', () => {
-      this.parts()?.seating.join(sessionId, name, identity);
+      this.parts()?.seating.join(sessionId, name, identity, look);
     });
     if (joined) void this.listing.publish();
   }

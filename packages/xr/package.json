@@ -1,0 +1,36 @@
+{
+  "name": "@gameable/xr",
+  "version": "0.2.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Headsets and phones' camera views: the Enter VR and View in your room buttons, the session, head tracking, controllers and taps onto the game's input, placing the scene on a real floor or table, the test readout.",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "gameable-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./support": {
+      "gameable-source": "./src/support.ts",
+      "types": "./dist/support.d.ts",
+      "import": "./dist/support.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "peerDependencies": {
+    "@gameable/core": "^0.2.0",
+    "three": ">=0.186.0 <0.187.0"
+  },
+  "devDependencies": {
+    "@gameable/core": "0.2.0"
+  },
+  "private": true
+}

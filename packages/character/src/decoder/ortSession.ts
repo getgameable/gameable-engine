@@ -4,8 +4,7 @@
 // can drive the whole decoder lifecycle with a fake runtime — real ONNX parity is an
 // end-to-end concern, not a unit one.
 //
-// Ported from aos-threejs-poc/src/lib/ortSession.js @ cdd63b10, minus
-// `hasWebGpuAdapter` / `resolveProviders`: nothing here may call
+// There is no `hasWebGpuAdapter` / `resolveProviders`: nothing here may call
 // `navigator.gpu.requestAdapter()` (the renderer owns the device), and the provider
 // order now follows from whether `attachOrtDevice` succeeded rather than from a URL
 // flag.

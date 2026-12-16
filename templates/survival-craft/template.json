@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "survival-craft",
+  "title": "Ember Clearing",
+  "description": "Gather, craft, build and survive five nights at a forest camp.",
+  "genres": ["survival", "crafting", "sandbox"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "survival",
+    "crafting",
+    "forest",
+    "nights",
+    "gather",
+    "resources",
+    "campfire",
+    "warmth",
+    "wood",
+    "stone",
+    "recipes",
+    "tools",
+    "food",
+    "walls",
+    "creatures",
+    "shelter",
+    "fuel",
+    "camp",
+    "building"
+  ],
+  "examplePrompts": [
+    "Survive nights in a forest by gathering wood and keeping a campfire burning.",
+    "Gather resources, craft tools and food, and build walls around a camp.",
+    "Make a solo survival crafting game with hunger and night creatures."
+  ],
+  "limits": [
+    "Solo finite clearing; default five nights, tune rules in src/game.ts.",
+    "Version 1 JSON game data in browser localStorage under survival-craft:saveVersion:1; corrupt/old records start fresh. Normal gameplay construction recreates placed walls, physics and navigation. Effect pulse and AI path timers restart; HUD saves have up to one second of lag.",
+    "Grid sockets around one camp, finite resources and simple nocturnal creatures.",
+    "No JSON settings are editable; custom assets and host UI require page changes.",
+    "Third-person demo; first-person forest raids, PvP raiding, creature capture and worker automation require extensions."
+  ],
+  "notSupported": [
+    "Creature capture, companions or automated workers",
+    "Open-world streaming, multiplayer or persistent servers",
+    "Technology trees, farming or unlimited freeform construction",
+    "Generic player parity with the template-specific host page"
+  ]
+}

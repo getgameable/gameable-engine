@@ -11,7 +11,7 @@ import { loadJolt, meshShapeFromGeometry, type PhysicsService } from 'gameable/p
 
 import manifestDocument from './assets.json';
 
-// The placeholder pack ships inside `gameable/placeholder`. `?url`
+// The placeholder pack ships inside `gameable/assets`. `?url`
 // hands the bundler the file, so it is copied into `dist/` with a hashed name
 // — the one thing a bare path in `assets.json` cannot do for you.
 import arenaUrl from 'gameable/assets/arena.spz?url';
@@ -79,7 +79,7 @@ const GNM_PACK_URL = `${import.meta.env.BASE_URL}generated/myra_head.e64.aosrig`
  * bundler minted.
  *
  * Everything else is left alone: drop your own files in `public/` and write
- * their path — `"/models/hero.glb"` — straight into `src/assets.json`.
+ * their path — `"models/hero.glb"` — straight into `src/assets.json`.
  *
  * @param gnmMode `?gnm=1`: the guide wears the GNM pack in `public/generated/`.
  * @returns The manifest, validated.
@@ -134,14 +134,17 @@ export function buildManifest(gnmMode = false): AssetManifest {
  *
  * @param world The physics service.
  * @param id The body id; {@link PAGE_ENVIRONMENT_BODY} by default.
+ * @param url The baked collider's address; the arena's by default. A level's
+ *   `place` brings its own, from its manifest entry's `collider.src`.
  * @returns Resolves once the body is in the world.
  */
 export async function addEnvironmentCollider(
   world: PhysicsService,
   id = PAGE_ENVIRONMENT_BODY,
+  url: string = colliderUrl,
 ): Promise<void> {
-  const response = await fetch(colliderUrl);
-  if (!response.ok) throw new Error(`collider ${colliderUrl}: HTTP ${String(response.status)}`);
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`collider ${url}: HTTP ${String(response.status)}`);
   const mesh = parseCollider(await response.arrayBuffer());
   const jolt = await loadJolt({ wasmUrl: joltWasmUrl });
   const shape = meshShapeFromGeometry(jolt, mesh.positions, mesh.indices);

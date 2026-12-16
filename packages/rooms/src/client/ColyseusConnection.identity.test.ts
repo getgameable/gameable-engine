@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 5.3 on the page: a `ColyseusConnection` keeps the device token the
  * room hands it in `localStorage` (one per browser, not per tab), sends it

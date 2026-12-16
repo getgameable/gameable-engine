@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gameable Engine — Reading Monster</title>
+    <style>
+      :root {
+        --canvas: #141519;
+        --text: #f2f2f4;
+        --pink: #ff7ab8;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--canvas);
+        color: var(--text);
+      }
+      /* the canvas is exactly the size the address asks for, at the page's top left, pixel ratio 1 */
+      #canvas {
+        position: fixed;
+        left: 0;
+        top: 0;
+        display: block;
+      }
+      #stats {
+        position: fixed;
+        right: 12px;
+        bottom: 12px;
+        padding: 6px 8px;
+        background: rgba(0, 0, 0, 0.55);
+        color: #9fe8ff;
+        font: 12px/1.4 var(--mono);
+        white-space: pre;
+        pointer-events: none;
+      }
+      #error {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        color: var(--pink);
+        font: 12px/1.4 var(--mono);
+        white-space: pre-wrap;
+        display: none;
+      }
+      #error.visible {
+        display: block;
+      }
+      /* the picture's id and title, and what he is doing, inside the picture */
+      #label {
+        position: fixed;
+        left: 16px;
+        top: 14px;
+        font:
+          600 26px/1.25 system-ui,
+          'Segoe UI',
+          sans-serif;
+        color: #3b2a1c;
+        pointer-events: none;
+      }
+      #caption {
+        position: fixed;
+        left: 16px;
+        font:
+          500 24px/1.25 system-ui,
+          'Segoe UI',
+          sans-serif;
+        color: #3b2a1c;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <div id="label"></div>
+    <div id="caption"></div>
+    <div id="stats">booting…</div>
+    <div id="error"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

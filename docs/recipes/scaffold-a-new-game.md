@@ -67,7 +67,7 @@ npx gameable doctor    # 0 failures
 npm run dev             # http://localhost:5173 — walk, shoot, win
 ```
 
-Vite reloads on save. If the game behaves differently under `npm run build`,
+Dev direct reloads keep guest state. If behaviour differs under `npm run build`,
 that is a parity bug in the engine, not a configuration difference — the two
 modes share the same guest runtime and a test hashes both.
 

@@ -59,18 +59,24 @@ export class RoomBadge {
   readonly #copy: HTMLButtonElement | null;
   readonly #friends: HTMLButtonElement | null = null;
   readonly #browse: HTMLButtonElement | null = null;
+  readonly #off: (() => void)[] = [];
+  readonly #style: HTMLElement;
+  #disposed = false;
 
   /**
    * @param document The page's document.
    * @param actions What the buttons do; which are given decides which exist.
    */
   constructor(document: Document, actions: RoomBadgeActions) {
-    if (document.getElementById('aos-room-style') === null) {
-      const style = document.createElement('style');
+    let style = document.getElementById('aos-room-style');
+    if (style === null) {
+      style = document.createElement('style');
       style.id = 'aos-room-style';
       style.textContent = STYLE;
       document.head.append(style);
     }
+    this.#style = style;
+    this.#style.dataset.users = String(Number(this.#style.dataset.users ?? 0) + 1);
     this.element = document.createElement('div');
     this.element.className = 'aos-room';
     this.element.setAttribute('role', 'status');
@@ -118,7 +124,14 @@ export class RoomBadge {
 
   /** Take the badge off the page. */
   dispose(): void {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    for (const off of this.#off) off();
+    this.#off.length = 0;
     this.element.remove();
+    const users = Number(this.#style.dataset.users) - 1;
+    this.#style.dataset.users = String(users);
+    if (users === 0) this.#style.remove();
   }
 
   #part(document: Document, name: string): HTMLElement {
@@ -132,10 +145,12 @@ export class RoomBadge {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
-    button.addEventListener('click', (event) => {
+    const click = (event: MouseEvent): void => {
       event.stopPropagation();
       run();
-    });
+    };
+    button.addEventListener('click', click);
+    this.#off.push(() => { button.removeEventListener('click', click); });
     this.element.append(button);
     return button;
   }

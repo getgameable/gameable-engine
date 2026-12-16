@@ -8,6 +8,7 @@
  */
 import type { WebGPURenderer } from 'three/webgpu';
 
+import { installDiagnostics } from '../diagnostics/store.js';
 import type { FrameStats } from './frameStats.js';
 import { createFrameStats, DEFAULT_SAMPLE_COUNT } from './frameStats.js';
 
@@ -137,6 +138,22 @@ export function createDebugOverlay(options: DebugOverlayOptions): DebugOverlay {
 
   let visible = options.visible ?? true;
   let extra: (() => string) | null = options.extra ?? null;
+  const diagnostics = installDiagnostics();
+  let problems = '';
+  const updateProblems = () => {
+    const entries = diagnostics
+      .list()
+      .filter((e) => e.severity === 'fatal' || e.severity === 'error' || e.severity === 'warning');
+    problems =
+      entries.length === 0
+        ? ''
+        : `\nproblems: ${String(entries.length)} (newest: ${entries[entries.length - 1].code})`;
+  };
+  updateProblems();
+  const unsubscribe = diagnostics.subscribe(() => {
+    updateProblems();
+    if (visible) draw();
+  });
   let lastDraw = Number.NEGATIVE_INFINITY;
   let element: HTMLElement | null = null;
   let onKeyDown: ((event: KeyboardEvent) => void) | null = null;
@@ -168,7 +185,8 @@ export function createDebugOverlay(options: DebugOverlayOptions): DebugOverlay {
       `${options.backendName}  ${stats.fps.toFixed(0)} fps\n` +
       `frame  p50 ${stats.percentile(0.5).toFixed(2)} ms  p95 ${stats.percentile(0.95).toFixed(2)} ms\n` +
       `draw   ${String(render.calls)} calls  ${String(render.triangles)} tris` +
-      (extra === null ? '' : `\n${extra()}`);
+      (extra === null ? '' : `\n${extra()}`) +
+      problems;
   }
 
   const overlay: DebugOverlay = {
@@ -207,6 +225,7 @@ export function createDebugOverlay(options: DebugOverlayOptions): DebugOverlay {
     },
 
     dispose() {
+      unsubscribe();
       if (onKeyDown !== null) window.removeEventListener('keydown', onKeyDown);
       onKeyDown = null;
       element?.remove();

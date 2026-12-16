@@ -19,7 +19,7 @@ import { chooseRoom, roomMode, type ChosenRoom } from 'gameable/net/page';
 import type { InPageAuthority } from 'gameable/net/solo';
 import { DEFAULT_MAX_ENTITIES, type GameDefinition } from 'gameable';
 import type { EngineAdapterHandle, GameSlot, Sandbox } from 'gameable/host';
-import { listPublicRooms } from 'gameable/host/features';
+import { listPublicRooms } from 'gameable/rooms/features';
 
 import { GAME_NAME } from './session';
 
@@ -42,7 +42,8 @@ export function chooseOnlineRoom(
 ): Promise<OnlineRoom> {
   return chooseRoom(roomMode(location.search), {
     game: GAME_NAME,
-    name: 'You',
+    // No name: the room seats a guest as `Player N` and a signed-in player by
+    // their studio name, so two guests never both show as "You".
     startSolo: async () => (await import('./solo')).startSolo(definition, seed, warn),
   });
 }

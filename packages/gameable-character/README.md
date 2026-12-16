@@ -51,11 +51,17 @@ renderer.setAnimationLoop((time) => {
 ## API
 
 `loadGameableCharacter(renderer, url, options?)` resolves to a character with `object3D`,
+`measures` (as drawn: the eyes, the head's top, the crown, the hips, the stature, the width) and `scale`,
 `clips`, `clip`, `play(name, { fade?, loop? })`, `setExpression('arkit52', weights)` (weights
-clamped to 0..1), `lookAt(target | null, { head?, eyes? })`, `setTint`, `setExposure`, `castShadow`,
+clamped to 0..1), `lookAt(target | null, { head?, eyes? })`, `setTint`, `setExposure`, `castShadow`, `setBonePose(pose | null)` (your own
+pose on the body each frame: named bones' rotations and the hips, written after the clips and the aim),
 `update(dt, camera)` and `dispose()`. Options: `clip`, `tint`, `exposure`, `castShadow`,
-`mouth`, `onProgress`, `fetch`, `signal`, `attachPass`, `allowWebGL` (default true: draws on the WebGL2 fallback),
-`allowSoftwareRenderer` (default false). `isSoftwareRenderer(renderer)` tells a GPU-less browser apart.
+`height` (the character's real height, metres: drawn at it, `scale` = height over the exported stature),
+`mouth`, `onProgress`, `fetch`, `signal`, `attachPass`, `lighting` (default false: reads each point's surface
+direction, for a shared cloud's `setLighting`), `allowWebGL` (default true: draws on the WebGL2 fallback),
+`allowSoftwareRenderer` (default false, or true when the page sets `globalThis.__gameableAllowSoftwareRenderer = true`,
+which a headless capture browser does; `pageAllowsSoftwareRenderer()` reads it). `isSoftwareRenderer(renderer)` tells a
+GPU-less browser apart.
 `attachManualPass(renderer, scene)` is for an app that drives the pass itself. Failures throw
 `GameableCharacterError` with `code` `webgpu-required`, `renderer-not-ready`, `load-failed` or
 `software-renderer`.
@@ -63,7 +69,7 @@ clamped to 0..1), `lookAt(target | null, { head?, eyes? })`, `setTint`, `setExpo
 
 ## Credit
 
-Show a credit with the character: the words "I made this with Gameable", linking to
+Show a credit with the character: the words "Made with Gameable", linking to
 https://app.gameable.com/.
 
 ## Gotchas

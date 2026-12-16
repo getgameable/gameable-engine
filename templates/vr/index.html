@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Your VR room</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <canvas aria-label="Your character's interactive room"></canvas>
+    <div id="overlay">
+      <aside>
+        <b>Your room</b>
+        <p id="status" role="status">Loading your character…</p>
+        <details>
+          <summary>Controls</summary>
+          <p>
+            Headset: left stick forward to aim an arc, release to teleport. Right stick: snap turn.
+            Either grip: grab, release to throw. Trigger: press. Grip and pull: lever. A/X: menu,
+            B/Y: leave.
+          </p>
+          <p>
+            Laptop: WASD, mouse look (drag if unlocked), E use, hold G grab, release to throw, R
+            restart. Gamepad: left stick move, right stick look, A use, LT grab, Y restart.
+          </p>
+          <p>
+            Phone: thumb sticks move/look; USE, hold GRAB then release to throw. View in your room:
+            tap floor to place, tap the button or lever. Two fingers resize and turn.
+          </p>
+        </details>
+        <button id="play">Play</button><button id="restart">Restart room</button>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

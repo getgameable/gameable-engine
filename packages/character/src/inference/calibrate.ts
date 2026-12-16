@@ -17,7 +17,6 @@
 // Both fold into the lift's ONE vert-transform pass:
 // `v' = v·M + offset + corr[i]`.
 //
-// Ported from aos-threejs-poc/src/ogs/graph/nodes/OGSBranch.ts @ cdd63b10
 // (`fitSimilarityRows`, `meanRadius` and the residual verdict).
 
 /** A similarity in the row-vector convention `v' = v·lin + offset`. */

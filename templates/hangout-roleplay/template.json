@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "id": "hangout-roleplay",
+  "title": "Tideglass Commons",
+  "description": "A solo seaside social space with jobs, fishing, outfits and a companion.",
+  "genres": [
+    "roleplay",
+    "social",
+    "sandbox",
+    "simulation",
+    "fashion",
+    "creative",
+    "fishing",
+    "exploration"
+  ],
+  "camera": ["third-person", "orbit"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio", "voice"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "hangout",
+    "town",
+    "houses",
+    "jobs",
+    "family",
+    "avatar customization",
+    "pets",
+    "care tasks",
+    "outfits",
+    "wardrobe",
+    "runway",
+    "voting",
+    "theme",
+    "cast",
+    "shake",
+    "reel",
+    "rods",
+    "bait",
+    "bestiary"
+  ],
+  "examplePrompts": [
+    "Walk around a seaside roleplay town and take a job.",
+    "Adopt a companion, feed it and choose an outfit.",
+    "Cast at the pier, reel fish and sell your collection."
+  ],
+  "limits": [
+    "Solo seaside demo; no property claims, vehicles, pet breeding/trading, runway judging or boats.",
+    "Save version 1 is a local JSON game-data record; corrupt or incompatible records start fresh. No cross-device or account storage.",
+    "Inherited Visit host and character lookup; custom assets require host changes."
+  ],
+  "notSupported": [
+    "Multiplayer without adapting the script",
+    "Competitive fashion voting and timed contests",
+    "Full reference-game economies, vehicles, trading or world events"
+  ],
+  "exclude": ["tests", "AGENTS.md"]
+}

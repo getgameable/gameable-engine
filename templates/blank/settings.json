@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "name": "Blank game",
+  "features": {},
+  "world": { "gravity": -9.81, "maxEntities": 256 },
+  "physics": { "gravity": [0, -9.81, 0] },
+  "maxPlayers": 1,
+  "sendHz": 20
+}

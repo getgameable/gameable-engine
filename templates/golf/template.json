@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "golf",
+  "title": "Lantern Links",
+  "description": "Aim, charge and putt across nine original mini-golf holes against three CPU golfers.",
+  "genres": ["sports", "golf", "party"],
+  "camera": ["orbit", "third-person"],
+  "input": ["keyboard-mouse"],
+  "multiplayer": { "minSeats": 1, "maxSeats": 1 },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": { "file": "settings.json", "keys": {} },
+  "keywords": [
+    "mini-golf",
+    "putting",
+    "power",
+    "strokes",
+    "par",
+    "holes",
+    "ball collision",
+    "arcade golf",
+    "fairway",
+    "aim",
+    "shot gauge",
+    "sand",
+    "ice",
+    "clubs",
+    "scorecard",
+    "turns"
+  ],
+  "examplePrompts": [
+    "Build a party mini-golf course with putting, power and strokes relative to par.",
+    "Make arcade golf with nine holes, moving obstacles and three CPU rivals.",
+    "Make a golf shot gauge and a scorecard over an original course."
+  ],
+  "limits": [
+    "One human and three CPU golfers; turn-based nine-hole putting only.",
+    "No persistence between visits; each visit starts a fresh course.",
+    "Edit course.json for holes and level.json for obstacles; no JSON settings patches are supported.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Simultaneous online play or 18-hole courses without adaptation",
+    "Speed golf, stamina, battle golf, special shots, spin and motion swings",
+    "Generic player parity with the template-specific host page"
+  ]
+}

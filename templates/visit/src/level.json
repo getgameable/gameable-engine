@@ -1,0 +1,23 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "actors": [
+    {
+      "class": "Visited",
+      "name": "visited",
+      "position": [0, 0, 0],
+      "props": { "character": "char.visit" }
+    },
+    {
+      "class": "PlayerStart",
+      "name": "visitorStart",
+      "position": [0, 0.85, 1]
+    },
+    {
+      "class": "GameMode",
+      "name": "visitMode",
+      "position": [0, 0, 0],
+      "props": { "respawnDelay": -1 }
+    }
+  ]
+}

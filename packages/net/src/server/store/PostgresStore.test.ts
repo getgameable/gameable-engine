@@ -23,7 +23,7 @@ if ('skip' in server) {
 } else {
   const { url } = server;
   // Each test makes a fresh database on the embedded server; CREATE DATABASE on a
-  // busy CI agent took over the 5 s default (Jenkins main #37), so give it room.
+  // busy CI agent took over the 5 s default, so give it room.
   const PG_TEST_MS = 30_000;
 
   beforeAll(async () => {

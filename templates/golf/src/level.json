@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "playerStart",
+      "position": [-2, 3.43, -8],
+      "class": "PlayerStart"
+    },
+    {
+      "name": "crossing",
+      "position": [42, 3.8, 1],
+      "class": "MovingPlatform",
+      "props": {
+        "points": [
+          [-3, 0, 0],
+          [3, 0, 0]
+        ],
+        "seconds": 3,
+        "mode": "pingPong",
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "windmill",
+      "position": [56, 3.8, 1],
+      "class": "GolfWindmill"
+    },
+    {
+      "name": "ramp",
+      "position": [70, 3.5, 0],
+      "class": "JumpPad",
+      "props": {
+        "launch": [0, 4, 6],
+        "asset": "cube-mint"
+      }
+    },
+    {
+      "name": "plate",
+      "position": [84, 3.3, -2],
+      "class": "PressurePlate",
+      "props": {
+        "pressedBy": ["GolfBall"],
+        "holdSeconds": 5
+      }
+    },
+    {
+      "name": "gate",
+      "position": [84, 3.8, 2],
+      "class": "Gate",
+      "props": {
+        "opensWhen": ["plate"],
+        "width": 6,
+        "height": 1,
+        "seconds": 0.5
+      }
+    }
+  ]
+}

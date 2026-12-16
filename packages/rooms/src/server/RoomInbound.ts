@@ -1,8 +1,9 @@
 /**
  * `RoomInbound` — a room's two client channels, wired to the game.
  */
+import { normaliseLook } from '@gameable/net';
 import type { RoomGame } from '@gameable/net/server';
-import { type Client, CloseCode } from '@colyseus/core';
+import { type Client, CloseCode, logger } from '@colyseus/core';
 
 import type { GameableWire } from './GameableWire.js';
 import { createRoomIntake, type RoomIntake } from './RoomIntake.js';
@@ -34,11 +35,13 @@ export class RoomInbound {
    * @param game The game.
    * @param seats The seats.
    * @param wire Builds the `pong` and `error` frames.
+   * @param announce Broadcasts the roster after a look change.
    */
   constructor(
     private readonly game: RoomGame,
     private readonly seats: SeatMap,
     private readonly wire: GameableWire,
+    private readonly announce: () => void = () => undefined,
   ) {}
 
   /**
@@ -63,11 +66,23 @@ export class RoomInbound {
     const now = performance.now();
     seat.lastFrameAt = now;
     const outcome = this.intake.text(seat, bytes, now);
-    if (outcome.kind === 'msg') this.game.message(seat.player.id, outcome.name, outcome.payload);
+    if (outcome.kind === 'look') {
+      const look = normaliseLook(outcome.look);
+      if (outcome.look !== null && look === undefined) {
+        if (!seat.player.lookWarned)
+          logger.warn(`aos room: invalid look for seat ${String(seat.player.id)} (warned once)`);
+        seat.player.lookWarned = true;
+      } else if (seat.player.look !== look) {
+        seat.player.look = look;
+        this.announce();
+      }
+    } else if (outcome.kind === 'msg')
+      this.game.message(seat.player.id, outcome.name, outcome.payload);
     else if (outcome.kind === 'ping') client.raw(this.wire.pong(outcome.at, performance.now()));
     else if (outcome.kind === 'budget' && outcome.verdict === 'tell')
       client.raw(this.wire.error('budget'));
-    else if (outcome.kind === 'budget' && outcome.verdict === 'close') this.drop(client, seat, false);
+    else if (outcome.kind === 'budget' && outcome.verdict === 'close')
+      this.drop(client, seat, false);
   }
 
   /**
@@ -89,6 +104,7 @@ export class RoomInbound {
  * @param game The game.
  * @param seats The seats.
  * @param wire Builds the `pong` and `error` frames.
+ * @param announce Broadcasts the current roster after a look change.
  * @returns The inbound side.
  *
  * @example
@@ -98,6 +114,11 @@ export class RoomInbound {
  * const inbound = createRoomInbound(game, createSeatMap(), createAosWire());
  * ```
  */
-export function createRoomInbound(game: RoomGame, seats: SeatMap, wire: GameableWire): RoomInbound {
-  return new RoomInbound(game, seats, wire);
+export function createRoomInbound(
+  game: RoomGame,
+  seats: SeatMap,
+  wire: GameableWire,
+  announce?: () => void,
+): RoomInbound {
+  return new RoomInbound(game, seats, wire, announce);
 }

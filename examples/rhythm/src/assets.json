@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "song", "type": "audio", "src": "audio/song.wav", "tags": ["music"] },
+    { "id": "tick", "type": "audio", "src": "audio/tick.wav", "tags": ["sfx"] }
+  ]
+}

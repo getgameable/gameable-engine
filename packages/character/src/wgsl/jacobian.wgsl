@@ -68,4 +68,3 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   jacobians[o + 6u] = r2.x; jacobians[o + 7u] = r2.y; jacobians[o + 8u] = r2.z;
 }
 
-// Ported from aos-threejs-poc/src/ogs/inference/wgsl/jacobian.wgsl @ cdd63b10

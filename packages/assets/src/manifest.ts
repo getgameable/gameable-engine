@@ -6,9 +6,32 @@
  * readable by a person and by a language model, and the engine must not carry a
  * JSON Schema validator into the browser bundle.
  */
+// Explicit .ts keeps deployment tools working under Node type stripping.
+import { GameAddressError, resolveGameAddress as gameUrl } from './address.ts';
+export { gameRoot, setGameRoot, SITE_ROOTS, resolveGameAddress as gameUrl } from './address.ts';
 
-/** What the host should load an entry as. */
-export type AssetType = 'splat' | 'gltf' | 'character' | 'audio';
+import type { emitDiagnostic as emitPageDiagnostic } from './diagnostic.js';
+
+/**
+ * Kept local because deployment tools import this source directly under Node type stripping.
+ *
+ * @param detail The public diagnostic, containing no secrets.
+ */
+function emitDiagnostic(detail: Parameters<typeof emitPageDiagnostic>[0]): void {
+  try {
+    if (typeof globalThis.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      globalThis.dispatchEvent(new CustomEvent('gameable:diagnostic', { detail }));
+    }
+  } catch {
+    // Reporting must never stop the game or replace its original error.
+  }
+}
+
+/**
+ * What the host should load an entry as. `video` is a clip the page plays over
+ * the stage (a cutscene): the host never decodes it itself, a `<video>` does.
+ */
+export type AssetType = 'splat' | 'gltf' | 'character' | 'audio' | 'video';
 
 /** Collision proxy shapes understood by the physics module. */
 export type ColliderShape = 'mesh' | 'box' | 'sphere' | 'capsule' | 'convex-hull' | 'heightfield';
@@ -27,6 +50,19 @@ export type RigBackend = 'orl' | 'gnm' | 'skinned' | 'aosrig-splat';
 
 /** Coordinate space a character's expression vector is expressed in. */
 export type ExpressionSpaceKind = 'arkit52' | 'gnm' | 'gnm68';
+
+/**
+ * How an exported studio character (`aosrig-splat`) is drawn, when the manifest says: the point shape
+ * (`'size-aware'`, the engine's point while small on screen and the studio's once large; `'engine'`, three's own
+ * 2-sigma point; `'studio'`, the studio page's; `'full-opacity'`, the small-point rule alone) and where its colours
+ * add up (`'stored'`, in the file's own space as the studio adds them; `'linear'`, in linear light). Nothing asked
+ * = `'size-aware'` and `'stored'`, the default chosen by eye against the alternatives; a manifest entry overrides
+ * the package's own `look`, and the bridge's `extras` override both.
+ */
+export interface AssetLook {
+  readonly pointShape?: 'engine' | 'studio' | 'full-opacity' | 'size-aware';
+  readonly blend?: 'stored' | 'linear';
+}
 
 /** A three-component vector, as written in the manifest. */
 export type Vec3 = readonly [number, number, number];
@@ -95,22 +131,73 @@ export interface AssetRig {
    * its `clips.json` format), each resolved like `pack`: beside `src`, or absolute.
    */
   readonly clips?: readonly string[];
+  /** How an `aosrig-splat` character is drawn, when the game says (see {@link AssetLook}). */
+  readonly look?: AssetLook;
+  /**
+   * A lighter copy of the same character (`aosrig-splat`: its `character.json`, resolved like
+   * `pack`): drawn first, so the character stands sooner, `src` taking over once it is down,
+   * or all a phone loads. The character bridge's loading order does this by itself.
+   */
+  readonly light?: string;
+  /**
+   * How an `aosrig-splat` character moves: `false` turns the movement system off for this
+   * character (it walks by the clips' blend, as before); a path names its own motion set
+   * (a `soma-motion` file, text or the compact binary), resolved like `pack`, when its
+   * `character.json` does not. Absent: the package's own set if it names one, laid over
+   * the engine's shared set.
+   */
+  readonly motion?: string | false;
+  /**
+   * The character's real height, metres, floor to the crown of its own points (hair and all).
+   * The studio makes every character about 1.75 m tall; a game that knows the person's height
+   * says it here, and the engine draws the character at it: its points, its joints, its
+   * physics body, its shadow and its measures all at that scale. Absent: as exported.
+   */
+  readonly height?: number;
 }
 
 /** One manifest entry. */
 export interface AssetEntry {
-  /** Stable identifier used by game logic. Renaming it is a breaking change. */
+  /** Stable identifier used by game logic. Keep previous names in aliases. */
   readonly id: string;
+  /** Previous ids that continue to resolve to this entry. */
+  readonly aliases?: readonly string[];
   /** What the host should load this as. */
   readonly type: AssetType;
   /** Relative path (resolved against `baseUrl`) or absolute URL. */
   readonly src: string;
+  /** SHA-256 of immutable source bytes, verified before loading. */
+  readonly sha256?: string;
+  /** Leave a remote source live when bundling (explicit opt-out from pinning). */
+  readonly mutable?: boolean;
   /** Free-form labels for grouping and preload policies. */
   readonly tags?: readonly string[];
   /** Static collision proxy. */
   readonly collider?: AssetCollider;
   /** Character rig configuration. Required when `type` is `character`. */
   readonly rig?: AssetRig;
+  /**
+   * A still shown until a video's first frame (a cutscene's poster). Relative
+   * path or absolute URL like `src`. Only on `video` entries.
+   */
+  readonly poster?: string;
+  /**
+   * A splat's baked lighting (a `.light.bin` the bake editor wrote for this very splat),
+   * drawn with it. Relative path or absolute URL like `src`. Only on `splat` entries.
+   */
+  readonly bakedLighting?: string;
+  /**
+   * A splat's shadow sources (a `.shadows.json` the bake editor wrote): where the shadows of
+   * what stands in the place fall from. Relative path or absolute URL like `src`. Only on
+   * `splat` entries.
+   */
+  readonly shadowSources?: string;
+  /**
+   * A splat's light probe grid (a `.probes.json` the bake editor wrote): the light at each place
+   * in it, which characters standing there are lit by. Relative path or absolute URL like
+   * `src`. Only on `splat` entries.
+   */
+  readonly lightProbes?: string;
 }
 
 /** A parsed, validated `assets.json`. */
@@ -121,6 +208,10 @@ export interface AssetManifest {
   readonly baseUrl: string;
   /** Every asset the game can reference. */
   readonly assets: readonly AssetEntry[];
+  /** Extra files to bundle, as globs relative to the manifest folder. */
+  readonly include?: readonly string[];
+  /** Files never bundled, as globs relative to the manifest folder. */
+  readonly exclude?: readonly string[];
 }
 
 /**
@@ -173,7 +264,8 @@ export interface LoadManifestOptions extends ParseManifestOptions {
 
 const ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const ABSOLUTE_URL = /^[a-z][a-z0-9+.-]*:/i;
-const ASSET_TYPES: readonly AssetType[] = ['splat', 'gltf', 'character', 'audio'];
+
+const ASSET_TYPES: readonly AssetType[] = ['splat', 'gltf', 'character', 'audio', 'video'];
 const COLLIDER_SHAPES: readonly ColliderShape[] = [
   'mesh',
   'box',
@@ -417,6 +509,32 @@ function parseExpressionSpace(path: string, value: unknown): ExpressionSpace {
   return Object.freeze(space);
 }
 
+const LOOK_POINT_SHAPES: readonly NonNullable<AssetLook['pointShape']>[] = [
+  'engine',
+  'studio',
+  'full-opacity',
+  'size-aware',
+];
+const LOOK_BLENDS: readonly NonNullable<AssetLook['blend']>[] = ['stored', 'linear'];
+
+/**
+ * Validate a character's look.
+ *
+ * @param path Location of the value.
+ * @param value Raw value.
+ * @returns The validated look.
+ */
+function parseLook(path: string, value: unknown): AssetLook {
+  if (!isRecord(value)) throw new ManifestError(path, 'must be an object');
+  rejectUnknown(path, value, ['pointShape', 'blend']);
+  const look: { pointShape?: AssetLook['pointShape']; blend?: AssetLook['blend'] } = {};
+  if (value.pointShape !== undefined) {
+    look.pointShape = asEnum(`${path}.pointShape`, value.pointShape, LOOK_POINT_SHAPES);
+  }
+  if (value.blend !== undefined) look.blend = asEnum(`${path}.blend`, value.blend, LOOK_BLENDS);
+  return Object.freeze(look);
+}
+
 /**
  * Validate one `rig` object.
  *
@@ -433,6 +551,10 @@ function parseRig(path: string, value: unknown): AssetRig {
     'vertexCount',
     'expressionSpace',
     'clips',
+    'look',
+    'light',
+    'motion',
+    'height',
   ]);
 
   const backend = asEnum(`${path}.backend`, value.backend, RIG_BACKENDS);
@@ -443,6 +565,10 @@ function parseRig(path: string, value: unknown): AssetRig {
     vertexCount?: number;
     expressionSpace?: ExpressionSpace;
     clips?: readonly string[];
+    look?: AssetLook;
+    light?: string;
+    motion?: string | false;
+    height?: number;
   } = { backend };
 
   if (value.pack !== undefined) rig.pack = asString(`${path}.pack`, value.pack);
@@ -457,6 +583,21 @@ function parseRig(path: string, value: unknown): AssetRig {
   }
   if (value.clips !== undefined) {
     rig.clips = asStringArray(`${path}.clips`, value.clips, true);
+  }
+  if (value.look !== undefined) {
+    rig.look = parseLook(`${path}.look`, value.look);
+  }
+  if (value.light !== undefined) rig.light = asString(`${path}.light`, value.light);
+  if (value.motion !== undefined) {
+    if (value.motion === true)
+      throw new ManifestError(`${path}.motion`, 'must be false or the path of a motion set');
+    rig.motion = value.motion === false ? false : asString(`${path}.motion`, value.motion);
+  }
+  if (value.height !== undefined) {
+    const height = asNumber(`${path}.height`, value.height, true);
+    if (height < 0.2 || height > 5)
+      throw new ManifestError(`${path}.height`, 'is metres, between 0.2 and 5');
+    rig.height = height;
   }
 
   if (backend === 'gnm' && rig.pack === undefined) {
@@ -475,7 +616,21 @@ function parseRig(path: string, value: unknown): AssetRig {
  */
 function parseEntry(path: string, value: unknown): AssetEntry {
   if (!isRecord(value)) throw new ManifestError(path, 'must be an object');
-  rejectUnknown(path, value, ['id', 'type', 'src', 'tags', 'collider', 'rig']);
+  rejectUnknown(path, value, [
+    'id',
+    'type',
+    'src',
+    'sha256',
+    'mutable',
+    'tags',
+    'aliases',
+    'collider',
+    'rig',
+    'poster',
+    'bakedLighting',
+    'shadowSources',
+    'lightProbes',
+  ]);
 
   const id = asString(`${path}.id`, value.id);
   if (id.length > 64) throw new ManifestError(`${path}.id`, 'must be at most 64 characters');
@@ -491,21 +646,67 @@ function parseEntry(path: string, value: unknown): AssetEntry {
     id: string;
     type: AssetType;
     src: string;
+    aliases?: readonly string[];
+    sha256?: string;
+    mutable?: boolean;
     tags?: readonly string[];
     collider?: AssetCollider;
     rig?: AssetRig;
+    poster?: string;
+    bakedLighting?: string;
+    shadowSources?: string;
+    lightProbes?: string;
   } = { id, type, src: asString(`${path}.src`, value.src) };
 
+  if (value.aliases !== undefined) {
+    entry.aliases = asStringArray(`${path}.aliases`, value.aliases, true);
+    for (const alias of entry.aliases) {
+      if (alias.length > 64 || !ID_PATTERN.test(alias))
+        throw new ManifestError(`${path}.aliases`, `invalid asset id "${alias}"`);
+    }
+  }
+  if (value.sha256 !== undefined) {
+    if (typeof value.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(value.sha256))
+      throw new ManifestError(`${path}.sha256`, 'must be a lowercase SHA-256 digest');
+    entry.sha256 = value.sha256;
+  }
+  if (value.mutable !== undefined) {
+    if (typeof value.mutable !== 'boolean')
+      throw new ManifestError(`${path}.mutable`, 'must be boolean');
+    entry.mutable = value.mutable;
+  }
   if (value.tags !== undefined) entry.tags = asStringArray(`${path}.tags`, value.tags, true);
   if (value.collider !== undefined)
     entry.collider = parseCollider(`${path}.collider`, value.collider);
   if (value.rig !== undefined) entry.rig = parseRig(`${path}.rig`, value.rig);
+  if (value.poster !== undefined) entry.poster = asString(`${path}.poster`, value.poster);
+  if (value.bakedLighting !== undefined) {
+    entry.bakedLighting = asString(`${path}.bakedLighting`, value.bakedLighting);
+  }
+  if (value.shadowSources !== undefined) {
+    entry.shadowSources = asString(`${path}.shadowSources`, value.shadowSources);
+  }
+  if (value.lightProbes !== undefined) {
+    entry.lightProbes = asString(`${path}.lightProbes`, value.lightProbes);
+  }
 
   if (type === 'character' && entry.rig === undefined) {
     throw new ManifestError(`${path}.rig`, 'is required when type is "character"');
   }
-  if ((type === 'audio' || type === 'splat') && entry.rig !== undefined) {
+  if ((type === 'audio' || type === 'splat' || type === 'video') && entry.rig !== undefined) {
     throw new ManifestError(`${path}.rig`, `is not allowed when type is "${type}"`);
+  }
+  if (type !== 'video' && entry.poster !== undefined) {
+    throw new ManifestError(`${path}.poster`, `is not allowed when type is "${type}"`);
+  }
+  if (type !== 'splat' && entry.bakedLighting !== undefined) {
+    throw new ManifestError(`${path}.bakedLighting`, `is not allowed when type is "${type}"`);
+  }
+  if (type !== 'splat' && entry.shadowSources !== undefined) {
+    throw new ManifestError(`${path}.shadowSources`, `is not allowed when type is "${type}"`);
+  }
+  if (type !== 'splat' && entry.lightProbes !== undefined) {
+    throw new ManifestError(`${path}.lightProbes`, `is not allowed when type is "${type}"`);
   }
 
   return Object.freeze(entry);
@@ -527,7 +728,7 @@ function parseEntry(path: string, value: unknown): AssetEntry {
  *
  * const manifest = parseManifest({
  *   version: 1,
- *   baseUrl: '/assets/',
+ *   baseUrl: 'assets/',
  *   assets: [{ id: 'arena', type: 'splat', src: 'arena.spz', tags: ['world'] }],
  * });
  * console.log(manifest.assets[0]?.id); // 'arena'
@@ -535,7 +736,7 @@ function parseEntry(path: string, value: unknown): AssetEntry {
  */
 export function parseManifest(json: unknown, options: ParseManifestOptions = {}): AssetManifest {
   if (!isRecord(json)) throw new ManifestError('$', 'manifest must be a JSON object');
-  rejectUnknown('$', json, ['$schema', 'version', 'baseUrl', 'assets']);
+  rejectUnknown('$', json, ['$schema', 'version', 'baseUrl', 'assets', 'include', 'exclude']);
 
   if (json.version !== 1) throw new ManifestError('$.version', 'must be the integer 1');
   if (!Array.isArray(json.assets)) throw new ManifestError('$.assets', 'must be an array');
@@ -549,16 +750,30 @@ export function parseManifest(json: unknown, options: ParseManifestOptions = {})
   const seen = new Set<string>();
   const assets = json.assets.map((raw, i) => {
     const entry = parseEntry(`assets[${String(i)}]`, raw);
-    if (seen.has(entry.id)) {
-      throw new ManifestError(`assets[${String(i)}].id`, `duplicate id "${entry.id}"`);
+    for (const name of [entry.id, ...(entry.aliases ?? [])]) {
+      if (seen.has(name))
+        throw new ManifestError(
+          `assets[${String(i)}].id`,
+          `duplicate ${name === entry.id ? 'id' : 'alias'} "${name}"`,
+        );
+      seen.add(name);
     }
-    seen.add(entry.id);
     return entry;
   });
 
   // Frozen, and frozen deeply enough for `findEntry` to memoise on identity:
   // neither the array nor its entries can be replaced afterwards.
-  return Object.freeze({ version: 1 as const, baseUrl, assets: Object.freeze(assets) });
+  return Object.freeze({
+    version: 1 as const,
+    baseUrl,
+    assets: Object.freeze(assets),
+    ...(json.include === undefined
+      ? {}
+      : { include: asStringArray('$.include', json.include, true) }),
+    ...(json.exclude === undefined
+      ? {}
+      : { exclude: asStringArray('$.exclude', json.exclude, true) }),
+  });
 }
 
 /**
@@ -583,7 +798,10 @@ export function findEntry(manifest: AssetManifest, id: string): AssetEntry | und
   let index = INDEXES.get(manifest);
   if (index === undefined) {
     index = new Map<string, AssetEntry>();
-    for (const entry of manifest.assets) index.set(entry.id, entry);
+    for (const entry of manifest.assets) {
+      index.set(entry.id, entry);
+      for (const alias of entry.aliases ?? []) index.set(alias, entry);
+    }
     INDEXES.set(manifest, index);
   }
   return index.get(id);
@@ -618,10 +836,10 @@ const INDEXES = new WeakMap<AssetManifest, Map<string, AssetEntry>>();
  *
  * const manifest = parseManifest({
  *   version: 1,
- *   baseUrl: '/assets',
+ *   baseUrl: 'assets',
  *   assets: [{ id: 'arena', type: 'splat', src: 'arena.spz' }],
  * });
- * console.log(resolveAssetUrl(manifest, 'arena')); // '/assets/arena.spz'
+ * console.log(resolveAssetUrl(manifest, 'arena')); // 'assets/arena.spz'
  * ```
  */
 export function resolveAssetUrl(manifest: AssetManifest, entry: AssetEntry | string): string {
@@ -634,6 +852,9 @@ export function resolveAssetUrl(manifest: AssetManifest, entry: AssetEntry | str
 
 /**
  * Join a base prefix and a relative source path.
+ * In the browser, exactly `/` means the game's document directory, so the
+ * same manifest works at the origin root and under a published site's prefix.
+ * Other prefixes and Node resolution keep their usual meaning.
  *
  * @param baseUrl Prefix; may be empty, a path, or an absolute URL.
  * @param src Entry `src`.
@@ -647,14 +868,25 @@ export function resolveAssetUrl(manifest: AssetManifest, entry: AssetEntry | str
  * ```
  */
 export function joinUrl(baseUrl: string, src: string): string {
+  const resolved = gameUrl(src);
+  if (/^game:/i.test(src) || src.startsWith('/')) return resolved;
+  src = resolved;
   if (src.startsWith('//') || ABSOLUTE_URL.test(src)) return src;
   if (baseUrl === '') return src;
-  if (src.startsWith('/')) return src;
+  if (baseUrl.startsWith('/') && !baseUrl.startsWith('//')) baseUrl = gameUrl(baseUrl);
   if (ABSOLUTE_URL.test(baseUrl) || baseUrl.startsWith('//')) {
     const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
     return new URL(src, base.startsWith('//') ? `https:${base}` : base).href;
   }
-  return baseUrl.endsWith('/') ? `${baseUrl}${src}` : `${baseUrl}/${src}`;
+  const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  const url = new URL(src, new URL(base, 'https://game.invalid/'));
+  const path = url.pathname + url.search + url.hash;
+  if (!baseUrl.startsWith('/')) return path.slice(1);
+  // Without a page the game folder is a path: a join that climbs out of it is refused, as game: is.
+  const folder = gameUrl('/');
+  if (!path.startsWith(folder))
+    throw new GameAddressError(src, 'path climbs above the game folder');
+  return path;
 }
 
 /**
@@ -683,7 +915,7 @@ function directoryOf(url: string): string {
  * ```ts
  * import { loadManifest } from 'gameable/assets';
  *
- * const manifest = await loadManifest('/assets/assets.json');
+ * const manifest = await loadManifest('assets/assets.json');
  * console.log(manifest.assets.length);
  * ```
  */
@@ -691,10 +923,25 @@ export async function loadManifest(
   url: string,
   options: LoadManifestOptions = {},
 ): Promise<AssetManifest> {
+  url = gameUrl(url);
   const doFetch = options.fetch ?? globalThis.fetch;
-  const response = await doFetch(url, options.signal ? { signal: options.signal } : undefined);
-  if (!response.ok) {
-    throw new ManifestError('$', `failed to fetch ${url}: ${String(response.status)}`);
+  let response: Response | undefined;
+  try {
+    response = await doFetch(url, options.signal ? { signal: options.signal } : undefined);
+    if (!response.ok) {
+      throw new ManifestError('$', `failed to fetch ${url}: ${String(response.status)}`);
+    }
+  } catch (cause) {
+    emitDiagnostic({
+      code: 'GAMEABLE_MANIFEST_FAILED',
+      severity: 'fatal',
+      phase: 'boot',
+      source: '@gameable/assets',
+      url,
+      ...(response ? { status: response.status } : {}),
+      message: `The game could not load its file list: ${cause instanceof Error ? cause.message : String(cause)}`,
+    });
+    throw cause;
   }
   const json: unknown = await response.json();
   return parseManifest(json, { baseUrl: options.baseUrl ?? directoryOf(url) });

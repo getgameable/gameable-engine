@@ -32,6 +32,13 @@ export default [
         document: 'readonly',
         HTMLCanvasElement: 'readonly',
         globalThis: 'readonly',
+        // Pixel diffs of two screenshots, decoded in the page (splat-viewer's post A/B).
+        Buffer: 'readonly',
+        fetch: 'readonly',
+        createImageBitmap: 'readonly',
+        ImageData: 'readonly',
+        OffscreenCanvas: 'readonly',
+        OffscreenCanvasRenderingContext2D: 'readonly',
       },
     },
     rules: {

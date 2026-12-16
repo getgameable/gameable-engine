@@ -12,8 +12,6 @@
 // TIME, so re-asserting it immediately before each create — while holding the gate,
 // so no other create can interleave — is strictly safer than a single init-time
 // assert.
-//
-// Ported from aos-threejs-poc/src/ogs/graph/decoderBuild.ts @ cdd63b10
 
 import { DecoderSession, type DecoderSessionOptions, type OrtLike } from './DecoderSession.js';
 import type { OrtLike as OrtSessionLike } from './ortSession.js';

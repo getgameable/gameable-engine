@@ -24,8 +24,8 @@ function tsFiles(dir) {
 }
 
 describe('doc comments in packages/*/src', () => {
-  // It reads every source file under packages/: 59 ms in main #33, past vitest's 5 s default in #34 on the same busy
-  // agent (2026-10-06), so the limit is the llms publish test's.
+  // It reads every source file under packages/: 59 ms in one CI run, past vitest's 5 s default in the next on the
+  // same busy agent, so the limit is the llms publish test's.
   it('have no line without its leading `*` (a `\\n` expanded inside a comment)', { timeout: 60_000 }, () => {
     const bad = [];
     for (const file of tsFiles(join(ROOT, 'packages'))) {

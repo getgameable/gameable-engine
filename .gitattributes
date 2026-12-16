@@ -2,7 +2,11 @@
 
 # Binary asset formats tracked with Git LFS.
 
-# The wasm-hello demo character travels with clean docs deployment checkouts.
+# Every installed Gameable CC character travels with clean docs deployment
+# checkouts, whichever folder it was imported into.
+
+# Games put on the site as built folders of plain files (docs/public/games/<name>/): every file as it
+# is, byte for byte, in large-file storage, so no line-ending rule can touch a fingerprinted character file.
 
 # Test fixtures stay in git proper: they must survive a clone without LFS.
 tests/fixtures/** -filter -diff -merge text=auto

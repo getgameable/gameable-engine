@@ -104,6 +104,10 @@ export interface GuestBuildOptions {
   readonly gameDir: string;
   /** The module whose default export is the `defineGame` result. */
   readonly entry?: string;
+  /** Defer authored module evaluation until sandbox init, after the Wizer snapshot. */
+  readonly lazyEntry?: boolean;
+  /** Describe-only entry: init loads declarations; snapshot returns their JSON, without game init. */
+  readonly describeEntry?: boolean;
   /** Scratch directory for generated files. Defaults to `<gameDir>/.gameable`. */
   readonly workDir?: string;
   /** Where the transpiled guest lands. Defaults to `<gameDir>/dist/guest`. */
@@ -189,31 +193,45 @@ export function resolveToolchain(gameDir: string, witOverride?: string): GuestTo
     );
   }
 
-  const installed = resolvePackageDir(gameDir, 'gameable');
-  const gameableDir = installed === undefined ? undefined : absPosix(realpathSync(installed));
-  // Inside the engine repository (the game is in it, or `gameable` is linked
-  // from it) the guest is built from the SDK's sources, never a stale build.
-  const sourceSdk = [
-    gameableDir === undefined ? undefined : absPosix(`${gameableDir}/../sdk`),
-    repoRoot === undefined ? undefined : `${repoRoot}/packages/sdk`,
-  ].find((dir) => dir !== undefined && existsSync(`${dir}/src/wit/entry.ts`));
+  const umbrella = resolvePackageDir(gameDir, 'gameable');
+  // Resolve through the umbrella too: npm may nest its SDK dependency.
+  const installed =
+    resolvePackageDir(gameDir, '@gameable/sdk') ??
+    (umbrella === undefined ? undefined : resolvePackageDir(umbrella, '@gameable/sdk'));
+  const scopedSdk = installed === undefined ? undefined : absPosix(realpathSync(installed));
+  const gameableDir = umbrella === undefined ? undefined : absPosix(realpathSync(umbrella));
+  const sourceSdk = (
+    scopedSdk !== undefined
+      ? [scopedSdk]
+      : [
+          gameableDir === undefined ? undefined : absPosix(`${gameableDir}/../sdk`),
+          repoRoot === undefined ? undefined : `${repoRoot}/packages/sdk`,
+        ]
+  ).find((dir) => dir !== undefined && existsSync(`${dir}/src/wit/entry.ts`));
   const builtSdk =
-    gameableDir !== undefined && existsSync(`${gameableDir}/dist/sdk-wit-entry.js`)
-      ? gameableDir
-      : undefined;
+    scopedSdk !== undefined && existsSync(`${scopedSdk}/dist/wit/entry.js`)
+      ? scopedSdk
+      : gameableDir !== undefined && existsSync(`${gameableDir}/dist/sdk-wit-entry.js`)
+        ? gameableDir
+        : undefined;
   const sdkDir = sourceSdk ?? builtSdk;
   if (sdkDir === undefined) {
     throw new GuestBuildError(
       'resolve',
-      'cannot find gameable. Run `npm install gameable` in the game directory.',
+      'cannot find @gameable/sdk or gameable. Install the SDK in the game directory.',
     );
   }
-
-  const wit = witOverride ?? findWit(gameDir, gameableDir ?? sdkDir, repoRoot, here);
+  const sdkEntry =
+    sourceSdk !== undefined
+      ? `${sdkDir}/src/wit/entry.ts`
+      : sdkDir === scopedSdk
+        ? `${sdkDir}/dist/wit/entry.js`
+        : `${sdkDir}/dist/sdk-wit-entry.js`;
+  const wit = witOverride ?? findWit(gameDir, sdkDir, repoRoot, here);
   if (wit === undefined) {
     throw new GuestBuildError(
       'resolve',
-      'cannot find the gameable:engine WIT package. Expected it at <game>/wit, in gameable/wit, or in the engine repository.',
+      'cannot find the gameable:engine WIT package in the SDK or engine repository.',
     );
   }
 
@@ -225,8 +243,7 @@ export function resolveToolchain(gameDir: string, witOverride?: string): GuestTo
     jco,
     wit,
     sdkDir,
-    sdkEntry:
-      sourceSdk === undefined ? `${sdkDir}/dist/sdk-wit-entry.js` : `${sdkDir}/src/wit/entry.ts`,
+    sdkEntry,
     wasmOpt,
   };
 }
@@ -250,6 +267,7 @@ function findWit(
     process.env.GAMEABLE_WIT,
     `${gameDir}/wit`,
     `${packageDir}/wit`,
+    `${packageDir}/dist/wit`,
     repoRoot === undefined ? undefined : `${repoRoot}/wit`,
     // The CLI's own package: `gameable` ships wit/ beside dist/.
     `${cliDir}/wit`,
@@ -271,11 +289,55 @@ function findWit(
  * @param workDir Absolute directory the entry is written into.
  * @param sdkEntry Absolute path to the SDK's WIT entry factory.
  * @param gameEntry Absolute path to the game module.
+ * @param lazy Defer game evaluation until sandbox init.
+ * @param describe Return a declaration JSON snapshot without initializing the game.
  * @returns The entry source.
  */
-export function entrySource(workDir: string, sdkEntry: string, gameEntry: string): string {
+export function entrySource(
+  workDir: string,
+  sdkEntry: string,
+  gameEntry: string,
+  lazy = false,
+  describe = false,
+): string {
   const sdk = relativeSpecifier(workDir, sdkEntry).replace(/\.tsx?$/, '');
   const game = relativeSpecifier(workDir, gameEntry).replace(/\.tsx?$/, '');
+  if (describe) {
+    // Reuse the lifecycle ABI without changing the shipping WIT contract.
+    // The authored graph stays behind a literal require until sandbox init.
+    return `import '${sdk}';
+let description;
+export const game = {
+  init() {
+    const json = require('${game}').describeSettings();
+    if (typeof json !== 'string' || json.length > 65536) throw new Error('Definition settings exceed 64 KiB');
+    description = new TextEncoder().encode(json);
+    if (description.length > 65536) throw new Error('Definition settings exceed 64 KiB');
+  },
+  snapshot() { return description; },
+  tick() { throw new Error('Describe-only guest'); },
+  shutdown() {},
+  restore() { throw new Error('Describe-only guest'); },
+};
+`;
+  }
+  if (lazy) {
+    // A literal require makes rolldown keep the entire authored graph lazy.
+    // Only trusted SDK setup runs during Wizer; game code first runs in init.
+    return `import { createGuestExports } from '${sdk}';
+let guest;
+export const game = {
+  init(config) {
+    guest = createGuestExports(require('${game}').default);
+    guest.init(config);
+  },
+  tick(input) { return guest.tick(input); },
+  shutdown() { guest.shutdown(); },
+  snapshot() { return guest.snapshot(); },
+  restore(state) { guest.restore(state); },
+};
+`;
+  }
   return [
     '// GENERATED by @gameable/cli — do not edit.',
     '//',
@@ -314,7 +376,7 @@ export function sdkAliases(sdkDir: string): Record<string, string> {
   for (const [subpath, target] of Object.entries(exportsMap)) {
     if (!subpath.startsWith('.')) continue;
     const rel = pickSourceTarget(target);
-    if (rel === undefined || !rel.endsWith('.ts')) continue;
+    if (rel === undefined || (!rel.endsWith('.ts') && !rel.endsWith('.js'))) continue;
     const tail = subpath.slice(1);
     const names =
       subpath === '.'
@@ -342,16 +404,20 @@ function pickSourceTarget(target: unknown): string | undefined {
   const conditions = target as Record<string, unknown>;
   const source = conditions['gameable-source'];
   if (typeof source === 'string') return source;
-  return undefined;
+  return typeof conditions.import === 'string' ? conditions.import : undefined;
 }
 
 /**
  * The generated rolldown configuration handed to `--bundle-config`.
  *
  * @param aliases Specifier to absolute source file.
+ * @param sourceMapPath Optional external map captured from the exact bundled chunk.
  * @returns The config module source.
  */
-export function bundleConfigSource(aliases: Readonly<Record<string, string>>): string {
+export function bundleConfigSource(
+  aliases: Readonly<Record<string, string>>,
+  sourceMapPath?: string,
+): string {
   const lines = Object.entries(aliases).map(
     ([specifier, target]) => `      '${specifier}': '${target}',`,
   );
@@ -359,7 +425,20 @@ export function bundleConfigSource(aliases: Readonly<Record<string, string>>): s
     '// GENERATED by @gameable/cli — do not edit.',
     '// rolldown takes `resolve.alias` as a plain record, not the Vite array',
     '// form; longer keys are listed first so subpaths win over the bare name.',
+    ...(sourceMapPath ? ["import { writeFileSync } from 'node:fs';"] : []),
     'export default {',
+    ...(sourceMapPath
+      ? [
+          "  output: { sourcemap: 'hidden' },",
+          "  plugins: [{ name: 'gameable-guest-map', generateBundle(_options, bundle) {",
+          '    for (const item of Object.values(bundle)) {',
+          `      if (item.type === 'chunk' && item.isEntry && item.map) writeFileSync(${JSON.stringify(sourceMapPath)}, item.map.toString());`,
+          '    }',
+          // jco accepts exactly one code chunk and rejects emitted assets.
+          "    for (const [name, item] of Object.entries(bundle)) if (item.type === 'asset' && name.endsWith('.map')) delete bundle[name];",
+          '  } }],',
+        ]
+      : []),
     '  resolve: {',
     '    alias: {',
     ...lines,
@@ -484,7 +563,12 @@ export async function guestBuild(options: GuestBuildOptions): Promise<GuestBuild
   ];
   const newestInput = inputs.reduce((max, path) => Math.max(max, newestMtime(path)), 0);
   const builtAt = newestMtime(guestEntry);
-  if (options.force !== true && builtAt > 0 && builtAt >= newestInput) {
+  if (
+    options.force !== true &&
+    existsSync(`${guestDir}/game.js.map`) &&
+    builtAt > 0 &&
+    builtAt >= newestInput
+  ) {
     return {
       built: false,
       wasmPath,
@@ -506,12 +590,19 @@ export async function guestBuild(options: GuestBuildOptions): Promise<GuestBuild
 
   const entryPath = `${workDir}/entry.ts`;
   const configPath = `${workDir}/rolldown.config.mjs`;
-  writeIfChanged(entryPath, entrySource(workDir, toolchain.sdkEntry, gameEntry));
+  writeIfChanged(
+    entryPath,
+    entrySource(workDir, toolchain.sdkEntry, gameEntry, options.lazyEntry, options.describeEntry),
+  );
   writeIfChanged(
     configPath,
-    bundleConfigSource(toolchain.sdkEntry.endsWith('.js') ? {} : sdkAliases(toolchain.sdkDir)),
+    bundleConfigSource(
+      toolchain.sdkEntry.endsWith('/dist/sdk-wit-entry.js') ? {} : sdkAliases(toolchain.sdkDir),
+      `${workDir}/game.js.map`,
+    ),
   );
 
+  rmSync(`${workDir}/game.js.map`, { force: true });
   log('componentize (about 30 s)');
   const componentize = await runNode(toolchain.jco, [
     'componentize',
@@ -559,6 +650,8 @@ export async function guestBuild(options: GuestBuildOptions): Promise<GuestBuild
       filterJcoNoise(`${transpile.stdout}${transpile.stderr}`),
     );
   }
+
+  cpSync(`${workDir}/game.js.map`, `${guestDir}/game.js.map`);
 
   let optimised = false;
   if (options.release === true) {

@@ -1,0 +1,38 @@
+{
+  "name": "@gameable/vfx",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "GPU particles (hit sparks, smoke, fire, magic, trails) and the post-processing stack (bloom, tone mapping, grade, vignette, fog).",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "gameable-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./features": {
+      "gameable-source": "./src/features.ts",
+      "types": "./dist/features.d.ts",
+      "import": "./dist/features.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "peerDependencies": {
+    "three": ">=0.186.0 <0.187.0",
+    "@gameable/core": "^0.2.0"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "devDependencies": {
+    "@gameable/core": "0.2.0"
+  }
+}

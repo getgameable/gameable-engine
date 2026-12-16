@@ -31,8 +31,6 @@
 //
 // and the ceiling goes from sigmaMax (1.9-9.4 m) to exp(scaleLogMax) (20-55 m).
 // That is the oversized-splat artefact, arriving only on the biggest splats.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/splatScale.ts @ cdd63b10
 
 /** The trainer's per-branch scale map. Mirrors `scene/multi_part_gaussian_model.py`. */
 export interface SplatScaleMap {

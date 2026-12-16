@@ -1,7 +1,6 @@
 // Parser for the multi_region character `scene.json`.
 //
-// Ported from aos-threejs-poc/src/ogs/assets/sceneManifest.ts @ cdd63b10, plus the two
-// fields the engine adds: `rig` and `expression_space` (see ./characterManifest.ts,
+// The engine adds two fields: `rig` and `expression_space` (see ./characterManifest.ts,
 // which layers them on rather than editing this parser — the branch half of the
 // schema is the exporter's and must keep parsing a legacy bundle byte for byte).
 

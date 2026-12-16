@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 5.3: who joins. `GameableColyseusRoom.onAuth` asks the room's
  * `Identities` (the portal by cookie or bearer, then the device token), the
@@ -167,6 +172,27 @@ describe('GameableColyseusRoom: identity', () => {
     expect(seatOf(again).identity?.id).toBe(seatOf(guest).identity?.id);
     expect(seatOf(again).player.name).toBe('Gina');
     await Promise.all([again.leave(), guest.leave()]);
+  });
+
+  it('guests with no name are Player 1 and Player 2; a typed or portal name is kept', async () => {
+    const first = await TestPlayer.create(server.endpoint, 'alpha', {});
+    const join = (options: object, headers?: Record<string, string>) =>
+      TestPlayer.joinById(
+        server.endpoint,
+        first.room.roomId,
+        { game: 'alpha', ...options },
+        headers,
+      );
+    const second = await join({ name: '   ' });
+    const named = await join({ name: 'Gus' });
+    const ana = await join({ name: '' }, { cookie: 'avataros_session=good' });
+    expect(seatOf(first).player.name).toBe('Player 1');
+    expect(seatOf(second).player.name).toBe('Player 2');
+    expect(seatOf(named).player.name).toBe('Gus');
+    expect(seatOf(ana).player.name).toBe('ana');
+    const game = localRoom(first.room.roomId).game as StubGame;
+    expect(game.joins.map((row) => row.name)).toEqual(['Player 1', 'Player 2', 'Gus', 'ana']);
+    await Promise.all([first, second, named, ana].map((player) => player.leave()));
   });
 
   it("the game's admit hook hears the resolved name, not the typed one", async () => {

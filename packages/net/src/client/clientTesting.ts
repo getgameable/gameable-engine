@@ -264,6 +264,7 @@ export class StubSandbox implements Sandbox {
     localCommands: [],
     camera: GUEST_CAMERA,
     hud: undefined,
+    ui: undefined,
   };
 
   init(config: HostGameConfig): void {
@@ -290,6 +291,9 @@ export function stubHost(): HostApi {
     nowMs: () => 0,
     raycast: () => null,
     raycastBatch: () => [],
+    shapeCast: () => null,
+    overlapShape: () => [],
+    jointValue: () => null,
     overlapSphere: () => [],
     resolveId: () => null,
     describe: () => null,

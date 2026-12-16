@@ -13,14 +13,12 @@
 // just wrong colour, which is the failure mode render/localFrameCamera.ts exists to
 // document. Rotate only the camera and nothing moves at all.
 //
-// WHERE THIS APPLIES HERE, and it differs from the POC. The POC rotated each branch's
-// own SplatMesh. One character is ONE splat object in this engine, so there is no
+// WHERE THIS APPLIES HERE, and it has changed. Each branch's own SplatMesh used to be
+// rotated. One character is now ONE splat object, so there is no
 // per-branch node to turn: the rotation is baked into the lift instead
 // (wgsl/lift_pass2_cov.wgsl applies it to both the centre and the covariance basis).
 // Everything feeding the decoders — the branch's `neutralVertices`, the rig deform, the
 // part fits — still lives in the trained frame, exactly as before.
-//
-// Ported from aos-threejs-poc/src/ogs/render/worldRotation.ts @ cdd63b10
 
 import { Euler, Quaternion } from 'three/webgpu';
 

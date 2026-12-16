@@ -1,0 +1,31 @@
+{
+  "id": "light-one-level-darker",
+  "title": "A second level, darker than the rest",
+  "template": "fps",
+  "prompt": "Add a second level called cellar that plays in the same arena as the main one, but make it much darker than the rest of the game: a night look for the cellar alone, while the main level is lit as bright daylight.",
+  "expectedFiles": ["src/levels/index.ts", "src/cellar.json", "src/game.ts"],
+  "lookAfter": true,
+  "checks": [
+    {
+      "file": "src/levels/index.ts",
+      "pattern": "cellar",
+      "note": "the new level is listed"
+    },
+    {
+      "file": "*",
+      "pattern": "\"lighting\"\\s*:\\s*\\{[^}]*\"style\"\\s*:\\s*\"(night|noir)\"",
+      "note": "a level file's own block (JSON, beside its place) carries the dark look"
+    },
+    {
+      "file": "*",
+      "pattern": "['\"]?style['\"]?\\s*:\\s*['\"](daylight|studio)['\"]",
+      "note": "the rest of the game is bright"
+    },
+    {
+      "file": "*",
+      "pattern": "(new\\s+|['\"]class['\"]?\\s*:\\s*['\"])(PointLight|DirectionalLight|AmbientLight|HemisphereLight)\\b",
+      "mode": "absent",
+      "note": "no lights in code or as level actors: the page lights the game from the block"
+    }
+  ]
+}

@@ -2,6 +2,9 @@
 
 ## Goal
 
+For new games, start with an actor and its `interactable()` component; see
+[make your own actor](./make-your-own-actor.md).
+
 A new kind of thing in the world that the hero can walk up to and press `E` at:
 a lever that unlocks the door without a key. When it is in reach the HUD says
 `E: pull lever`, and pulling it opens the door.
@@ -9,7 +12,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
 ## Files you will edit
 
 - `src/prefabs.ts`
-- `src/systems/interact.ts`
+- `src/systems/quest.ts`
 
 ## Steps
 
@@ -47,7 +50,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
    export const KIND_LEVER = 5;
    ```
 
-3. **Classify it.** In `src/systems/interact.ts`, add one branch to
+3. **Classify it.** In `src/systems/quest.ts`, add one branch to
    `classifyInteractables`, which runs once during `init`:
 
    ```ts
@@ -58,7 +61,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
        : /* …the existing chain… */ KIND_NONE;
    ```
 
-4. **Give it a prompt.** Still in `src/systems/interact.ts`, one line in
+4. **Give it a prompt.** Still in `src/systems/quest.ts`, one line in
    `promptFor`:
 
    ```ts
@@ -79,7 +82,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
    }
    ```
 
-6. **Put one in the level.** Add a point to `src/arena.ts` and an entry to the
+6. **Put one in the level.** Add a point to `src/level.json` and an entry to the
    `spawns` list in `src/game.ts` — the same two lines every other prop uses.
    Paint it in `init` with `tint(entity, LEVER_COLOUR)`.
 

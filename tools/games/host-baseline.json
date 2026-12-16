@@ -1,0 +1,208 @@
+{
+  "stageATip": "00809a62",
+  "gameFiles": {
+    "action": [
+      "src/arrival.ts",
+      "src/cast.json",
+      "src/game.ts",
+      "src/hud.ts",
+      "src/level.json",
+      "src/room.ts",
+      "src/style.css",
+      "src/ui.ts",
+      "src/weapons.ts"
+    ],
+    "action-rpg": [
+      "src/cast.json",
+      "src/game.ts",
+      "src/host-frame.ts",
+      "src/host-report.ts",
+      "src/hud.ts",
+      "src/loading.ts",
+      "src/room.ts",
+      "src/rpg-style.css",
+      "src/style.css",
+      "src/xr.ts"
+    ],
+    "arcade-board": [
+      "src/assets.ts",
+      "src/cast.json",
+      "src/game.ts",
+      "src/hud.ts",
+      "src/loading.ts",
+      "src/room.ts",
+      "src/save.ts",
+      "src/style.css",
+      "src/ui.ts"
+    ],
+    "ball-sport": [
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/physicsOptions.ts",
+      "src/session.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "blank": [],
+    "empty": ["package.json", "src/assets.json", "src/game.ts", "src/prefabs.ts"],
+    "fps": ["src/assets.json", "src/game.ts", "src/prefabs.ts"],
+    "golf": [
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/physicsOptions.ts",
+      "src/session.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "hangout-roleplay": [
+      "src/castAssets.ts",
+      "src/controls.ts",
+      "src/early.ts",
+      "src/game.ts",
+      "src/ground.ts",
+      "src/levels.ts",
+      "src/page.ts",
+      "src/stage.ts",
+      "src/style.css",
+      "src/talk.ts",
+      "src/townPage.ts",
+      "src/visit.ts"
+    ],
+    "horror": ["src/assets.json", "src/game.ts", "src/xr.ts"],
+    "horror-coop": [
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/lightingPanel.ts",
+      "src/pageHud.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "kart": [
+      "src/characterSelect.ts",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/pageHud.ts",
+      "src/physicsOptions.ts",
+      "src/race.css",
+      "src/scenery.ts",
+      "src/seats.ts"
+    ],
+    "life-sim": [
+      "package.json",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/pageLife.ts",
+      "src/physicsOptions.ts",
+      "src/save.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "off-road": [],
+    "party-arena": [
+      "package.json",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/physicsOptions.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "platformer": [
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/physicsOptions.ts",
+      "src/session.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "puzzle-grid": ["src/assets.json", "src/game.ts"],
+    "race": [
+      "src/characterLoad.ts",
+      "src/closedRace.ts",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/hudModel.ts",
+      "src/leaveControl.ts",
+      "src/loadingSender.ts",
+      "src/lobbyCharacter.ts",
+      "src/messages.ts",
+      "src/pageHud.ts",
+      "src/physicsOptions.ts",
+      "src/playerVisuals.ts",
+      "src/predictedPlayer.ts",
+      "src/predictionColliders.ts",
+      "src/predictionMovers.ts",
+      "src/roomRefusal.ts",
+      "src/scenery.ts",
+      "src/session.ts",
+      "src/sfx.ts",
+      "src/solo.ts",
+      "src/startMenu.ts",
+      "src/testHooks.ts"
+    ],
+    "side-scroller": [
+      "package.json",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/physicsOptions.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "strategy": ["src/assets.json", "src/cast.json", "src/game.ts", "src/style.css", "src/ui.ts"],
+    "survival-craft": [
+      "package.json",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/page.ts",
+      "src/physicsOptions.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "third-person": [
+      "package.json",
+      "src/assets.json",
+      "src/game.ts",
+      "src/physicsOptions.ts",
+      "src/prefabs.ts"
+    ],
+    "top-down": [],
+    "top-down-click": [
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/physicsOptions.ts",
+      "src/session.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "tycoon": [
+      "package.json",
+      "src/game.ts",
+      "src/hostAssets.ts",
+      "src/online.ts",
+      "src/pageHud.ts",
+      "src/persistence.ts",
+      "src/physicsOptions.ts",
+      "src/testHooks.ts",
+      "src/xr.ts"
+    ],
+    "visit": [
+      "src/controls.ts",
+      "src/early.ts",
+      "src/game.ts",
+      "src/ground.ts",
+      "src/levels.ts",
+      "src/page.ts",
+      "src/stage.ts",
+      "src/style.css",
+      "src/talk.ts",
+      "src/visit.ts"
+    ],
+    "vr": ["src/features.ts", "src/game.ts", "src/style.css", "src/visit.ts", "src/xr.ts"]
+  }
+}

@@ -81,6 +81,9 @@ try {
   character = loaded;
   loaded.lookAt(camera);
   status.textContent = `${loaded.clips.length} clips`;
+  // He stands first; his face and the shared clips come after (faceReady, clipsReady): start a spoken line once his
+  // face is in.
+  void loaded.faceReady.then(() => status.setAttribute('data-face', 'in'));
   for (const name of ['idle', 'walk', 'run', 'wave'].filter((n) => loaded.clips.includes(n))) {
     const button = document.createElement('button');
     button.textContent = name;
@@ -93,6 +96,13 @@ try {
     if (more.value) loaded.play(more.value);
   };
   ui.appendChild(more);
+  void Promise.all([loaded.faceReady, loaded.clipsReady]).then(() => {
+    status.textContent = `${loaded.clips.length} clips, face in`;
+    more.replaceChildren(
+      new Option('more clips…', ''),
+      ...loaded.clips.map((n) => new Option(n, n)),
+    );
+  });
   const smile = document.createElement('button');
   smile.textContent = 'smile';
   smile.onclick = () =>

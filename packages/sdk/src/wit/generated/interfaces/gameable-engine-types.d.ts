@@ -14,6 +14,90 @@ declare module 'gameable:engine/types@0.2.0' {
    */
   export type BodyId = number;
   /**
+   * Guest-minted joint handle.
+   */
+  export type JointId = number;
+  /**
+   * Constraint family. Coordinates measure body A relative to body B or the world.
+   * Slider positive is along +axis; hinge positive follows the right-hand rule
+   * about +axis. Translation/length is metres; rotation is radians.
+   * A distance joint without limits keeps its initial length (a rigid rod).
+   * # Variants
+   *
+   * ## `"fixed"`
+   *
+   * ## `"point"`
+   *
+   * ## `"hinge"`
+   *
+   * ## `"slider"`
+   *
+   * ## `"distance"`
+   *
+   * ## `"six-dof"`
+   */
+  export type JointKind = 'fixed' | 'point' | 'hinge' | 'slider' | 'distance' | 'six-dof';
+  /**
+   * Per-axis freedom: free, locked, or limited by min/max. Coordinates are A
+   * relative to B/world: positive along +axis or right-hand rotation about it.
+   * Translation limits are metres; rotation limits are radians.
+   * # Variants
+   *
+   * ## `"free"`
+   *
+   * ## `"locked"`
+   *
+   * ## `"limited"`
+   */
+  export type JointAxisMode = 'free' | 'locked' | 'limited';
+  /**
+   * Off, velocity, or position control. Targets measure A relative to B/world:
+   * positive along +axis or right-hand rotation about +axis. Position targets
+   * are metres/radians; velocity targets are metres/second or radians/second.
+   * # Variants
+   *
+   * ## `"off"`
+   *
+   * ## `"velocity"`
+   *
+   * ## `"position"`
+   */
+  export type MotorMode = 'off' | 'velocity' | 'position';
+  /**
+   * Limit spring: frequency in Hz (0 = rigid), damping as a dimensionless ratio.
+   * Acts on A relative to B/world, with positive translation along +axis and
+   * right-hand rotation about +axis; coordinates are metres or radians.
+   */
+  export interface JointSpring {
+    /**
+     * Frequency in Hz; 0 means rigid.
+     */
+    frequency: number;
+    /**
+     * Dimensionless damping ratio.
+     */
+    damping: number;
+  }
+  /**
+   * Six-dof axis limits: tx, ty, tz use metres; rx, ry, rz use radians.
+   * Values measure A relative to B/world; positive translation follows +axis,
+   * positive rotation follows the right-hand rule about +axis.
+   */
+  export interface JointAxis {
+    /**
+     * Free, locked, or limited by min/max.
+     */
+    mode: JointAxisMode;
+    /**
+     * Lower coordinate limit, metres or radians.
+     */
+    min: number;
+    /**
+     * Upper coordinate limit, metres or radians.
+     */
+    max: number;
+  }
+  /**
    * Manifest asset handle, resolved from a string id via `assets.resolve`.
    */
   export type AssetId = number;
@@ -101,6 +185,22 @@ declare module 'gameable:engine/types@0.2.0' {
   export type ShapeKind =
     'box' | 'sphere' | 'capsule' | 'cylinder' | 'plane' | 'convex-hull' | 'mesh' | 'height-field';
   /**
+   * Query primitive dimensions in metres. Box: xyz half extents; sphere:
+   * x = radius; capsule and cylinder: x = radius, y = half height (capsule's
+   * straight segment only). Unused components are ignored. Other kinds are
+   * refused with one warning: shape-cast misses and overlap-shape returns empty.
+   */
+  export interface QueryShape {
+    /**
+     * Only box, sphere, capsule and cylinder are supported.
+     */
+    kind: ShapeKind;
+    /**
+     * Box half extents; sphere x radius; capsule/cylinder x radius, y half height.
+     */
+    halfExtents: Vec3;
+  }
+  /**
    * # Variants
    *
    * ## `"splat"`
@@ -114,8 +214,12 @@ declare module 'gameable:engine/types@0.2.0' {
    * ## `"collider"`
    *
    * ## `"data"`
+   *
+   * ## `"video"`
+   *
+   * A cutscene's clip, played by the page over the stage.
    */
-  export type AssetKind = 'splat' | 'gltf' | 'character' | 'audio' | 'collider' | 'data';
+  export type AssetKind = 'splat' | 'gltf' | 'character' | 'audio' | 'collider' | 'data' | 'video';
   /**
    * # Variants
    *
@@ -258,6 +362,14 @@ declare module 'gameable:engine/types@0.2.0' {
      * Draw a wireframe for this body when physics debug is on.
      */
     debugDraw?: boolean;
+    /**
+     * Queries without simulation response.
+     */
+    queryOnly?: boolean;
+    /**
+     * Simulation without query visibility.
+     */
+    physicsOnly?: boolean;
   }
   /**
    * Meaning of the `flags` lane (index 1) of a `frame-output.transforms` row.
@@ -414,7 +526,21 @@ declare module 'gameable:engine/types@0.2.0' {
      */
     axes: Float32Array;
   }
+  /**
+   * Page-decided absolute camera direction and final movement, bound to the input seq.
+   */
+  export interface InputControl {
+    yaw: number;
+    pitch: number;
+    moveX: number;
+    moveY: number;
+    spawn: number;
+  }
   export interface InputState {
+    /**
+     * Missing for local callers: keep key/stick movement and pointer look integration.
+     */
+    control?: InputControl;
     keys: KeyState;
     mods: InputMods;
     mouse: MouseState;
@@ -441,6 +567,10 @@ declare module 'gameable:engine/types@0.2.0' {
    * ---------------------------------------------------------------------
    */
   export interface Contact {
+    /**
+     * True for a mixed-profile companion overlap.
+     */
+    overlap?: boolean;
     a: BodyId;
     b: BodyId;
     entityA: Entity;
@@ -487,6 +617,74 @@ declare module 'gameable:engine/types@0.2.0' {
      */
     completed: boolean;
   }
+  /**
+   * When something starts relative to the music's beat grid.
+   * # Variants
+   *
+   * ## `"now"`
+   *
+   * ## `"beat"`
+   *
+   * ## `"bar"`
+   */
+  export type BeatQuantize = 'now' | 'beat' | 'bar';
+  /**
+   * Bus effect presets; see `set-bus-fx-cmd`.
+   * # Variants
+   *
+   * ## `"dry"`
+   *
+   * ## `"room"`
+   *
+   * ## `"hall"`
+   *
+   * ## `"cave"`
+   *
+   * ## `"underwater"`
+   *
+   * ## `"radio"`
+   *
+   * ## `"muffled"`
+   *
+   * ## `"arena"`
+   */
+  export type FxPreset =
+    'dry' | 'room' | 'hall' | 'cave' | 'underwater' | 'radio' | 'muffled' | 'arena';
+  /**
+   * A beat of the current music, as heard (output latency included). It arrives in the first
+   * tick after the beat; `late-ms` says how long ago it was heard.
+   */
+  export interface BeatEvent {
+    /**
+     * Beat number since the music started, from 0.
+     */
+    beat: number;
+    /**
+     * Bar number from zero.
+     */
+    bar: number;
+    /**
+     * Beat within the bar.
+     */
+    beatInBar: number;
+    /**
+     * Milliseconds since the beat was heard.
+     */
+    lateMs: number;
+  }
+  /**
+   * A track of the current music started playing.
+   */
+  export interface MusicTrackEvent {
+    /**
+     * Index in the `tracks` (or `stems`) of the last `play-music`.
+     */
+    index: number;
+    /**
+     * Manifest asset handle.
+     */
+    asset: AssetId;
+  }
   export interface AnimEventData {
     entity: Entity;
     clip: string;
@@ -525,6 +723,188 @@ declare module 'gameable:engine/types@0.2.0' {
      * Versioned story snapshot JSON for story events; plain text otherwise.
      */
     text: string;
+  }
+  /**
+   * How a cutscene ended: the clip reached its end, the person skipped it, or it could not play.
+   * # Variants
+   *
+   * ## `"ended"`
+   *
+   * ## `"skipped"`
+   *
+   * ## `"failed"`
+   */
+  export type CutsceneEventKind = 'ended' | 'skipped' | 'failed';
+  export interface CutsceneEvent {
+    /**
+     * The `video` asset that was played.
+     */
+    asset: AssetId;
+    kind: CutsceneEventKind;
+    /**
+     * Seconds from the call to the end, fades included.
+     */
+    seconds: number;
+  }
+  /**
+   * What a made world (a world package the host loaded) tells the game.
+   * # Variants
+   *
+   * ## `"loaded"`
+   *
+   * The world is in: `text` is its list of things as JSON (format 1).
+   * ## `"hit"`
+   *
+   * A loose thing took a real knock: `position` where, `strength` how hard (0..1).
+   * ## `"moved"`
+   *
+   * A loose thing is somewhere new: `position` the middle of its base, `rotation` its turn.
+   * ## `"unloaded"`
+   *
+   * The world was taken out.
+   * ## `"joint"`
+   *
+   * A joint of a thing with moving parts stands somewhere new: `position.x` is the
+   * joint's place in the thing's list of joints, `strength` its value (degrees for a
+   * hinge, metres for a slide). Told for joints with limits, not for a wheel on its axle.
+   * ## `"broken"`
+   *
+   * A thing in pieces broke: `text` is the places in the list of the pieces that came
+   * off, with commas; `strength` 1 when nothing of the thing holds together any more.
+   * ## `"mended"`
+   *
+   * A broken thing is whole again, where the package had it.
+   */
+  export type WorldEventKind =
+    'loaded' | 'hit' | 'moved' | 'unloaded' | 'joint' | 'broken' | 'mended';
+  export interface WorldEvent {
+    kind: WorldEventKind;
+    /**
+     * The thing's place in the world's list; 0 for `loaded` and `unloaded`.
+     */
+    thing: number;
+    /**
+     * `loaded`: the list. Empty otherwise.
+     */
+    text: string;
+    position: Vec3;
+    rotation: Quat;
+    strength: number;
+  }
+  /**
+   * What the movement system says of a character: its set is ready and has the body
+   * (`ready`), a walk to a spot arrived, an action's moments, or why one of them failed.
+   * `limited`: the speed asked is one the character's set does not cover; it moves at the
+   * nearest it does (`amount`), never a faster gait played slowly.
+   * # Variants
+   *
+   * ## `"ready"`
+   *
+   * ## `"arrived"`
+   *
+   * ## `"started"`
+   *
+   * ## `"contact"`
+   *
+   * ## `"release"`
+   *
+   * ## `"landed"`
+   *
+   * ## `"done"`
+   *
+   * ## `"failed"`
+   *
+   * ## `"limited"`
+   */
+  export type MotionEventKind =
+    | 'ready'
+    | 'arrived'
+    | 'started'
+    | 'contact'
+    | 'release'
+    | 'landed'
+    | 'done'
+    | 'failed'
+    | 'limited';
+  export interface MotionEvent {
+    entity: Entity;
+    kind: MotionEventKind;
+    /**
+     * The action's name; the set's name for `ready`; "walk" for a walk to a spot, "face"
+     * for a turn on the spot; the gait ("walk", "run") for `limited`.
+     */
+    name: string;
+    /**
+     * Why, for `failed` ("not-available", "unknown-action", "needs-object", "too-high",
+     * "too-low", "too-close", "not-lined-up", "wrong-foot", "busy", "hit", "clipped",
+     * "no-floor", "cancelled", and "seated": the character sits on or rides something, and
+     * is its seat's until it gets off); empty otherwise.
+     */
+    reason: string;
+    /**
+     * The limb, for a contact or a release (0 left hand, 1 right hand, 2 left foot,
+     * 3 right foot), or -1.
+     */
+    limb: number;
+    /**
+     * The object's id as the game gave it, or -1.
+     */
+    object: number;
+    /**
+     * Where, world space: the contact, the hand at a release, where the walk arrived.
+     */
+    point: Vec3;
+    /**
+     * How fast that point moves, world metres a second: a release gives the object this.
+     */
+    velocity: Vec3;
+    /**
+     * The way the character faces there, radians about +Y (0 faces +Z): where a walk to a
+     * spot left it.
+     */
+    facing: number;
+    /**
+     * For `arrived`: how far from the spot asked it stands, metres (for "face": how far
+     * from the facing asked, radians). For `limited`: the speed it is given, metres a second.
+     */
+    amount: number;
+  }
+  /**
+   * The fight pack the page's bridge loaded (the fight kit's script door), handed to the game
+   * once it is read: the pack's name, and its fight block as the pack carries it, JSON text
+   * (`strikes`: every strike's frames, level, limb, radius, push, hitstop, strength, launch,
+   * travel, aim, its power version, its styles). A fighting game's rules read it with
+   * JSON.parse and keep no table of their own. Said once, on the first tick after the set is in.
+   */
+  export interface FightSetEvent {
+    name: string;
+    json: string;
+  }
+  /**
+   * A fighter's strike met the other body this step (the fight kit's script door): the
+   * striker, the body it met (the strike's `target`), the part struck (0 the head, 1 the
+   * body, 2 the legs), where (world), and which of the struck body's legs is the nearer to
+   * the striker (+1 its left, -1 its right). Said every step the striking part is in the other
+   * body while the strike can hit; the game's rules take the first and decide what the blow does.
+   */
+  export interface FightContactEvent {
+    entity: Entity;
+    target: Entity;
+    zone: number;
+    point: Vec3;
+    leg: number;
+  }
+  /**
+   * A fighter's body the host leads this step (thrown, lying, or rising): where it is (the
+   * pelvis, world), whether it is in the air, whether it lies face up, and the yaw it faces.
+   * Said every step the body is the host's, so the game's rules keep its place.
+   */
+  export interface FightBodyEvent {
+    entity: Entity;
+    point: Vec3;
+    airborne: boolean;
+    faceUp: boolean;
+    facing: number;
   }
   /**
    * --- net (0.2.0) -----------------------------------------------------
@@ -587,6 +967,50 @@ declare module 'gameable:engine/types@0.2.0' {
   export interface GameDataEvent {
     data: string;
   }
+  /**
+   * Interaction with a retained UI node.
+   * # Variants
+   *
+   * ## `"click"`
+   *
+   * ## `"drag-start"`
+   *
+   * ## `"drop"`
+   *
+   * ## `"drag-cancel"`
+   *
+   * ## `"focus"`
+   *
+   * ## `"blur"`
+   *
+   * ## `"change"`
+   *
+   * ## `"submit"`
+   */
+  export type UiEventKind =
+    'click' | 'drag-start' | 'drop' | 'drag-cancel' | 'focus' | 'blur' | 'change' | 'submit';
+  export interface UiEvent {
+    kind: UiEventKind;
+    id: string;
+    target: string;
+    value: string;
+    x: number;
+    y: number;
+  }
+  /**
+   * Why the page begins play. No pointer lock is needed for capture.
+   * # Variants
+   *
+   * ## `"player"`
+   *
+   * ## `"capture"`
+   *
+   * ## `"playtest"`
+   */
+  export type StartReason = 'player' | 'capture' | 'playtest';
+  export interface StartEvent {
+    reason: StartReason;
+  }
   export type Event =
     | EventAssetLoaded
     | EventCharacterReady
@@ -594,11 +1018,22 @@ declare module 'gameable:engine/types@0.2.0' {
     | EventAnimEvent
     | EventResized
     | EventConversationEvent
+    | EventCutsceneEvent
+    | EventWorldEvent
+    | EventMotionEvent
     | EventPlayerJoined
     | EventPlayerLeft
     | EventMessage
     | EventExchangeResult
-    | EventGameData;
+    | EventGameData
+    | EventBeat
+    | EventMusicTrack
+    | EventUi
+    | EventFightSet
+    | EventFightContact
+    | EventFightBody
+    | EventStart
+    | EventPauseReasons;
   export interface EventAssetLoaded {
     tag: 'asset-loaded';
     val: AssetLoadedEvent;
@@ -623,6 +1058,18 @@ declare module 'gameable:engine/types@0.2.0' {
     tag: 'conversation-event';
     val: ConversationEvent;
   }
+  export interface EventCutsceneEvent {
+    tag: 'cutscene-event';
+    val: CutsceneEvent;
+  }
+  export interface EventWorldEvent {
+    tag: 'world-event';
+    val: WorldEvent;
+  }
+  export interface EventMotionEvent {
+    tag: 'motion-event';
+    val: MotionEvent;
+  }
   export interface EventPlayerJoined {
     tag: 'player-joined';
     val: PlayerJoinedEvent;
@@ -642,6 +1089,97 @@ declare module 'gameable:engine/types@0.2.0' {
   export interface EventGameData {
     tag: 'game-data';
     val: GameDataEvent;
+  }
+  /**
+   * Heard beat on the music clock.
+   */
+  export interface EventBeat {
+    tag: 'beat';
+    val: BeatEvent;
+  }
+  /**
+   * A music track started.
+   */
+  export interface EventMusicTrack {
+    tag: 'music-track';
+    val: MusicTrackEvent;
+  }
+  export interface EventUi {
+    tag: 'ui';
+    val: UiEvent;
+  }
+  /**
+   * The fight pack, once read (the fight kit's script door).
+   */
+  export interface EventFightSet {
+    tag: 'fight-set';
+    val: FightSetEvent;
+  }
+  /**
+   * A strike met the other body this step.
+   */
+  export interface EventFightContact {
+    tag: 'fight-contact';
+    val: FightContactEvent;
+  }
+  /**
+   * A thrown, lying or rising body's place this step.
+   */
+  export interface EventFightBody {
+    tag: 'fight-body';
+    val: FightBodyEvent;
+  }
+  /**
+   * The page started play, once per run.
+   */
+  export interface EventStart {
+    tag: 'start';
+    val: StartEvent;
+  }
+  /**
+   * The pause reasons now held (ctx.pause), when they change.
+   */
+  export interface EventPauseReasons {
+    tag: 'pause-reasons';
+    val: Array<string>;
+  }
+  export interface Vec2 {
+    x: number;
+    y: number;
+  }
+  /**
+   * # Variants
+   *
+   * ## `"maintain-x"`
+   *
+   * ## `"maintain-y"`
+   *
+   * ## `"major-axis"`
+   */
+  export type AspectAxis = 'maintain-x' | 'maintain-y' | 'major-axis';
+  export interface CameraPose {
+    position: Vec3;
+    rotation: Quat;
+  }
+  export interface CameraMargins {
+    x: number;
+    y: number;
+    z: number;
+    w: number;
+  }
+  export interface CameraDof {
+    focus: number;
+    fStop?: number;
+    strength?: number;
+    maxRadius?: number;
+  }
+  export interface CameraPostProcess {
+    depthOfField?: CameraDof;
+    exposure?: number;
+    vignette?: number;
+    contrast?: number;
+    saturation?: number;
+    tint?: Vec3;
   }
   /**
    * ---------------------------------------------------------------------
@@ -678,6 +1216,24 @@ declare module 'gameable:engine/types@0.2.0' {
      * Rig-local offset applied after `follow`.
      */
     offset: Vec3;
+    orthoWidth?: number;
+    autoCalculateOrthoPlanes?: boolean;
+    autoPlaneShift?: number;
+    updateOrthoPlanes?: boolean;
+    useCameraHeightAsViewTarget?: boolean;
+    viewTargetPosition?: Vec3;
+    aspectRatio?: number;
+    constrainAspectRatio?: boolean;
+    aspectRatioAxisConstraint?: AspectAxis;
+    desiredFOV?: number;
+    offCenterProjectionOffset?: Vec2;
+    overscan?: number;
+    asymmetricOverscan?: CameraMargins;
+    overrideAspectRatioAxisConstraint?: boolean;
+    cameraCut?: boolean;
+    postProcessBlendWeight?: number;
+    postProcessSettings?: CameraPostProcess;
+    previousTransform?: CameraPose;
   }
   /**
    * ---------------------------------------------------------------------

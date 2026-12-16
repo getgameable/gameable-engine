@@ -3,8 +3,6 @@
 //
 // The fetch half is injectable: the engine resolves bundle files through an
 // AssetResolver, so nothing here reaches for a global `fetch` or a URL layout.
-//
-// Ported from aos-threejs-poc/src/ogs/assets/loader.ts @ cdd63b10
 
 export type DType = 'f32' | 'i32' | 'u32' | 'u8';
 

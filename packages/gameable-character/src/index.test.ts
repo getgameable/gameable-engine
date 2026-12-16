@@ -3,10 +3,48 @@
  * not been initialised, and the WebGL2 fallback when the app refuses it. Drawing nothing would be the
  * failure with no symptom.
  */
-import type { WebGPURenderer } from 'three/webgpu';
-import { describe, expect, it } from 'vitest';
+import { createAnimator, createLifeLayer, readLifeSetting } from '@gameable/animation';
+import { createSomaRig, loadAosrigSplatBundle } from '@gameable/character/aosrig';
+import { Bone, Group, PerspectiveCamera, type WebGPURenderer } from 'three/webgpu';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { GameableCharacterError, isSoftwareRenderer, loadGameableCharacter } from './index.js';
+import {
+  GameableCharacterError,
+  isSoftwareRenderer,
+  loadGameableCharacter,
+  pageAllowsSoftwareRenderer,
+  type GameableCharacter,
+  type LoadGameableCharacterOptions,
+} from './index.js';
+
+vi.mock('@gameable/animation', async (original) => {
+  const actual = await original<typeof import('@gameable/animation')>();
+  return {
+    ...actual,
+    createAnimator: vi.fn(actual.createAnimator),
+    createLifeLayer: vi.fn(actual.createLifeLayer),
+  };
+});
+
+vi.mock('@gameable/character/aosrig', async (original) => {
+  const actual = await original<typeof import('@gameable/character/aosrig')>();
+  return {
+    ...actual,
+    loadAosrigSplatBundle: vi.fn(actual.loadAosrigSplatBundle),
+    createSomaRig: vi.fn(() => ({ root: new Group(), bones: [] })),
+    characterMeasuresSliced: () => Promise.resolve(null),
+    buildAosrigCharacter: () =>
+      Promise.resolve({
+        runtime: {
+          mapper: { dim: 383, map: (_input: Float32Array, out: Float32Array) => out.fill(0) },
+          render() {},
+          dispose() {},
+        },
+        sink: { object3D: new Group(), setColorScale() {}, dispose() {} },
+        teethSink: null,
+      }),
+  };
+});
 
 describe('loadGameableCharacter', () => {
   it('refuses the WebGL2 fallback with webgpu-required when told to', async () => {
@@ -57,6 +95,31 @@ describe('loadGameableCharacter', () => {
     ).rejects.toMatchObject({ code: 'load-failed' });
   });
 
+  it('lets the page opt in to a software renderer, and an explicit option still wins', async () => {
+    const renderer = {
+      _initialized: true,
+      backend: { device: { adapterInfo: { isFallbackAdapter: true } } },
+    } as unknown as WebGPURenderer;
+    const page = globalThis as { __gameableAllowSoftwareRenderer?: unknown };
+    expect(pageAllowsSoftwareRenderer()).toBe(false);
+    page.__gameableAllowSoftwareRenderer = true;
+    try {
+      expect(pageAllowsSoftwareRenderer()).toBe(true);
+      // the page allows it: past the check, failing later on the fetch
+      await expect(
+        loadGameableCharacter(renderer, 'https://no.such.host.invalid/character.json'),
+      ).rejects.toMatchObject({ code: 'load-failed' });
+      // the app said no: refused all the same
+      await expect(
+        loadGameableCharacter(renderer, 'https://no.such.host.invalid/character.json', {
+          allowSoftwareRenderer: false,
+        }),
+      ).rejects.toMatchObject({ code: 'software-renderer' });
+    } finally {
+      delete page.__gameableAllowSoftwareRenderer;
+    }
+  });
+
   it('tells a WebGPU fallback adapter, and a real GPU, apart', () => {
     const webgpu = (info: Record<string, unknown>): WebGPURenderer =>
       ({ backend: { device: { adapterInfo: info } } }) as unknown as WebGPURenderer;
@@ -65,5 +128,129 @@ describe('loadGameableCharacter', () => {
       true,
     );
     expect(isSoftwareRenderer(webgpu({ vendor: 'nvidia', architecture: 'ada' }))).toBe(false);
+  });
+});
+
+describe('loadGameableCharacter blink rows and life', () => {
+  let character: GameableCharacter | undefined;
+
+  afterEach(() => {
+    character?.dispose();
+    character = undefined;
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+  });
+
+  async function load(options?: LoadGameableCharacterOptions) {
+    vi.mocked(loadAosrigSplatBundle).mockResolvedValueOnce({
+      descriptor: {
+        format: 'aosrig-splat',
+        version: 2,
+        rig: 'aosrig-v2',
+        renderer: 'webgpu',
+        units: 'm',
+        splatCount: 0,
+        headVertexCount: 0,
+        jointNames: [],
+        files: {},
+        plyToCharacter: [],
+        bounds: { center: [0, 0, 0], radius: 1 },
+        life: { level: 'lively' },
+        holds: { arms: true, at: 'rest', joints: ['LeftShoulder'] },
+      },
+      files: new Map(),
+      level: { package: 'test', name: null, points: 0 },
+      soma: {
+        skeleton: {
+          joints: [],
+          names: [],
+          hips: -1,
+          floorY: 0,
+          groundOffset: 0,
+          segments: [],
+          helpers: [],
+        },
+        clips: [],
+      },
+    });
+    const renderer = {
+      _initialized: true,
+      backend: { isWebGLBackend: false },
+    } as unknown as WebGPURenderer;
+    character = await loadGameableCharacter(
+      renderer,
+      'https://example.test/character.json',
+      options,
+    );
+    return character;
+  }
+
+  function useSomaBody(missing?: string) {
+    const root = new Group();
+    const bones: Bone[] = [];
+    const add = (name: string, parent: Group | Bone) => {
+      const bone = new Bone();
+      bone.name = name;
+      parent.add(bone);
+      bones.push(bone);
+      return bone;
+    };
+    const hips = add('Hips', add('Root', root));
+    const chest = add('Chest', add('Spine2', add('Spine1', hips)));
+    add('Head', add('Neck2', add('Neck1', chest)));
+    for (const side of ['Left', 'Right']) {
+      add(`${side}Shoulder`, chest);
+      const shin = add(`${side}Shin`, add(`${side}Leg`, hips));
+      shin.position.y = -0.4;
+      add(`${side}Foot`, shin).position.y = -0.4;
+    }
+    if (missing) root.getObjectByName(missing)?.removeFromParent();
+    vi.mocked(createSomaRig).mockReturnValueOnce({ root, bones });
+    return root;
+  }
+
+  it('keeps life off and leaves blinkRows unset by default', async () => {
+    expect((await load()).life).toBeNull();
+    expect(vi.mocked(loadAosrigSplatBundle).mock.lastCall?.[2]).not.toHaveProperty('blinkRows');
+    expect(createLifeLayer).not.toHaveBeenCalled();
+  });
+
+  it('passes the studio blink rows to the package loader', async () => {
+    const blinkRows = { left: Array<number>(383).fill(0.5), right: Array<number>(383).fill(0.25) };
+    await load({ blinkRows });
+    expect(vi.mocked(loadAosrigSplatBundle).mock.lastCall?.[2]?.blinkRows).toBe(blinkRows);
+  });
+
+  it('creates life from the package settings and passes it and the camera to the animator', async () => {
+    const root = useSomaBody();
+    const loaded = await load({ life: true });
+    expect(loaded.life).not.toBeNull();
+    expect(loaded.life?.setting.level).toBe('lively');
+    expect(createLifeLayer).toHaveBeenCalledWith(
+      expect.objectContaining({ root, holds: ['LeftShoulder'] }),
+    );
+    expect(vi.mocked(createAnimator).mock.lastCall?.[0].life).toBe(loaded.life);
+    const animator = vi.mocked(createAnimator).mock.results.at(-1)!.value as ReturnType<
+      typeof createAnimator
+    >;
+    const update = vi.spyOn(animator, 'update');
+    const camera = new PerspectiveCamera();
+    loaded.update(1 / 60, camera);
+    expect(update).toHaveBeenCalledWith(1 / 60, { bodyYaw: 0, camera });
+  });
+
+  it('uses an explicit Life setting instead of the package setting', async () => {
+    useSomaBody();
+    const life = readLifeSetting({ level: 'calm', blink: false });
+    expect((await load({ life })).life?.setting).toEqual(life);
+  });
+
+  it('warns once and skips life when the body lacks SOMA joints', async () => {
+    useSomaBody('LeftFoot');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect((await load({ life: true })).life).toBeNull();
+    expect(createLifeLayer).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('missing SOMA joints: LeftFoot'));
   });
 });

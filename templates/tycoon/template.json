@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "id": "tycoon",
+  "title": "Mintworks Workshop",
+  "description": "Earn, buy, place and upgrade producers on fixed pads; defend stores and rebirth for permanent income.",
+  "genres": [
+    "tycoon",
+    "simulation",
+    "simulator",
+    "management",
+    "farming",
+    "life-sim",
+    "collection"
+  ],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "workshop",
+    "robots",
+    "droids",
+    "blueprints",
+    "production",
+    "automation",
+    "business",
+    "prices",
+    "shop",
+    "farm",
+    "garden",
+    "seeds",
+    "harvest",
+    "offline growth",
+    "offline income",
+    "passive income",
+    "rebirth",
+    "stealing",
+    "hatching",
+    "pets",
+    "collect",
+    "upgrade",
+    "build pads",
+    "stocking"
+  ],
+  "examplePrompts": [
+    "Build a robot workshop with passive income and rebirth upgrades.",
+    "Build a greenhouse on fixed pads and collect offline harvest income.",
+    "Run a small shop with production, prices and a rival who steals stock.",
+    "Make a solo collectible hatching tycoon with guarded income stores."
+  ],
+  "limits": [
+    "Solo workshop adaptation of the family cards; four fixed pads, three producer recipes, no free building.",
+    "saveVersion 1: JSON game-data record in localStorage under gameable.tycoon.saveVersion.1; fresh level actors and physics are created normally before applying saved purchases, inventory and attributes. One browser only; corrupt records or version mismatch start fresh.",
+    "Offline output pays coins directly, capped at 3600 seconds; no offline rival activity.",
+    "The inventory coin stack caps the wallet at 65535 coins; excess offline income is discarded.",
+    "No editable JSON settings; tune data-table rows in src/content.ts.",
+    "Camera stays third-person even for farm and shop adaptations; those cards need a camera change.",
+    "Character selection follows the base asset manifest; no cast.json is shipped by this base."
+  ],
+  "notSupported": [
+    "Online raids or cooperative stores",
+    "Egg carrying, hatching genetics, mutations and guardian chases",
+    "Seasons, relationships, fishing and mining",
+    "Customer queues, checkout, deliveries, staff jobs and free fixture placement",
+    "Generic player parity with the template-specific host page"
+  ]
+}

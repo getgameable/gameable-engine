@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "id": "off-road",
+  "title": "Off-road time trial",
+  "description": "Drive a four-wheel-drive vehicle across hills, ramps and a shallow ditch through ordered gates against the clock.",
+  "genres": ["racing", "driving"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["createCircuitRace"],
+  "settings": {
+    "file": "trial.json",
+    "keys": {
+      "countdownSeconds": {
+        "type": "number",
+        "min": 0,
+        "max": 10
+      },
+      "limitSeconds": {
+        "type": "number",
+        "min": 30,
+        "max": 600
+      }
+    }
+  },
+  "keywords": [
+    "off-road",
+    "4x4",
+    "driving",
+    "terrain",
+    "hills",
+    "checkpoints",
+    "gates",
+    "time trial",
+    "vehicle",
+    "suspension"
+  ],
+  "examplePrompts": ["Drive a 4x4 over rough terrain through checkpoints to beat your best time."],
+  "limits": [
+    "One ordered circuit per attempt, returning through the start gate.",
+    "Best time is retained for this guest session only.",
+    "Arcade four-wheel raycast suspension, not a gearbox simulation.",
+    "Primitive terrain and vehicle visuals; no new binary assets."
+  ],
+  "notSupported": [
+    "Multiplayer and vehicle prediction",
+    "Ghost replays or rival AI",
+    "Persistent best times across reloads"
+  ]
+}

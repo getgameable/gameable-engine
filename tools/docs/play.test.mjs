@@ -24,7 +24,7 @@ describe('docs/play.md', () => {
   const kits = multiplayerKits();
 
   it('finds kits to check', () => {
-    expect(kits.length).toBeGreaterThanOrEqual(4);
+    expect(kits.map((kit) => kit.name)).toEqual(['race']);
   });
 
   it.each(kits.map((kit) => [kit.name]))('has a card for %s: a room link, its keys and its tabs', (name) => {
@@ -36,7 +36,7 @@ describe('docs/play.md', () => {
     expect(card).toMatch(/tabs?/);
   });
 
-  it('tells mystery to open three tabs: a round needs three players', () => {
-    expect(cardOf('mystery')).toMatch(/3 in all/);
+  it('tells race players when the round starts', () => {
+    expect(cardOf('race')).toMatch(/5 s after the second player joins/);
   });
 });

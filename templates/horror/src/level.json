@@ -1,0 +1,277 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "playerStart",
+      "position": [0, 1.15, 9],
+      "class": "PlayerStart"
+    },
+    {
+      "name": "survivalMode",
+      "position": [0, 0, 0],
+      "class": "GameMode",
+      "props": {
+        "respawnDelay": -1
+      }
+    },
+    {
+      "name": "survivor",
+      "position": [0, 0, 0],
+      "class": "Survivor"
+    },
+    {
+      "name": "flashlight",
+      "position": [0, 0, 0],
+      "class": "SpotLight",
+      "props": {
+        "cameraAttached": true,
+        "intensity": 35,
+        "radius": 16
+      }
+    },
+    {
+      "name": "navigation",
+      "position": [0, 1, 0],
+      "class": "NavigationBounds",
+      "props": {
+        "halfExtents": [11.5, 2, 12],
+        "cellSize": 0.6,
+        "build": "flat"
+      }
+    },
+    {
+      "name": "stalker",
+      "position": [-8, 1.05, -8],
+      "class": "SensingStalker"
+    },
+    {
+      "name": "stalkerBrain",
+      "position": [0, 0, 0],
+      "class": "StalkerBrain"
+    },
+    {
+      "name": "patrol0",
+      "position": [-8, 1.05, -8],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "patrol1",
+      "position": [8, 1.05, -8],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "patrol2",
+      "position": [8, 1.05, 5],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "patrol3",
+      "position": [-8, 1.05, 5],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "key0",
+      "position": [-8, 1.15, 6],
+      "class": "Supply"
+    },
+    {
+      "name": "key1",
+      "position": [8, 1.15, 0],
+      "class": "Supply"
+    },
+    {
+      "name": "key2",
+      "position": [-8, 1.15, -7],
+      "class": "Supply"
+    },
+    {
+      "name": "battery0",
+      "position": [5, 1.15, 7],
+      "class": "Supply",
+      "props": {
+        "kind": "battery",
+        "asset": "sphere-white"
+      }
+    },
+    {
+      "name": "battery1",
+      "position": [-5, 1.15, -3],
+      "class": "Supply",
+      "props": {
+        "kind": "battery",
+        "asset": "sphere-white"
+      }
+    },
+    {
+      "name": "exit",
+      "position": [0, 1.05, -11],
+      "class": "HingedDoor",
+      "props": {
+        "width": 2,
+        "lockedBy": "three-keys",
+        "lockedPrompt": "Find three keys / notes",
+        "action": "use",
+        "openPrompt": "USE: open exit",
+        "stayOpen": true,
+        "look": "metal"
+      }
+    },
+    {
+      "name": "wall0",
+      "position": [0, -0.25, 0],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [12, 0.25, 12]
+      }
+    },
+    {
+      "name": "wall1",
+      "position": [0, 3.25, 0],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [12, 0.25, 12]
+      }
+    },
+    {
+      "name": "wall2",
+      "position": [-12, 1.5, 0],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [0.25, 1.5, 12]
+      }
+    },
+    {
+      "name": "wall3",
+      "position": [12, 1.5, 0],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [0.25, 1.5, 12]
+      }
+    },
+    {
+      "name": "wall4",
+      "position": [0, 1.5, 12],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [12, 1.5, 0.25]
+      }
+    },
+    {
+      "name": "wall5",
+      "position": [-6.5, 1.5, -12],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [5.5, 1.5, 0.25]
+      }
+    },
+    {
+      "name": "wall6",
+      "position": [6.5, 1.5, -12],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [5.5, 1.5, 0.25]
+      }
+    },
+    {
+      "name": "wall7",
+      "position": [-4, 1.5, 0],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [0.2, 1.5, 4]
+      }
+    },
+    {
+      "name": "wall8",
+      "position": [4, 1.5, -4],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [0.2, 1.5, 4]
+      }
+    },
+    {
+      "name": "wall9",
+      "position": [4, 1.5, 5],
+      "class": "InteriorWall",
+      "props": {
+        "halfExtents": [3.5, 1.5, 0.2]
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall2Nav",
+      "position": [-12, 1.5, 0],
+      "props": {
+        "halfExtents": [0.25, 1.5, 12],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall3Nav",
+      "position": [12, 1.5, 0],
+      "props": {
+        "halfExtents": [0.25, 1.5, 12],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall4Nav",
+      "position": [0, 1.5, 12],
+      "props": {
+        "halfExtents": [12, 1.5, 0.25],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall5Nav",
+      "position": [-6.5, 1.5, -12],
+      "props": {
+        "halfExtents": [5.5, 1.5, 0.25],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall6Nav",
+      "position": [6.5, 1.5, -12],
+      "props": {
+        "halfExtents": [5.5, 1.5, 0.25],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall7Nav",
+      "position": [-4, 1.5, 0],
+      "props": {
+        "halfExtents": [0.2, 1.5, 4],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall8Nav",
+      "position": [4, 1.5, -4],
+      "props": {
+        "halfExtents": [0.2, 1.5, 4],
+        "areaClass": "null"
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "name": "wall9Nav",
+      "position": [4, 1.5, 5],
+      "props": {
+        "halfExtents": [3.5, 1.5, 0.2],
+        "areaClass": "null"
+      }
+    },
+    {
+      "name": "huntTarget",
+      "class": "TargetPoint",
+      "position": [-8, 1.05, -8]
+    }
+  ]
+}

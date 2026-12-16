@@ -68,6 +68,11 @@ export const hostImports: HostApi = {
   ): RayHit | undefined | null => physicsQuery.raycast(origin, direction, maxDistance, filter),
   raycastBatch: (rays: readonly RayQuery[]): readonly (RayHit | undefined | null)[] =>
     physicsQuery.raycastBatch(rays as unknown as Parameters<typeof physicsQuery.raycastBatch>[0]),
+  shapeCast: (shape, position, rotation, direction, maxDistance, filter) =>
+    physicsQuery.shapeCast(shape, position, rotation, direction, maxDistance, filter),
+  overlapShape: (shape, position, rotation, filter, maxResults) =>
+    physicsQuery.overlapShape(shape, position, rotation, filter, maxResults),
+  jointValue: (joint, axis) => physicsQuery.jointValue(joint, axis),
   overlapSphere: (
     center: Vec3,
     radius: number,

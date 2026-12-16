@@ -5,4 +5,4 @@
  * authority's `ServerLoop` (`server/`) extend it.
  */
 export { GuestLoop } from './GuestLoop';
-export type { GuestLoopOptions, LoopAdapter, LoopEngine } from './types';
+export type { GuestLoopOptions, LoopAdapter, LoopEngine, StepTap } from './types';

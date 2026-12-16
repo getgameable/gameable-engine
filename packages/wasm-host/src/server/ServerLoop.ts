@@ -3,7 +3,7 @@
  * per fixed step on a headless engine, its output applied to a world record.
  *
  * A `GuestLoop`, as the page's `HostLoop` is, with the page taken out: no
- * input module (the {@link InputSource} replaces it), no audio, no resize, no
+ * input module (the {@link InputSource} replaces it), no audio, no view, no
  * interpolation, no overlay. It imports no three.js and allocates nothing per tick beyond the
  * one `BigInt` the `u64` frame counter forces.
  */
@@ -18,6 +18,8 @@ import { authorityOptions } from './authorityOptions';
 import type { ServerAdapter } from './ServerAdapter';
 import type { InputSource } from './types';
 
+const NO_PLAYERS: readonly PlayerInput[] = Object.freeze([]);
+
 /**
  * Options accepted by {@link createServerLoop}.
  *
@@ -29,6 +31,8 @@ import type { InputSource } from './types';
 export interface ServerLoopOptions {
   /** Deterministic run seed handed to `game.init`. Defaults to `0x5eed1234`, as on the page. */
   seed?: bigint | number;
+  /** Run the same solo role and empty players lane as a single-player page. Default false. */
+  singlePlayer?: boolean;
   /**
    * The caller's `game-config.options` JSON object. `{"net":{"role":"authority"}}`
    * is merged into it; `net.role` is always `"authority"`.
@@ -105,7 +109,14 @@ export class ServerLoop extends GuestLoop<HeadlessEngine, ServerAdapter> {
       viewportWidth: 0,
       viewportHeight: 0,
       devMode: this.options.devMode ?? false,
-      options: authorityOptions(this.options.options),
+      options: this.options.singlePlayer
+        ? this.options.options
+        : authorityOptions(this.options.options),
+    });
+    // A headless authority has no game view; make that explicit on tick 0.
+    this.adapter.events.push({
+      tag: 'resized',
+      val: { width: 0, height: 0, devicePixelRatio: 1 },
     });
   }
 
@@ -117,6 +128,7 @@ export class ServerLoop extends GuestLoop<HeadlessEngine, ServerAdapter> {
   /** Alias player 0's input into the encoder's arguments; nothing is copied. */
   protected readInput(): void {
     aliasInputState(this.inputs.snapshotFor(0), this.args.inputState);
+    if (this.options.singlePlayer) this.args.inputState.control = undefined;
   }
 
   /**
@@ -125,6 +137,7 @@ export class ServerLoop extends GuestLoop<HeadlessEngine, ServerAdapter> {
    * @returns The pooled players lane.
    */
   protected readPlayers(): readonly PlayerInput[] {
+    if (this.options.singlePlayer) return NO_PLAYERS;
     const ids = this.inputs.players();
     if (this.options.devMode === true && !this.warnedOrder) this.checkOrder(ids);
     const pool = this.playerPool;

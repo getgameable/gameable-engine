@@ -148,6 +148,7 @@ export class LoopbackConnection implements RoomConnection {
       v: PROTOCOL_VERSION,
       room: this.request.room ?? this.options.room ?? 'solo',
       name: this.request.name,
+      ...(this.request.look !== undefined ? { look: this.request.look } : {}),
       ...(this.seat === null ? {} : { seat: this.seat }),
     });
     if (hello !== null) transport.send(hello);

@@ -256,6 +256,17 @@ describe('runChecks', () => {
     expect(files.detail).toContain('1 resolved at load time');
   });
 
+  it('finds WIT in a scoped SDK without the umbrella', async () => {
+    const results = await runChecks(
+      deps({
+        exists: (path: string) => path === `${GAME}/node_modules/@gameable/sdk/dist/wit/world.wit`,
+        resolveDir: (_from: string, name: string) =>
+          name === 'gameable' ? undefined : `${GAME}/node_modules/${name}`,
+      }),
+    );
+    expect(pick(results, 'wit').status).toBe('ok');
+  });
+
   it('fails when the WIT package cannot be found', async () => {
     const results = await runChecks(deps({ exists: () => false }));
     const wit = pick(results, 'wit');

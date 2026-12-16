@@ -1,0 +1,11 @@
+{
+  "owned": [
+    "src/instance.ts",
+    "src/main.ts",
+    "src/thingFraming.ts",
+    "src/ui.ts",
+    "src/xr.ts",
+    "src/xrTest.ts"
+  ],
+  "retired": ["src/features.ts", "src/thing.ts"]
+}

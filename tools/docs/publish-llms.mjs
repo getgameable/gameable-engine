@@ -1,5 +1,5 @@
 /** Publish the repository's LLM bundles when VitePress starts or builds. */
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,7 +38,9 @@ export function publishLlms(publicDir) {
       if (pkg) return `](/api/@gameable.${pkg[1]})`;
       // These links come from our generated index, never from a request URL.
       if (
-        !/^(AGENTS\.md|templates\/[^/]+\/src\/game\.ts|docs\/schemas\/[^/]+\.json)$/.test(target)
+        !/^(AGENTS\.md|templates\/ROUTING\.md|templates\/[^/]+\/src\/game\.ts|docs\/schemas\/[^/]+\.json)$/.test(
+          target,
+        )
       ) {
         throw new Error(`Unmapped LLM index link: ${target}`);
       }
@@ -50,4 +52,21 @@ export function publishLlms(publicDir) {
     },
   );
   writeFileSync(join(publicDir, 'llms.txt'), index);
+  publishSchemas(publicDir);
+}
+
+/**
+ * Copy the JSON schemas to `/schemas/`, the address their `$id` names and a
+ * level file's `$schema` points an editor at.
+ *
+ * @param {string} publicDir VitePress's public directory.
+ * @returns {void}
+ */
+export function publishSchemas(publicDir) {
+  const from = join(ROOT, 'docs/schemas');
+  const to = join(publicDir, 'schemas');
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from).filter((file) => file.endsWith('.json'))) {
+    copyFileSync(join(from, name), join(to, name));
+  }
 }

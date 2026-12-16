@@ -14,7 +14,12 @@ import { describe, expect, it } from 'vitest';
 
 import type { EngineRoomGame } from '@gameable/net/server';
 
-import { BOUNDARY_ENABLED, ensureFixtureBuilt, FIXTURE_ASSETS, loadGameDefinition } from './harness.ts';
+import {
+  BOUNDARY_ENABLED,
+  ensureFixtureBuilt,
+  FIXTURE_ASSETS,
+  loadGameDefinition,
+} from './harness.ts';
 
 const MANIFEST = {
   version: 1,
@@ -38,6 +43,7 @@ async function walk(game: EngineRoomGame): Promise<[number, number[]][]> {
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
     focused: true,
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 1, spawn: 0 },
   };
   writeKeyBit(w.down, keyIndex('W'), true);
   game.join(1, 'Ana', null);
@@ -59,6 +65,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('EngineRoomGame over the wasm guest', () => {
       guest: {
         guestModuleUrl: pathToFileURL(guestEntry).href,
         getCoreModule: async (path) => WebAssembly.compile(await readFile(`${guestDir}/${path}`)),
+        getCoreBytes: async (path) => new Uint8Array(await readFile(`${guestDir}/${path}`)),
       },
       manifest: MANIFEST,
       maxPlayers: 4,

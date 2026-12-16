@@ -21,6 +21,7 @@ export function blankInput(): MutableInputSnapshot {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: true,
   };
 }
@@ -81,7 +82,10 @@ export class FakePorts implements RoomPorts {
   advance(ms: number): void {
     const end = this.t + ms;
     for (;;) {
-      const due = this.timers.filter((timer) => timer.at <= end).sort((a, b) => a.at - b.at).at(0);
+      const due = this.timers
+        .filter((timer) => timer.at <= end)
+        .sort((a, b) => a.at - b.at)
+        .at(0);
       if (due === undefined) break;
       this.timers = this.timers.filter((timer) => timer !== due);
       this.t = Math.max(this.t, due.at);
@@ -96,7 +100,9 @@ export class FakePorts implements RoomPorts {
    */
   texts(conn: string): ServerText[] {
     const all = this.sent.get(conn) ?? [];
-    return all.filter((d): d is string => typeof d === 'string').map((d) => JSON.parse(d) as ServerText);
+    return all
+      .filter((d): d is string => typeof d === 'string')
+      .map((d) => JSON.parse(d) as ServerText);
   }
 
   /**
@@ -220,7 +226,9 @@ export function flush(): Promise<void> {
  * @param options.game The game; default a new `FakeGame`.
  * @returns A room over a fake game and hand-stepped ports.
  */
-export function roomSetup(options: { maxPlayers?: number; sendHz?: number; game?: FakeGame } = {}): {
+export function roomSetup(
+  options: { maxPlayers?: number; sendHz?: number; game?: FakeGame } = {},
+): {
   room: Room;
   game: FakeGame;
   ports: FakePorts;

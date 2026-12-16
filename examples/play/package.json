@@ -1,0 +1,35 @@
+{
+  "name": "@gameable/example-play",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Fixed loader and versioned generic engine runtime for portable bundles.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gameable/assets": "*",
+    "@gameable/assets-placeholder": "*",
+    "@gameable/audio": "*",
+    "@gameable/bundle": "*",
+    "@gameable/character": "*",
+    "@gameable/core": "*",
+    "@gameable/input": "*",
+    "@gameable/net": "*",
+    "@gameable/physics-jolt": "*",
+    "@gameable/presentation": "*",
+    "@gameable/rooms": "*",
+    "@gameable/sdk": "*",
+    "@gameable/splat": "*",
+    "@gameable/wasm-host": "*",
+    "@gameable/world": "*",
+    "jolt-physics": "1.1.0",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.0",
+    "vitest": "5.0.0",
+    "@gameable/test-harness": "*"
+  }
+}

@@ -1,0 +1,38 @@
+.gm-maintenance-notice {
+  align-self: center;
+  flex: none;
+  box-sizing: border-box;
+  max-width: min(100% - 32px, 960px);
+  margin: 8px 16px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--s1);
+  color: var(--text);
+  font: 500 12px / 1.5 var(--font);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.gm-maintenance-starting {
+  border-color: #e8ac57;
+  font-weight: 700;
+}
+
+.gm-maintenance-notice[data-kind='issue'][data-state='active'] {
+  border-color: #d9534f;
+}
+
+.gm-maintenance-notice[data-kind='issue'][data-state='recovering'] {
+  border-color: #3fa66b;
+}
+
+.gm-maintenance-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  pointer-events: none;
+}

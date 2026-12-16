@@ -398,12 +398,14 @@ function resolvesOnDisk(deps: DoctorDeps, baseUrl: string, src: string): boolean
  * @returns The check result.
  */
 function checkWit(deps: DoctorDeps): CheckResult {
-  const sdkDir = deps.resolveDir(deps.cwd, 'gameable');
+  const sdkDir = deps.resolveDir(deps.cwd, '@gameable/sdk');
+  const umbrellaDir = deps.resolveDir(deps.cwd, 'gameable');
   const repoRoot = findRepoRoot(deps.cwd) ?? findRepoRoot(packageDirOf(import.meta.url));
   const candidates = [
     process.env.GAMEABLE_WIT,
     `${deps.cwd}/wit`,
-    sdkDir === undefined ? undefined : `${sdkDir}/wit`,
+    sdkDir === undefined ? undefined : `${sdkDir}/dist/wit`,
+    umbrellaDir === undefined ? undefined : `${umbrellaDir}/wit`,
     repoRoot === undefined ? undefined : `${repoRoot}/wit`,
   ];
   const found = candidates.find(
@@ -416,7 +418,7 @@ function checkWit(deps: DoctorDeps): CheckResult {
     name: 'wit',
     status: 'fail',
     detail: 'cannot find the gameable:engine WIT package',
-    fix: 'npm install gameable — the WIT package ships with it. Or set GAMEABLE_WIT to a checkout of wit/.',
+    fix: 'npm install @gameable/sdk (or npm install gameable) — the WIT package ships with it. Or set GAMEABLE_WIT to a checkout of wit/.',
   };
 }
 

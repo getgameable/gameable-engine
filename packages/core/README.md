@@ -8,7 +8,7 @@ The engine host. Owns the canvas, the `WebGPURenderer`, the fixed-step loop, the
 
 You are bootstrapping an application shell (a template, an example, a custom host). Game code should import `gameable` instead and never touch this package.
 
-Server code (a room's authority, a headless test rig) imports **`gameable/core/headless`**, not the package root. The root exports the renderer engine, whose `engine/Engine.ts` imports `three/webgpu`, so importing anything from it loads three. The `/headless` entry carries `createHeadlessEngine` and the three-free rest a server needs: `resolveFeatures`, `bindFeatures`, `FeatureError` and the feature types, `ModuleError`, `EngineModule`, `EngineServices`, `ModuleRegistry`, `HostContext`, `EngineContext` and `requireRenderContext`.
+Servers import **`gameable/core/headless`**: `createHeadlessEngine`, feature/module utilities and context types without three.js. The root loads three.js; tests enforce that the server entry does not.
 
 ## Install
 
@@ -28,7 +28,7 @@ if (!(canvas instanceof HTMLCanvasElement)) throw new Error('no <canvas> on the 
 
 const engine = await createEngine({
   canvas,
-  manifest: '/assets/assets.json',
+  manifest: 'assets/assets.json',
   modules: [],
   fixedHz: 60,
   renderer: { backend: 'auto' },
@@ -45,7 +45,9 @@ console.log(engine.ctx.caps.webgpu); // true on WebGPU, false on the WebGL fallb
 
 - `createEngine(options): Promise<Engine>` — boot around a canvas. Options:
   `{ canvas, manifest?, modules?, fixedHz = 60, maxSubsteps = 5, renderer?: { backend: 'auto' | 'webgpu' | 'webgl', antialias?, pixelRatioCap? }, debug?, loaders?, dracoDecoderPath?, ktx2TranscoderPath? }`.
-- `Engine` — `{ start(), stop(), dispose(): Promise<void>, get(id), resize(w, h), scene, camera, renderer, ctx, assets, graph, events, modules, overlay, loop, running }`.
+- `Engine` — `{ start(), stop(), dispose(): Promise<void>, get(id), resize(w, h), scene, camera, renderer, ctx, assets, graph, events, modules, overlay, loop, running, splatLayer }`.
+- `renderer.splatBlend` — `'characters'` (default) takes flagged characters into the splat layer and leaves other splats in linear light; `'studio'` takes all sRGB splats (what stands in front of the nearest character still hides it), `'pass'` uses `attachSrgbPass`, and `'linear'` uses linear light throughout. `engine.splatLayer` exposes `setLensBlur`, or is null with `'pass'`/`'linear'`; `SPLAT_LAYER`, `UNDER_LAYER` and `SPLAT_LAYER_FLAG` identify its layers and flag.
+- `attachSrgbPass(renderer, scene, { hook? })` — the sRGB pass on its own, for an app with its own three.js loop (also from `gameable/core/render`); `isSrgbPassMember`, `SRGB_PASS_LAYER`.
 - `resolveEngineConfig(options): EngineConfig` — the defaults, without booting.
 - `isWebGPUBackend(renderer): boolean` — which backend three actually gave you.
 - `createHeadlessEngine({ manifest?, modules?, fixedHz = 60, maxSubsteps = 5 }): Promise<HeadlessEngine>` — exported from the root and from `gameable/core/headless`, which is where server code takes it. The same modules, loop, clock, events and assets with no renderer, scene or camera (a server tick). `HeadlessEngine` — `{ step(nowMs), start(), stop(), dispose(), get(id), ctx, assets, events, modules, loop, time, running }`; `start()` steps on a drift-free timer, `step` drives it by hand. Modules that need a renderer fail their `init` through `requireRenderContext`.
@@ -84,8 +86,19 @@ console.log(engine.ctx.caps.webgpu); // true on WebGPU, false on the WebGL fallb
 
 **WebGPU and debugging**
 
+`installDiagnostics()` keeps 200 diagnostics. `window.__gameableReportUrl` enables fatal-card JSON POSTs: `build,phase,code,message,stack,recent,userAgent,url,description`; queries are stripped; failed POSTs retry once next load.
+`installGameFailure()` installs a delayed Reconnecting… line for asset retries; call it before downloads.
+`showGameFailure(error)` reuses `#error` (or creates it), gives players recovery instructions,
+and keeps the raw cause chain under Details and in `window.__AOS_ERROR__`. Both are exported
+from `gameable/core`. Retry status follows `GAMEABLE_ASSET_RETRYING`,
+`GAMEABLE_ASSET_RETRIED` and `GAMEABLE_ASSET_NETWORK` diagnostics.
+
+Compiled errors lazily use `guest/game.js.map` for TS positions.
+
 - `initWebGPUPatches({ maxStorageBuffersPerShaderStage?, timestampQuery? })` — call before `renderer.init()`.
 - `createDebugOverlay({ renderer, backendName })` — F3 panel; `createFrameStats(n)` is the window behind it.
+- `createBadge({ corner?, container?, href? })` — the "Made with Gameable" badge (the mint mark on black, white words), the same on every page.
+- `createCutscenePlayer()` — a clip drawn over the stage at a moment that matters, with a fade, a poster, a skip and hooks for the host.
 
 `candleFlicker(seconds, fixtureSeed)` returns a deterministic, continuous intensity
 gain in [0.58, 1.2]. The application owns point lights, positions and base intensity.
@@ -99,5 +112,6 @@ no UI unless explicitly called; keep markup and Gameable styling in the applicat
 - The loop runs `fixedUpdate` at 60 Hz with at most 5 substeps, then one interpolated `update`. Do not allocate in either.
 - Frames beyond the substep cap are **discarded**, not owed. `FrameTiming.clamped` tells you it happened.
 - Server code must not import the package root: it loads three. Use `gameable/core/headless`; `packages/wasm-host/src/server/threeFree.test.ts` holds the server's import graph at zero three loads.
-- GNM and decoder characters need WebGPU. On the WebGL fallback `caps.characters` is `false`; check it rather than letting `createCharacter` throw. Exported (`aosrig-splat`) characters draw there too, through the character bridge.
+- GNM and decoder characters need WebGPU. On the WebGL fallback `caps.characters` is `false`; check it rather than letting `createCharacter` throw. Exported (`aosrig-splat`) characters draw there too, through the character bridge (the TSL path, or the vertex-stage skin as an option).
+- The splat layer and the sRGB pass are not both on one scene: the engine hooks the pass only with `splatBlend: 'pass'`. A package with its own loop (`gameable/three`) attaches the pass itself.
 - `engine.dispose()` returns a promise, because `renderer.dispose()` does. Await it before creating another engine on the same canvas.

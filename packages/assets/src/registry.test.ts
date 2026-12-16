@@ -50,6 +50,50 @@ describe('handles', () => {
     expect(assets.url('nope')).toBeUndefined();
   });
 
+  it("resolves a video's poster beside its clip, and none for the rest", () => {
+    const assets = createAssetRegistry({
+      manifest: parseManifest({
+        version: 1,
+        baseUrl: '/assets/',
+        assets: [
+          {
+            id: 'kael-falls',
+            type: 'video',
+            src: 'cutscenes/kael-falls.mp4',
+            poster: 'cutscenes/kael-falls.jpg',
+          },
+          { id: 'intro', type: 'video', src: 'cutscenes/intro.mp4' },
+          { id: 'shot', type: 'audio', src: 'sfx/shot.ogg' },
+        ],
+      }),
+    });
+    expect(assets.url('kael-falls')).toBe('/assets/cutscenes/kael-falls.mp4');
+    expect(assets.poster('kael-falls')).toBe('/assets/cutscenes/kael-falls.jpg');
+    expect(assets.poster(2)).toBeUndefined();
+    expect(assets.poster('shot')).toBeUndefined();
+    expect(assets.poster('nope')).toBeUndefined();
+  });
+
+  it("resolves a path as an entry's src is, by the manifest it came from", () => {
+    const assets = createAssetRegistry({
+      manifest: parseManifest({
+        version: 1,
+        baseUrl: '/assets/',
+        assets: [{ id: 'arena', type: 'splat', src: 'places/arena.spz' }],
+      }),
+    });
+    assets.add(
+      parseManifest({
+        version: 1,
+        baseUrl: 'https://cdn.example/more/',
+        assets: [{ id: 'yard', type: 'splat', src: 'yard.spz' }],
+      }),
+    );
+    expect(assets.urlFor('arena', 'places/arena.light.bin')).toBe('/assets/places/arena.light.bin');
+    expect(assets.urlFor('yard', 'yard.light.bin')).toBe('https://cdn.example/more/yard.light.bin');
+    expect(assets.urlFor('nope', 'x')).toBeUndefined();
+  });
+
   it('gives the same entry object for an id, its handle and the manifest', () => {
     const parsed = manifest();
     const assets = createAssetRegistry({ manifest: parsed });
@@ -74,6 +118,72 @@ describe('handles', () => {
     expect(assets.entry(4)).toBeUndefined();
     expect(assets.url(4)).toBeUndefined();
     expect(assets.get(4)).toBeUndefined();
+  });
+});
+
+describe('add', () => {
+  it('takes another manifest’s entries while it runs, each with the next handle', async () => {
+    const assets = createAssetRegistry({
+      manifest: manifest(),
+      loaders: { gltf: (url) => Promise.resolve(url) },
+    });
+    // A miss before the entries arrive...
+    await expect(assets.load('attic.trunk.mesh')).rejects.toThrow(/unknown asset/);
+    const skipped = assets.add(
+      parseManifest({
+        version: 1,
+        baseUrl: 'https://example.com/worlds/attic/',
+        assets: [
+          { id: 'attic.trunk.mesh', type: 'gltf', src: 'things/trunk/thing.glb', tags: ['world'] },
+          { id: 'rock', type: 'gltf', src: 'another-rock.glb' },
+        ],
+      }),
+    );
+    // ...and the id is known afterwards, at its own manifest's address.
+    expect(skipped).toEqual(['rock']);
+    expect(assets.resolve('arena')).toBe(1);
+    expect(assets.resolve('attic.trunk.mesh')).toBe(4);
+    expect(assets.idOf(4)).toBe('attic.trunk.mesh');
+    expect(assets.url('attic.trunk.mesh')).toBe(
+      'https://example.com/worlds/attic/things/trunk/thing.glb',
+    );
+    expect(assets.url('rock')).toBe('/assets/rock.glb');
+    await expect(assets.load('attic.trunk.mesh')).resolves.toBe(
+      'https://example.com/worlds/attic/things/trunk/thing.glb',
+    );
+    // Adding the same world twice changes nothing.
+    expect(
+      assets.add(
+        parseManifest({
+          version: 1,
+          baseUrl: '/elsewhere/',
+          assets: [{ id: 'attic.trunk.mesh', type: 'gltf', src: 'x.glb' }],
+        }),
+      ),
+    ).toEqual(['attic.trunk.mesh']);
+    expect(assets.ids).toHaveLength(4);
+  });
+
+  it('preloads added entries by tag', async () => {
+    const loaded: string[] = [];
+    const assets = createAssetRegistry({
+      manifest: manifest(),
+      loaders: {
+        gltf: (url) => {
+          loaded.push(url);
+          return Promise.resolve(url);
+        },
+      },
+    });
+    assets.add(
+      parseManifest({
+        version: 1,
+        baseUrl: '/worlds/attic/',
+        assets: [{ id: 'attic.stool.mesh', type: 'gltf', src: 'stool.glb', tags: ['world.attic'] }],
+      }),
+    );
+    await assets.preload('world.attic');
+    expect(loaded).toEqual(['/worlds/attic/stool.glb']);
   });
 });
 
@@ -199,6 +309,48 @@ describe('load', () => {
     });
     expect(await assets.load('rock')).toBe(controller.signal);
   });
+
+  it('rejects and reports a load that never settles once the deadline passes', async () => {
+    vi.useFakeTimers();
+    const target = new EventTarget();
+    const diagnostics: { code: string; severity: string; assetId?: string; url?: string }[] = [];
+    target.addEventListener('gameable:diagnostic', (event) => {
+      diagnostics.push((event as CustomEvent<(typeof diagnostics)[number]>).detail);
+    });
+    vi.stubGlobal('dispatchEvent', target.dispatchEvent.bind(target));
+    try {
+      const loader = vi.fn(async () => new Promise<never>(() => undefined));
+      const assets = createAssetRegistry({
+        manifest: manifest(),
+        loaders: { gltf: loader },
+        loadTimeoutMs: 1000,
+      });
+      const pending = assets.load('rock');
+      const outcome = pending.then(
+        () => undefined,
+        (error: unknown) => error,
+      );
+      await vi.advanceTimersByTimeAsync(1001);
+      const error = await outcome;
+      expect(error).toBeInstanceOf(AssetError);
+      expect((error as AssetError).code).toBe('GAMEABLE_ASSET_LOAD_TIMEOUT');
+      expect((error as AssetError).assetId).toBe('rock');
+      expect((error as Error).message).toContain('/assets/rock.glb');
+      const errors = diagnostics.filter((d) => d.severity === 'error');
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatchObject({
+        code: 'GAMEABLE_ASSET_LOAD_TIMEOUT',
+        assetId: 'rock',
+        url: '/assets/rock.glb',
+      });
+      // The stuck attempt is cleared, so a later call tries again.
+      void assets.load('rock').catch(() => undefined);
+      expect(loader).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('registerLoader', () => {
@@ -267,5 +419,132 @@ describe('preload', () => {
     await assets.preload('big').catch(() => undefined);
     await assets.preload().catch(() => undefined);
     expect(cb).not.toHaveBeenCalled();
+  });
+});
+
+it('rejects a hash mismatch as an AssetError with GAMEABLE_ASSET_HASH_MISMATCH before invoking the loader', async () => {
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('changed'));
+  const loader = vi.fn(() => Promise.resolve(undefined));
+  try {
+    const registry = createAssetRegistry({
+      manifest: parseManifest({
+        version: 1,
+        assets: [
+          { id: 'shot', type: 'audio', src: 'https://assets.test/a.ogg', sha256: '0'.repeat(64) },
+        ],
+      }),
+      loaders: { audio: loader },
+    });
+    const error = await registry.load('shot').catch((error: unknown) => error);
+    expect(error).toBeInstanceOf(AssetError);
+    expect(error).toMatchObject({ assetId: 'shot', code: 'GAMEABLE_ASSET_HASH_MISMATCH' });
+    expect(loader).not.toHaveBeenCalled();
+  } finally {
+    get.mockRestore();
+  }
+});
+
+it('passes the verified bytes to a loader and caches the result', async () => {
+  const bytes = new TextEncoder().encode('sound');
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+  const get = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes));
+  const { createAudioLoader } = await import('./loaders');
+  try {
+    const registry = createAssetRegistry({
+      manifest: parseManifest({
+        version: 1,
+        assets: [{ id: 'shot', type: 'audio', src: 'https://assets.test/a.ogg', sha256: hash }],
+      }),
+      loaders: { audio: createAudioLoader() },
+    });
+    expect(new Uint8Array((await registry.load('shot')) as ArrayBuffer)).toEqual(bytes);
+    await registry.load('shot');
+    expect(get).toHaveBeenCalledTimes(1);
+  } finally {
+    get.mockRestore();
+  }
+});
+
+describe('local imported SOG handoff', () => {
+  const origin = 'https://sandbox.test';
+  const archive = '/game/worlds/imported-room/place/place.sog';
+
+  it.each([
+    { state: 'verified file', src: archive, candidate: 'abc', local: true },
+    { state: 'corrupt file', src: archive, candidate: 'other', local: false },
+    { state: 'corrupt file and network', src: archive, candidate: 'other', local: false },
+    { state: 'expired file', src: archive, candidate: 'abc', local: false },
+    { state: 'no local copy', src: archive, candidate: null, local: false },
+    { state: 'truncated file', src: archive, candidate: 'abc', local: false },
+    { state: 'body exceeds declared size', src: archive, candidate: 'abc', local: false },
+    { state: 'declared size exceeds limit', src: archive, candidate: 'abc', local: false },
+    { state: 'missing size', src: archive, candidate: 'abc', local: false },
+    { state: 'stalled cache', src: archive, candidate: null, local: false },
+    {
+      state: 'remote world',
+      src: `https://other.test${archive}`,
+      candidate: 'abc',
+      local: false,
+    },
+  ])('loads a $state through its permitted source', async ({ state, src, candidate, local }) => {
+    // Pin the bytes, independently of the candidate's cache metadata.
+    const expected = 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad';
+    const importedAt = state === 'expired file' ? Date.now() - 30 * 60 * 1000 - 1 : Date.now();
+    const match = vi.fn(() => {
+      if (state === 'stalled cache') return new Promise<Response>(() => undefined);
+      if (candidate === null) return Promise.resolve(undefined);
+      const headers = new Headers({ 'x-gameable-imported-at': String(importedAt) });
+      const sizeOverrides: Partial<Record<string, number>> = {
+        'truncated file': 4,
+        'body exceeds declared size': 2,
+        'declared size exceeds limit': 128 * 1024 * 1024 + 1,
+      };
+      if (state !== 'missing size') {
+        headers.set('content-length', String(sizeOverrides[state] ?? candidate.length));
+      }
+      return Promise.resolve(new Response(candidate, { headers }));
+    });
+    const normalNetwork = vi.fn(() => Promise.resolve(new Response('abc')));
+    const importedNetwork = vi.fn(() =>
+      Promise.resolve(new Response(state === 'corrupt file and network' ? 'other' : 'abc')),
+    );
+    vi.stubGlobal('location', new URL(origin + '/game/'));
+    vi.stubGlobal('caches', { match });
+    vi.stubGlobal('fetch', normalNetwork);
+    try {
+      const registry = createAssetRegistry({
+        manifest: parseManifest({
+          version: 1,
+          assets: [{ id: 'room', type: 'splat', src, tags: ['world'], sha256: expected }],
+        }),
+        loaders: {
+          splat: (_url, _entry, ctx) => Promise.resolve(new TextDecoder().decode(ctx.bytes)),
+        },
+        fetchImportedSog: importedNetwork,
+      });
+      if (state === 'corrupt file and network') {
+        await expect(registry.load('room')).rejects.toMatchObject({
+          code: 'GAMEABLE_ASSET_HASH_MISMATCH',
+        });
+      } else {
+        await expect(registry.load('room')).resolves.toBe('abc');
+      }
+      if (state === 'remote world') {
+        expect(match).not.toHaveBeenCalled();
+        expect(importedNetwork).not.toHaveBeenCalled();
+        expect(normalNetwork).toHaveBeenCalledTimes(1);
+      } else {
+        expect(match).toHaveBeenCalledExactlyOnceWith(
+          origin + '/__gameable-imported-sog/v1/' + expected,
+          { cacheName: 'gameable-imported-sog-v1' },
+        );
+        expect(importedNetwork).toHaveBeenCalledTimes(local ? 0 : 1);
+        expect(normalNetwork).not.toHaveBeenCalled();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

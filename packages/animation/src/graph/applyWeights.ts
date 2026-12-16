@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/packages/avataros-character-runtime/src/applyWeights.js @ cdd63b10
 /**
  * applyWeights — push evaluated clip weights onto mixer actions.
  *
@@ -55,7 +54,7 @@ export interface LoopConstants {
  * Every action absent from `weights`, or at weight <= 0, is stopped (or zeroed
  * if it was not running). Present actions get their loop style, clamp flag and
  * time scale written ONLY when they change — the steady-state optimisation the
- * POC's GraphEvaluator carried, because `setLoop` on a running action resets
+ * earlier GraphEvaluator carried, because `setLoop` on a running action resets
  * its loop counter and a per-frame write made long non-looping clips restart.
  *
  * @param weights Clip name to weight, or null to stop everything.

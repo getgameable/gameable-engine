@@ -10,11 +10,14 @@ import { buildAosrigCharacter, type AosrigHostSink, type AosrigSinkRequest } fro
 
 let fail = false;
 let mouthBuilt = true;
+let seen: Record<string, unknown> = {};
 vi.mock('./runtime.js', () => ({
-  createAosrigSplat: (options: { mouth?: unknown }) =>
-    fail
+  createAosrigSplat: (options: { mouth?: unknown }) => {
+    seen = options;
+    return fail
       ? Promise.reject(new Error('bad bindings'))
-      : Promise.resolve({ mouth: options.mouth && mouthBuilt ? {} : null, dispose: vi.fn() }),
+      : Promise.resolve({ mouth: options.mouth && mouthBuilt ? {} : null, dispose: vi.fn() });
+  },
 }));
 
 /** A package with 100 splats, a correction of 7 and, when asked, 12 teeth points. */
@@ -48,6 +51,27 @@ beforeEach(() => {
 });
 
 describe('buildAosrigCharacter', () => {
+  it.each(['frame', 'studio'] as const)('forwards %s mouth motion without requesting a mouth draw', async (mouthMotion) => {
+    await buildAosrigCharacter({ bundle: bundle(false), rig: new Group(), renderer, makeSink, mouth: false, mouthMotion });
+    expect(seen.mouthMotion).toBe(mouthMotion);
+    expect(seen).not.toHaveProperty('mouth');
+  });
+  it('hands the runtime what lets it drop its copies of the inputs the card holds', async () => {
+    const acquireBuffer = vi.fn(), releaseCopy = vi.fn();
+    await buildAosrigCharacter({ bundle: bundle(false), rig: new Group(), renderer, makeSink, mouth: false, acquireBuffer, releaseCopy });
+    expect(seen.acquireBuffer).toBe(acquireBuffer);
+    expect(seen.releaseCopy).toBe(releaseCopy);
+    await buildAosrigCharacter({ bundle: bundle(false), rig: new Group(), renderer, makeSink, mouth: false });
+    expect('releaseCopy' in seen).toBe(false);
+  });
+
+  it('asks the runtime for surface directions only when the host does', async () => {
+    await buildAosrigCharacter({ bundle: bundle(false), rig: new Group(), renderer, makeSink, mouth: false, surfaceNormals: true });
+    expect(seen.surfaceNormals).toBe(true);
+    await buildAosrigCharacter({ bundle: bundle(false), rig: new Group(), renderer, makeSink, mouth: false });
+    expect('surfaceNormals' in seen).toBe(false);
+  });
+
   it('asks for room for the splats and the corrections, on the studio kernel, and hides them', async () => {
     const built = await buildAosrigCharacter({
       bundle: bundle(true),
@@ -63,6 +87,24 @@ describe('buildAosrigCharacter', () => {
     expect(built.sink.object3D.visible).toBe(false);
     expect(built.teethSink).not.toBeNull();
   });
+
+  it.each([true, false])(
+    'sizes the cloth rows according to WebGL2 fallback (%s)',
+    async (webgl) => {
+      const manifest = new TextEncoder().encode(
+        JSON.stringify({ format: 'aosrig-cloth', pieces: [{ count: 2 }] }),
+      );
+      await buildAosrigCharacter({
+        bundle: { ...bundle(false), cloth: { manifest, files: new Map() } },
+        rig: new Group(),
+        renderer,
+        makeSink,
+        mouth: false,
+        webgl,
+      });
+      expect(requests.map((r) => r.capacity)).toEqual([webgl ? 107 : 109]);
+    },
+  );
 
   it('makes no teeth when the mouth is off or the package has none', async () => {
     await buildAosrigCharacter({

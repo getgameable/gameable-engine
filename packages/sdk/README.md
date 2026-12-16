@@ -4,7 +4,7 @@
 
 The guest-side API. `defineGame`, the bitecs re-exports, the built-in SoA
 components and systems, prefabs, and the `input` / `physics` / `camera` / `hud`
-/ `audio` / `character` facades that marshal across the wasm boundary without
+/ `audio` / `character` / `vfx` facades that marshal across the wasm boundary without
 allocating.
 
 Everything here runs in two places and must behave identically in both: QuickJS
@@ -131,7 +131,14 @@ const forward = { x: 0, y: 0, z: -1 };
   `moveCharacter`, `applyImpulse`, `setVelocity`, `teleport`), `camera`
   (`firstPerson`, `follow`, `set`, `lookAt`, `look`), `hud` (`set`,
   `invalidate`, `clear`), `audio` (`play`, `stop`, `listener`), `character`
-  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`).
+  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`, `hit`,
+  `recover`: see `docs/character-physics.md`), `vfx` (`burst`, `start`, `move`,
+  `stop`, `post`: declare `features: { vfx: true }`; see
+  [Add effects](../../docs/recipes/add-effects.md)), `playtest` (below).
+- **`playtest`** — marks for playtests: `death(cause)`, `win()`,
+  `goal(position)`, `reward`, `hazard(entity)` (what kills on any touch: the
+  playtest route goes around it). See `tell-a-playtest-what-happened.md`.
+- **`ctx.music`**, `ctx.audio.playOnBeat`, `fx`, `occlude`: see `llms-audio.txt`.
 - **`createGuest(host, definition)`** — the runtime behind both sandbox modes.
   `gameable/host` calls it for you.
 - **`createRng(seed)`**, `assetId(name)`, `writeSnapshot` / `readSnapshot`,
@@ -157,6 +164,10 @@ host call. It returns false for unknown, steep, unsupported and airborne states,
 including a stationary jump apex. The body buffer now has stride 15; rebuild
 hosts, guests and replay fixtures together. Snapshots use version 2 because the
 contact lane is persisted; version 1 snapshots are rejected explicitly.
+
+### UI
+
+Menus, cards, drag and drop, text entry: `ctx.ui`. See [Game screens and UI](../../docs/concepts/ui.md).
 
 ## Gotchas
 

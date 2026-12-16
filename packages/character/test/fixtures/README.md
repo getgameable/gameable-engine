@@ -6,7 +6,7 @@ been too large, the fixture is a deterministic subset and this file says how to 
 
 ## `bundle/scene.json`
 
-A verbatim copy of `aos-threejs-poc/public/assets/ogs/myra/scene.json` @ `cdd63b10` — a
+A verbatim copy of the `myra` bundle's `scene.json` — a
 `multi_region` manifest with a `head` and an `eyes` branch and no `rig` or `expression_space`
 block. It is the fixture for `manifest.test.ts` precisely _because_ it declares neither: it is
 what a legacy bundle looks like, so every engine-side default is exercised against a real
@@ -15,7 +15,7 @@ construction.
 
 ## `orl/deform-synthetic.json`
 
-A verbatim copy of the POC's `tests/fixtures/orlDeformSynthetic.json` @ `cdd63b10`: a tiny
+A verbatim copy of the earlier runtime's `orlDeformSynthetic.json` fixture: a tiny
 hand-built ORL case — neutral vertices, int8 blendshape deltas, a CSR scatter, joint matrices
 and the expected deformed result. Small enough to read, which is the point: when
 `deform.ts` disagrees with it, the disagreement is findable by eye.
@@ -71,16 +71,15 @@ This is the fixture that caught the gaze quaternion's Z-term sign. Composing `Ry
 of `Rx·Ry` is correct on each axis alone and wrong only on the diagonal — every single-axis
 check still passed, and the error showed up here as 0.85 mm.
 
-## `aosrig-splat-soma/` and `aosrig-splat-soma/steph/`
+## `aosrig-splat-soma/` and `aosrig-splat-soma/second/`
 
 The version 2 package's body, held to the studio's own player. Each folder is what the
-studio's exporter writes for this test from a real package (aos-gameable-cc,
-`companion/engine_package.py`, on 2026-09-25): the package's `skeleton.json` byte for byte,
+studio's exporter writes for this test from a real package: the package's `skeleton.json` byte for byte,
 one of its clips cut to three frames (`clips.json`), and `expected.json`, the 110 joints'
 worlds that `soma_body.Rig.pose` makes of that skeleton at the middle frame (row-major 4 x 4).
 The exporter picks the clip and frame with the largest twist-helper angle in the package, so
-the test cannot pass with the helpers left at rest: 97.9 degrees on Tala's test package
-(`ual_celebration`), 147.4 degrees on Steph's.
+the test cannot pass with the helpers left at rest: 97.9 degrees on the first package
+(`ual_celebration`), 147.4 degrees on the second.
 
 ```sh
 cd companion

@@ -51,5 +51,11 @@ export function publicRoom(entry: unknown, game: string): PublicRoom | null {
   const players = count(meta.players);
   const maxPlayers = count(meta.maxPlayers);
   if (meta.game !== game || code === null || players === null || maxPlayers === null) return null;
-  return { code, players, maxPlayers, phase: text(meta.phase) };
+  return {
+    code,
+    players,
+    maxPlayers,
+    phase: text(meta.phase),
+    ...(typeof meta.version === 'string' ? { version: meta.version } : {}),
+  };
 }

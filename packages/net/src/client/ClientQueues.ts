@@ -13,13 +13,11 @@ import type { FramedRowSink, NetMessageSink } from './NetService.js';
 import { RowQueue } from './RowQueue.js';
 
 /**
- * Seconds of frames the queues hold before they overflow. Three seconds is
- * 60 rows frames at the default 20 Hz and 180 `cmd` frames at the room's 60 Hz
- * tick: far more than a visible page ever has between two fixed steps (a 3 s
- * hitch already freezes the game), and at about 1 KB a rows frame for 30
- * moving entities, about 60 KB of rows instead of 12 MB after 10 minutes.
+ * Ten seconds of frames absorb a packet-loss backlog delivered in a burst:
+ * 600 `cmd` frames at 60 Hz and 200 rows frames at the default 20 Hz.
+ * The bound still prevents a hidden tab from accumulating minutes of deltas.
  */
-export const QUEUE_SECONDS = 3;
+export const QUEUE_SECONDS = 10;
 
 /** The room's simulation rate, which is how often it sends a `cmd` frame. */
 const ROOM_TICK_HZ = 60;

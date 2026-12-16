@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "features": {
+    "characters": true,
+    "multiplayer": {
+      "maxPlayers": 12,
+      "predict": true
+    }
+  },
+  "world": {
+    "gravity": -9.81,
+    "maxEntities": 256
+  },
+  "physics": {
+    "gravity": [0, -9.81, 0]
+  },
+  "input": { "touch": "gestures" },
+  "player": {
+    "camera": "thirdPerson",
+    "distance": 4.5,
+    "height": 0.4,
+    "sensitivity": 0.0024
+  },
+  "maxPlayers": 12,
+  "sendHz": 20,
+  "gameplay": {
+    "characters": [
+      "char.p0",
+      "char.p1",
+      "char.p2",
+      "char.p3",
+      "char.p4",
+      "char.p5",
+      "char.p6",
+      "char.p7",
+      "char.p8",
+      "char.p9",
+      "char.p10",
+      "char.p11"
+    ],
+    "spawns": [
+      [-2.25, 3.15, 2],
+      [-0.75, 3.15, 2],
+      [0.75, 3.15, 2],
+      [2.25, 3.15, 2],
+      [-2.25, 3.15, 0.5],
+      [-0.75, 3.15, 0.5],
+      [0.75, 3.15, 0.5],
+      [2.25, 3.15, 0.5],
+      [-2.25, 3.15, -1],
+      [-0.75, 3.15, -1],
+      [0.75, 3.15, -1],
+      [2.25, 3.15, -1]
+    ],
+    "floors": [
+      [0, 1.5, -2, 5, 0.5, 6],
+      [0, 1.5, -12, 4, 0.5, 2.5],
+      [0, 1.5, -18.5, 4, 0.5, 2.5],
+      [0, 1.5, -27, 5, 0.5, 3],
+      [0, 1.5, -27, 4, 0.5, 4],
+      [0, 1.5, -27, 3, 0.5, 4.5],
+      [0, 1.5, -45, 4, 0.5, 3],
+      [0, 1.5, -55, 1.8, 0.5, 7],
+      [0, 1.5, -67, 5, 0.5, 5],
+      [0, 3, 4, 5, 1, 0.15],
+      [-5, 3, -2, 0.15, 1, 6],
+      [5, 3, -2, 0.15, 1, 6],
+      [0, 2.05, -68, 5, 0.05, 0.3]
+    ],
+    "walk": {
+      "scheme": "third-person",
+      "prediction": "own-body",
+      "walkSpeed": 4,
+      "runSpeed": 4,
+      "jumpSpeed": 6,
+      "cameraPitch": -0.22,
+      "cameraMinPitch": -1.15,
+      "cameraMaxPitch": 0.6,
+      "body": {
+        "shape": "capsule",
+        "dims": [0.35, 0.8],
+        "kind": "character",
+        "mass": 75,
+        "layer": {
+          "player": true
+        },
+        "mask": {
+          "defaultLayer": true,
+          "staticGeometry": true,
+          "player": true,
+          "character": true
+        },
+        "flags": {
+          "reportContacts": true,
+          "lockRotation": true,
+          "noSleep": true
+        }
+      }
+    },
+    "match": {
+      "start": "all-ready",
+      "minPlayers": 2,
+      "soloMinPlayers": 1,
+      "lateJoin": "spectate-after-loading",
+      "spectatorSpawnZ": 3,
+      "loadingSeconds": 20,
+      "cardSeconds": 1.5,
+      "countdownSeconds": 4.5,
+      "limitSeconds": 180,
+      "afterFirstSeconds": 90,
+      "resultsSeconds": 8
+    },
+    "checkpoints": {
+      "axis": "z",
+      "direction": "decreasing",
+      "thresholds": [-22.5, -30, -42],
+      "points": [
+        [0, 3.15, -23],
+        [0, 3.15, -30],
+        [0, 3.15, -44]
+      ],
+      "maxAbsX": 4,
+      "minY": 2,
+      "fallY": -5,
+      "lobbyRespawn": "seat-start",
+      "resetKnock": true
+    },
+    "placing": {
+      "axis": "z",
+      "direction": "decreasing",
+      "at": -68,
+      "maxAbsX": 5,
+      "minY": 2,
+      "maxY": 6,
+      "tieBreak": "seat",
+      "requiresAllCheckpoints": false,
+      "freezeFinishers": true
+    },
+    "contact": {
+      "foot": 1.15,
+      "carryTolerance": 0.12
+    },
+    "knock": {
+      "speed": 7,
+      "duration": 0.3,
+      "cooldown": 0.8,
+      "margin": 0.35
+    },
+    "movers": [
+      {
+        "id": "obstacle-0",
+        "position": [0, 2.65, -27],
+        "bounds": [4.8, 0.25, 0.3],
+        "collider": {
+          "shape": "box",
+          "dims": [4.8, 0.25, 0.3],
+          "rotation": [0, 0, 0, 1]
+        },
+        "motion": {
+          "kind": "rotate-y",
+          "angularRate": 0.65
+        },
+        "carry": false,
+        "knock": "rotating-tangent"
+      },
+      {
+        "id": "obstacle-1",
+        "position": [0, 1.5, -34.5],
+        "bounds": [3, 0.5, 2],
+        "collider": {
+          "shape": "box",
+          "dims": [3, 0.5, 2],
+          "rotation": [0, 0, 0, 1]
+        },
+        "motion": {
+          "kind": "sine-x",
+          "amplitude": 1.3,
+          "angularRate": 0.8,
+          "phase": 0
+        },
+        "carry": true,
+        "knock": "none"
+      },
+      {
+        "id": "obstacle-2",
+        "position": [0, 1.5, -39],
+        "bounds": [3, 0.5, 2],
+        "collider": {
+          "shape": "box",
+          "dims": [3, 0.5, 2],
+          "rotation": [0, 0, 0, 1]
+        },
+        "motion": {
+          "kind": "sine-x",
+          "amplitude": 1.3,
+          "angularRate": 0.8,
+          "phase": 3.141592653589793
+        },
+        "carry": true,
+        "knock": "none"
+      },
+      {
+        "id": "obstacle-3",
+        "position": [-2.6, 2.8, -52],
+        "bounds": [1.5, 0.8, 0.7],
+        "collider": {
+          "shape": "capsule",
+          "dims": [0.7, 0.8],
+          "rotation": [0, 0, 0.7071067811865476, 0.7071067811865476]
+        },
+        "motion": {
+          "kind": "sine-x",
+          "amplitude": 1.8,
+          "angularRate": 1.2,
+          "phase": 0
+        },
+        "carry": false,
+        "knock": "toward-center"
+      },
+      {
+        "id": "obstacle-4",
+        "position": [2.6, 2.8, -58],
+        "bounds": [1.5, 0.8, 0.7],
+        "collider": {
+          "shape": "capsule",
+          "dims": [0.7, 0.8],
+          "rotation": [0, 0, 0.7071067811865476, 0.7071067811865476]
+        },
+        "motion": {
+          "kind": "sine-x",
+          "amplitude": 1.8,
+          "angularRate": 1.2,
+          "phase": 0
+        },
+        "carry": false,
+        "knock": "toward-center"
+      }
+    ]
+  },
+  "ui": {
+    "theme": {
+      "shell": "gameable",
+      "gameplay": "raceCandy"
+    },
+    "menu": {
+      "modes": ["quick", "new", "solo", "join"],
+      "title": "How do you want to play?",
+      "labels": {
+        "quick": "Find a race",
+        "new": "Create Room",
+        "solo": "Play Solo"
+      },
+      "code": {
+        "min": 4,
+        "max": 8,
+        "uppercase": true
+      }
+    },
+    "rooms": {
+      "public": true,
+      "activePhases": ["countdown", "racing", "results"],
+      "activeLabel": "Racing \u2014 join to watch",
+      "idleLabel": "In the lobby"
+    },
+    "characters": {
+      "endpoint": "https://app-origin.gameable.com/companion/play/characters",
+      "studio": "https://app.gameable.com/",
+      "allowPaste": true,
+      "allowDefault": true,
+      "storageKey": "gameable.look",
+      "changePolicy": "lobby-unready-swap"
+    },
+    "hud": {
+      "type": "match",
+      "source": "race",
+      "capacity": 12,
+      "labels": {
+        "lobby": "Race \u00b7 Lobby"
+      },
+      "countdown": {
+        "cardSeconds": 1.5,
+        "instruction": "RACE: Reach the finish! Don't fall off!",
+        "from": 3,
+        "goSeconds": 0.6
+      },
+      "results": {
+        "sort": "place",
+        "missingPlace": "Did not finish",
+        "spectator": "Next round",
+        "returnLabel": "Back to the lobby\u2026"
+      }
+    },
+    "controls": {
+      "readyKey": "KeyR",
+      "ready": "READY",
+      "cancel": "CANCEL",
+      "localLoadTimeoutSeconds": 90,
+      "failed": "stand-in",
+      "roundProgress": true
+    },
+    "actions": ["ready", "change-character", "leave"],
+    "hint": {
+      "text": "click to play \u00b7 WASD move \u00b7 shift run \u00b7 mouse orbit \u00b7 Space jump"
+    },
+    "connection": {
+      "refusalReasons": ["busy", "capacity", "full"],
+      "retrySeconds": 30,
+      "rejoinReasons": ["idle", "version"]
+    },
+    "errors": {
+      "warnings": true,
+      "causes": 5
+    },
+    "loading": {
+      "renderer": "status",
+      "characterStatus": true,
+      "roundBarrier": true
+    },
+    "cues": {
+      "source": "race.sfx",
+      "history": 8,
+      "synth": "race-v1",
+      "localJump": "space-grounded",
+      "effects": {
+        "fallFlashMs": 900,
+        "finish": "confetti"
+      }
+    },
+    "players": {
+      "names": true,
+      "contactDiscs": true,
+      "standInPalette": "race",
+      "arrivalMs": 200
+    },
+    "session": {
+      "returnTo": "menu",
+      "rejoin": true
+    }
+  },
+  "scene": {
+    "renderer": "raceCandy",
+    "palette": [
+      [1, 0.31, 0.64],
+      [0.49, 0.36, 1],
+      [1, 0.82, 0.25],
+      [0.18, 0.9, 0.78],
+      [0.31, 0.76, 1]
+    ],
+    "sea": {
+      "y": -4,
+      "size": 440
+    },
+    "arches": {
+      "start": {
+        "z": -8,
+        "pillarX": 5.2,
+        "top": 7.5
+      },
+      "finish": {
+        "z": -69,
+        "pillarX": 5.4,
+        "top": 9
+      }
+    },
+    "arrows": {
+      "halfWidth": 0.45,
+      "halfLength": 0.55,
+      "margin": 0.6
+    },
+    "gapEdges": [-8, -14.5, -21, -31.5, -36.5, -41]
+  }
+}

@@ -25,6 +25,7 @@ const ON_GROUND = 1;
  */
 export class OwnBody implements PlayerRowSource {
   entity = 0;
+  spawn = 0;
   readonly position = new Float32Array(3);
   readonly velocity = new Float32Array(3);
   flags = 0;

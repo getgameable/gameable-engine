@@ -1,0 +1,39 @@
+{
+  "name": "@gameable/screens",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "The screen kit: a game's loading, select, versus, HUD, touch, pads and pause screens as named slots the kit fills and drives, from the game's own markup or the kit's default.",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "gameable-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "peerDependencies": {
+    "@gameable/core": "^0.2.0",
+    "@gameable/input": "^0.2.0",
+    "@gameable/wasm-host": "^0.2.0",
+    "@gameable/assets": "^0.2.0"
+  },
+  "devDependencies": {
+    "@gameable/core": "0.2.0",
+    "@gameable/input": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
+    "jsdom": "29.1.1",
+    "@gameable/assets": "0.2.0"
+  }
+}

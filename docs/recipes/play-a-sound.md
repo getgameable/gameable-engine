@@ -13,7 +13,8 @@ off with distance, and your game reacts when the sound finishes.
 ## Steps
 
 1. Declare the sound in `assets.json`. The id is the contract; the path is the
-   host's business and never appears in game code.
+   host's business and never appears in game code. Declared audio assets load
+   automatically on first play.
 
    ```json
    {

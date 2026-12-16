@@ -1,6 +1,6 @@
 {
   "name": "@gameable/core",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Engine host: fixed-step loop, module registry, scene, cameras, asset registry, debug overlay.",
@@ -24,15 +24,19 @@
   },
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@gameable/assets": "0.0.0"
+    "@gameable/assets": "0.2.0"
   },
   "peerDependencies": {
     "three": ">=0.186.0 <0.187.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   }
 }

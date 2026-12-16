@@ -1,0 +1,21 @@
+{
+  "name": "@gameable/template-blank",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Script-only starter for the generic Gameable player.",
+  "license": "MIT",
+  "scripts": {
+    "build": "gameable bundle --id blank-game --version 1.0.0"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.33.0",
+    "@webgpu/types": "0.1.72",
+    "componentize-qjs": "0.4.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.0"
+  }
+}

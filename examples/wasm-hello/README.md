@@ -4,8 +4,9 @@ One character exported from the **Gameable studio**, spawned by the guest, with 
 FPS counter, Gameable branding and voice or text conversation. Follow the [hello-world tutorial](../../docs/start/01-hello-world.md)
 for the complete Studio export → engine import → wasm build walkthrough.
 
-The public repository includes no character: export and import your own below
-before starting the example.
+The page loads the character in `public/characters/greeter/`. The public
+repository includes none: export and import your own below before starting the
+example.
 
 ## Export and import
 
@@ -29,6 +30,26 @@ The importer verifies SHA-256 hashes and copies the export into
 builds; keep the export's notices and
 distribution restrictions. Re-import to replace the character, then reload
 (or rebuild for production).
+
+Add a folder name to install an export **beside** the demo instead of replacing
+it, and open it with `?character=<folder>`:
+
+```sh
+npm run import:character -w examples/wasm-hello -- "/absolute/path/to/extracted-character" my-character
+npm run dev -w examples/wasm-hello      # http://localhost:5180/?character=my-character
+```
+
+Folder names are letters, digits, `-` and `_`. A host can instead pass a
+same-origin `character.json` URL (Gameable CC's published pages do:
+`?character=/companion/public/<org>/<slug>/files/<v>/character.json`, with
+`?talk=` the conversation relay, `?id=` the relay's name for the character and
+`?name=` the character's name; `src/config.ts`). A published page also passes
+`?level=` (a lighter copy of the character, its OGS level package: a phone
+loads it, with its own shoulder fix), `?greeting=` (shown in the chat once the
+character is ready) and the publisher's choices `?setting=` `?view=` `?mode=`,
+which this example reads and leaves to a game template. Anything else on the
+URL, or a missing `?character=`, loads `greeter`. `import:character --check` verifies
+every installed character; `docs:games` runs it before building the site.
 
 **WebGPU is required**, in both sandbox modes. The status card reports loading
 failures and only announces readiness after the exported character attaches.

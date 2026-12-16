@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "tower-defense",
+  "title": "Tower defense",
+  "description": "Build towers without blocking the flow-field route and defend ten lives.",
+  "genres": ["strategy", "tower-defense"],
+  "camera": ["fixed"],
+  "input": ["keyboard-mouse"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": [],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "world.maxEntities": {
+        "type": "number",
+        "min": 16,
+        "max": 4096,
+        "integer": true
+      }
+    }
+  },
+  "keywords": ["navigation", "flow-field", "behavior-tree", "tower-defense"],
+  "examplePrompts": ["Defend the base with towers along the creep route."],
+  "limits": ["40 pooled creeps and 24 towers.", "Arrow keys move the cursor; Space builds."],
+  "notSupported": ["Built-in multiplayer combat"]
+}

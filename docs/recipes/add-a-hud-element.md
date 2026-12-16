@@ -155,6 +155,7 @@ stand still.
 
 ## See also
 
+- [Build a game screen](./build-a-game-screen.md): menus and cards.
 - [Write a game system](./write-a-game-system.md)
 - [Add a weapon](./add-a-weapon.md)
 - [The wasm boundary](../concepts/wasm-boundary.md)

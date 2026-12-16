@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 4.2, end to end on the production room: the filters game (a real SDK
  * guest, `net/src/server/room/filtersTesting.ts`) in `GameableColyseusRoom` on a

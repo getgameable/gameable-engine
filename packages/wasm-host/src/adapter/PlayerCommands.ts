@@ -5,8 +5,8 @@
  * A `set-player-camera` or `set-player-hud` for that player is applied as the
  * frame's own camera or HUD; one for anyone else is not this page's to show
  * and is dropped. A `send` goes to the `send` sink when the page has one (the
- * client transport, phase 3) and is dropped otherwise. The data commands need
- * the room's store, which only an authority has, so the page warns once each.
+ * client transport, phase 3) and is dropped otherwise. Solo pages persist data
+ * commands in IndexedDB; room documents belong to the authority.
  *
  * A player's own camera and HUD win over the frame's for that step: once a
  * `set-player-camera` (or `set-player-hud`) for the local player has been
@@ -14,6 +14,8 @@
  * adapter skips the frame's `setCamera` (or `setHud`) until
  * {@link PlayerCommands.beginStep}, which the adapter's `beginFixedStep` calls.
  */
+import { PageStore } from './PageStore';
+import type { GameEvent } from '@gameable/sdk';
 import type { CameraState } from '@gameable/sdk';
 
 import type { EngineAdapter } from './EngineAdapter';
@@ -42,8 +44,17 @@ export type PlayerCommandMethods = Pick<
  * ```
  */
 export interface PlayerCommandOptions {
-  /** The player this page shows. Defaults to 0, the single-player player. */
-  localPlayer?: number;
+  /** Disable page persistence when a room owns documents. */
+  soloSaves?: boolean;
+  /** Stable solo save identity; defaults to the play URL game parameter, then pathname. */
+  gameId?: string;
+  /**
+   * The player this page shows. Defaults to 0, the single-player player. A
+   * room page's seat is not known until the room assigns it, so pass a
+   * function (e.g. `() => net.localPlayer`) to read it fresh each call
+   * instead of a number fixed at construction.
+   */
+  localPlayer?: number | (() => number);
   /**
    * Where the guest's `send` commands go: the client transport. Without one
    * they are dropped. Called during `applyOutput`; copy what you keep.
@@ -62,6 +73,27 @@ export interface LocalView {
   setCamera(camera: CameraState): void;
   /** The adapter's own `setHud`. */
   setHud(json: string | undefined): void;
+}
+
+/**
+ * The id solo saves are stored under: stable across published versions of one game.
+ * Order: `?game=` / `?gameable-game=`, then `#game=` (the play frame), then the `<id>` of a
+ * published site path `/games/<id>/<version>/site/`, then the page path (dev servers).
+ *
+ * @param where The page location, if any.
+ * @returns The save namespace.
+ */
+export function soloGameId(
+  where: Partial<Pick<Location, 'search' | 'hash' | 'pathname'>> | undefined,
+): string {
+  if (!where) return '/';
+  const query = new URLSearchParams(where.search ?? '');
+  const hash = new URLSearchParams((where.hash ?? '').replace(/^#/, ''));
+  const pathname = where.pathname ?? '/';
+  const named = query.get('game') ?? query.get('gameable-game') ?? hash.get('game');
+  if (named) return named;
+  const site = /\/games\/([^/]+)\/[^/]+\/site(?:\/|$)/.exec(pathname);
+  return site ? site[1] : pathname;
 }
 
 /**
@@ -89,11 +121,11 @@ export class PlayerCommands {
     setPlayerHud: (player, hud) => {
       this.setPlayerHud(player, hud);
     },
-    savePlayerData: () => {
-      this.savePlayerData();
+    savePlayerData: (player, data) => {
+      this.savePlayerData(player, data);
     },
-    saveGameData: () => {
-      this.saveGameData();
+    saveGameData: (data) => {
+      this.saveGameData(data);
     },
     exchange: () => {
       this.exchange();
@@ -107,18 +139,32 @@ export class PlayerCommands {
   /** True from a local `set-player-hud` until the next step: the frame HUD is skipped. */
   ownsHud = false;
 
-  private readonly localPlayer: number;
+  private readonly localPlayer: () => number;
   private view: LocalView | null = null;
+  readonly store: PageStore | null;
+  readonly ready: Promise<void>;
 
   /**
-   * @param options The local player id and the send sink.
+   * @param options The local player id (or a live getter) and the send sink.
    * @param warn The adapter's warn-once sink, keyed on the message.
+   * @param events Boot events for the guest.
    */
   constructor(
     private readonly options: PlayerCommandOptions,
     private readonly warn: (key: string) => void,
+    events: GameEvent[] = [],
   ) {
-    this.localPlayer = options.localPlayer ?? 0;
+    const localPlayer = options.localPlayer ?? 0;
+    this.localPlayer = typeof localPlayer === 'function' ? localPlayer : () => localPlayer;
+    const gameId = options.gameId ?? soloGameId(globalThis.location);
+    this.store =
+      options.soloSaves !== false &&
+      !options.send &&
+      typeof options.localPlayer !== 'function' &&
+      typeof indexedDB !== 'undefined'
+        ? new PageStore(gameId, events, this.localPlayer())
+        : null;
+    this.ready = this.store?.ready ?? Promise.resolve();
   }
 
   /**
@@ -151,7 +197,7 @@ export class PlayerCommands {
    * @param camera The camera; applied only for the local player.
    */
   setPlayerCamera(player: number, camera: CameraState): void {
-    if (player !== this.localPlayer) return;
+    if (player !== this.localPlayer()) return;
     // Open the gate for this write, then shut it on the frame camera that follows.
     this.ownsCamera = false;
     this.view?.setCamera(camera);
@@ -163,19 +209,36 @@ export class PlayerCommands {
    * @param hud HUD JSON; applied only for the local player.
    */
   setPlayerHud(player: number, hud: string): void {
-    if (player !== this.localPlayer) return;
+    if (player !== this.localPlayer()) return;
     this.ownsHud = false;
     this.view?.setHud(hud);
     this.ownsHud = true;
   }
 
-  /** A page has no store: warn once. */
-  savePlayerData(): void {
+  /**
+   * Persist a solo document, or warn once without IndexedDB.
+   *
+   * @param player Solo seat.
+   * @param data Document JSON.
+   */
+  savePlayerData(player: number, data: string): void {
+    if (this.store) {
+      this.store.savePlayer(player, data);
+      return;
+    }
     this.warn('gameable: save-player-data needs a room store; there is no store on the page');
   }
 
-  /** A page has no store: warn once. */
-  saveGameData(): void {
+  /**
+   * Persist a solo document, or warn once without IndexedDB.
+   *
+   * @param data Document JSON.
+   */
+  saveGameData(data: string): void {
+    if (this.store) {
+      this.store.saveGame(data);
+      return;
+    }
     this.warn('gameable: save-game-data needs a room store; there is no store on the page');
   }
 

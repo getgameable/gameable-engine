@@ -1,0 +1,86 @@
+{
+  "arden.stranger.morning": {
+    "lines": [
+      "We have not had much time to talk. This morning, I want to plant a shared garden. What do you think?",
+      "We have not had much time to talk. How has your morning been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.stranger.afternoon": {
+    "lines": [
+      "We have not had much time to talk. This afternoon, I want to plant a shared garden. What do you think?",
+      "We have not had much time to talk. How has your afternoon been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.stranger.evening": {
+    "lines": [
+      "We have not had much time to talk. This evening, I want to plant a shared garden. What do you think?",
+      "We have not had much time to talk. How has your evening been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.acquaintance.morning": {
+    "lines": [
+      "Good to see a familiar face. This morning, I want to plant a shared garden. What do you think?",
+      "Good to see a familiar face. How has your morning been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.acquaintance.afternoon": {
+    "lines": [
+      "Good to see a familiar face. This afternoon, I want to plant a shared garden. What do you think?",
+      "Good to see a familiar face. How has your afternoon been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.acquaintance.evening": {
+    "lines": [
+      "Good to see a familiar face. This evening, I want to plant a shared garden. What do you think?",
+      "Good to see a familiar face. How has your evening been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.friend.morning": {
+    "lines": [
+      "I was hoping you would stop by. This morning, I want to plant a shared garden. What do you think?",
+      "I was hoping you would stop by. How has your morning been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.friend.afternoon": {
+    "lines": [
+      "I was hoping you would stop by. This afternoon, I want to plant a shared garden. What do you think?",
+      "I was hoping you would stop by. How has your afternoon been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.friend.evening": {
+    "lines": [
+      "I was hoping you would stop by. This evening, I want to plant a shared garden. What do you think?",
+      "I was hoping you would stop by. How has your evening been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.rival.morning": {
+    "lines": [
+      "We do not always see things the same way. This morning, I want to plant a shared garden. What do you think?",
+      "We do not always see things the same way. How has your morning been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.rival.afternoon": {
+    "lines": [
+      "We do not always see things the same way. This afternoon, I want to plant a shared garden. What do you think?",
+      "We do not always see things the same way. How has your afternoon been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  },
+  "arden.rival.evening": {
+    "lines": [
+      "We do not always see things the same way. This evening, I want to plant a shared garden. What do you think?",
+      "We do not always see things the same way. How has your evening been? I am still thinking about how to plant a shared garden."
+    ],
+    "replies": ["listen", "tease", "share"]
+  }
+}

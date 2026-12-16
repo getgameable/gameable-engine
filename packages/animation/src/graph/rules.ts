@@ -1,8 +1,7 @@
-// Ported from aos-threejs-poc/packages/avataros-character-runtime/src/rules.js @ cdd63b10
 /**
  * rules — the transition-rule evaluator.
  *
- * Differences from the POC app version, kept from its own port notes:
+ * Differences from the earlier version:
  *
  *  - variables come from `ctx.variables` (no global `animVariables` import);
  *  - clip timings come from `ctx.clipTimings[ctx.currentClipName]` (no
@@ -78,9 +77,9 @@ function inputSource(
 }
 
 /**
- * Unreal-parity loose equality, the `==` the POC deliberately used.
+ * Loose equality: a deliberate `==`.
  *
- * Blueprint variables are untyped: a checkbox writes `true`, a text field
+ * Graph variables are untyped: a checkbox writes `true`, a text field
  * writes `"1"`, a slider writes `1`. Strict equality would make the same graph
  * behave differently depending on which editor widget last wrote the variable,
  * so the comparison coerces exactly the way `==` did.

@@ -1,0 +1,6 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "place": null,
+  "actors": [{ "name": "playerStart", "position": [0, 1.15, 0], "class": "PlayerStart" }]
+}

@@ -10,6 +10,8 @@ import { INPUT_FRAME_BYTES, MAX_CLIENT_TEXT_BYTES } from '../protocol/constants.
 import { InputCodec } from '../protocol/InputCodec.js';
 import { TextFrames } from '../protocol/TextFrames.js';
 import type { InputSnapshotLike, PlayerSummary, ServerText } from '../protocol/types.js';
+import { ClientLook } from './ClientLook.js';
+import { ClientSender } from './ClientSender.js';
 import { ClientQueues, type QueuedCounts } from './ClientQueues.js';
 import { LinkWatch } from './LinkWatch.js';
 import { NeutralInput } from './NeutralInput.js';
@@ -55,6 +57,8 @@ export class NetClient implements NetService {
   private badText = 0;
   private started = false;
   private heard = '';
+  private readonly look: ClientLook;
+  private readonly sender: ClientSender;
 
   /**
    * @param connection The link to the room.
@@ -62,12 +66,14 @@ export class NetClient implements NetService {
    */
   constructor(
     private readonly connection: RoomConnection,
-    private readonly options: NetClientOptions = {},
+    options: NetClientOptions = {},
   ) {
+    this.now = options.now ?? (() => performance.now());
+    this.sender = new ClientSender(connection, this.now);
+    this.look = new ClientLook(this.sender, options);
     this.maxPlayers = options.maxPlayers ?? 8;
     this.sendHz = options.sendHz ?? 20;
-    this.now = options.now ?? (() => performance.now());
-    this.link = new LinkWatch(options.silenceMs ?? 2_000);
+    this.link = new LinkWatch(options.silenceMs ?? 6_000);
     this.queues = new ClientQueues(this.sendHz, () => {
       this.stats.resyncs += 1;
     });
@@ -87,11 +93,20 @@ export class NetClient implements NetService {
   start(): void {
     if (this.started) return;
     this.started = true;
-    const request = { name: this.options.name ?? 'player' };
-    this.connection.join(
-      this.options.room === undefined ? request : { ...request, room: this.options.room },
-      this.events,
-    );
+    this.connection.join(this.look.request, this.events);
+  }
+
+  /**
+   * Change this seat's character, retaining the choice for reconnects.
+   *
+   * @param value A public HTTPS character URL, or undefined for the default.
+   * @example
+   * ```ts
+   * net.setLook('https://app-origin.gameable.com/character.json');
+   * ```
+   */
+  setLook(value: string | undefined): void {
+    this.look.set(value, this.state === 'joined');
   }
 
   send(name: string, payload: unknown): boolean {
@@ -103,14 +118,14 @@ export class NetClient implements NetService {
     if (this.state !== 'joined') return false;
     const text = `{"t":"msg","name":${JSON.stringify(name)},"payload":${json}}`;
     if (this.frames.byteLength(text) > MAX_CLIENT_TEXT_BYTES) return false;
-    this.connection.sendText(text);
+    this.sender.sendText(text);
     return true;
   }
 
   sendInput(seq: number, snapshot: InputSnapshotLike): boolean {
     if (this.state !== 'joined') return false;
     if (this.codec.encode(this.inputView, seq, snapshot) !== INPUT_FRAME_BYTES) return false;
-    this.connection.sendInput(this.inputBytes);
+    this.sender.sendInput(this.inputBytes);
     this.stats.inputsSent += 1;
     this.neutral.remember(seq, snapshot);
     return true;
@@ -129,7 +144,7 @@ export class NetClient implements NetService {
     const neutral = this.neutral;
     if (this.codec.encode(this.inputView, neutral.seq, neutral.snapshot) !== INPUT_FRAME_BYTES)
       return false;
-    this.connection.sendInput(this.inputBytes);
+    this.sender.sendInput(this.inputBytes);
     this.stats.inputsSent += 1;
     neutral.sent();
     return true;
@@ -163,8 +178,7 @@ export class NetClient implements NetService {
   }
 
   ping(): void {
-    if (this.state === 'joined')
-      this.connection.sendText(`{"t":"ping","at":${String(this.now())}}`);
+    if (this.state === 'joined') this.sender.ping();
   }
 
   drainCommands(sink: (command: Command) => void): void {
@@ -184,6 +198,7 @@ export class NetClient implements NetService {
   }
 
   leave(reason = 'left'): void {
+    this.sender.stop();
     this.connection.leave(reason);
   }
 
@@ -204,6 +219,13 @@ export class NetClient implements NetService {
       this.stats.badFrames = this.badText + this.queues.rows.bad;
     },
     onState: (state: ConnectionState, reason: string) => {
+      if (state === 'reconnecting' || state === 'closed') this.sender.stop();
+      if (
+        state === 'open' &&
+        this.players.find((p) => p.id === this.localPlayer)?.look !== this.look.request.look
+      ) {
+        this.look.send();
+      }
       if (state === 'reconnecting') this.state = 'reconnecting';
       else if (state === 'closed') {
         this.state = 'closed';
@@ -226,9 +248,7 @@ export class NetClient implements NetService {
   private receive(frame: ServerText): void {
     switch (frame.t) {
       case 'welcome':
-        // Whatever was queued belongs to the world this welcome replaces,
-        // authority messages included: a welcome is a new start, and a
-        // message from before it is lost (documented in the README).
+        // A welcome replaces the world and all its queued messages.
         this.link.welcomed();
         this.room = frame.room ?? this.room;
         welcomeCommands(frame.snapshot, frame.player, this.queues.restart(frame.frame));
@@ -238,6 +258,7 @@ export class NetClient implements NetService {
         this.frame = frame.frame;
         this.welcomes += 1;
         this.state = 'joined';
+        this.sender.start();
         return;
       case 'cmd':
         this.stats.commandFrames += 1;
@@ -273,22 +294,4 @@ export class NetClient implements NetService {
   }
 }
 
-/**
- * The `net` service over a connection.
- *
- * @param connection The link to the room.
- * @param options Who joins, and where.
- * @returns The service; call `start()` to join.
- *
- * @example
- * ```ts
- * import { createLoopbackConnection, createNetClient } from 'gameable/net/client';
- * import { loopbackPair } from 'gameable/net/testing';
- *
- * const net = createNetClient(createLoopbackConnection({ connect: () => loopbackPair()[0] }), { name: 'Ana' });
- * net.start();
- * ```
- */
-export function createNetClient(connection: RoomConnection, options?: NetClientOptions): NetClient {
-  return new NetClient(connection, options);
-}
+export { createNetClient } from './createNetClient.js';

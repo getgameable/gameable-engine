@@ -12,6 +12,7 @@ export interface ListedRoom extends HostedRoom {
   roomId: string;
   readonly roomName: string;
   readonly maxClients: number;
+  readonly version?: string;
   setMetadata(metadata: Record<string, unknown>): Promise<unknown>;
 }
 
@@ -54,7 +55,10 @@ export class RoomListing {
     const registry = options.registry;
     if (registry === undefined) return;
     if (options.code !== undefined)
-      throw new ServerError(NO_SUCH_CODE, `no room has the code ${JSON.stringify(options.code).slice(0, 10)}`);
+      throw new ServerError(
+        NO_SUCH_CODE,
+        `no room has the code ${JSON.stringify(options.code).slice(0, 10)}`,
+      );
     this.code = registry.open(this.room); // over maxRooms this throws, before any game is built
     this.registry = registry;
     this.room.roomId = this.code;
@@ -89,11 +93,16 @@ export class RoomListing {
    */
   publish(): Promise<void> {
     const metadata: Record<string, unknown> = { game: this.room.roomName };
+    if (this.room.version !== undefined) {
+      metadata.gameId = this.room.roomName;
+      metadata.version = this.room.version;
+    }
     if (this.code !== null) metadata.code = this.code;
     metadata.players = this.room.players;
     metadata.maxPlayers = this.room.maxClients;
     const phase = this.phase;
-    if (typeof phase === 'string' && phase.length > 0 && phase.length <= MAX_PHASE) metadata.phase = phase;
+    if (typeof phase === 'string' && phase.length > 0 && phase.length <= MAX_PHASE)
+      metadata.phase = phase;
     return this.room.setMetadata(metadata).then(
       () => undefined,
       () => undefined,

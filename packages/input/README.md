@@ -2,40 +2,30 @@
 
 ## What
 
-The input `EngineModule`. It attaches the DOM listeners, collects keyboard,
-mouse (including pointer-lock deltas) and gamepad into the packed
-`input-state` block of `frame-input`, and resolves named actions like `fire`
-and `move`.
+The input `EngineModule`. It collects keyboard, mouse (pointer-lock deltas
+included), touch and gamepad into the packed `input-state` block of
+`frame-input`, and resolves named actions like `fire` and `move`.
 
-The state is exactly the WIT record, so it crosses the wasm boundary without a
-translation layer:
+Touch goes into the same block (`src/touch.ts`), so a game binds once: the
+first finger is the pointer (`mouse`, left button held), a tap and a click are
+both `Tap`, two fingers are the wheel (pinch) and a turn, the thumb sticks a
+gamepad in the last slot (`TOUCH_PAD_INDEX`; `lx ly rx ry`, the pinch, the
+turn). The gestures are pseudo-keys: `Tap`, `DoubleTap`, `Hold`, `Drag`,
+`Pinch`, `StickLeft`, `StickRight`.
 
-- `keysDown` / `keysPressed` / `keysReleased` — 256 bits each, in
-  `Uint32Array(8)`. Key `c` is bit `c & 31` of word `c >> 5`.
-- `mods` — `Mods.Shift | Mods.Ctrl | …`, in `input-mods` flag order.
-- `mouse` — `{ x, y, dx, dy, wheel, buttons, pressed, released, locked }`.
-- `gamepads` — preallocated slots of
-  `{ index, connected, buttons, pressed, released, axes: Float32Array(6) }`.
-- `focused` — false means "treat input as neutral".
-
-The index table in `src/keycodes.ts` maps `KeyboardEvent.code` to bit index and
-is **frozen forever**: recordings, replays and compiled guests encode those
-numbers, so codes may only ever be appended. Indexes 0..127 are the shared
-keyboard table, imported from `gameable/sdk/keycodes` rather than copied, so
-host and guest agree bit for bit by construction. 128..247 are free for appends.
-Mouse buttons are mirrored into the reserved pointer block at the top
-(`Mouse0`..`Mouse4`, 248+), which the guest table leaves empty, so `'LMB'` reads
-exactly like `'Space'`.
+The state is exactly the WIT record (`keysDown` / `keysPressed` /
+`keysReleased` as `Uint32Array(8)` bitsets, `mods`, `mouse`, `gamepads`,
+`focused`), so it crosses the wasm boundary without a translation layer. The
+key table (`gameable/sdk/keycodes`, shared with the guest) is **frozen
+forever**: recordings and compiled guests encode the indexes, so codes are only
+appended. 0..127 are the keyboard, 128.. the appends (the touch gestures first),
+248.. the mouse buttons (`Mouse0`..`Mouse4`), so `'LMB'` reads like `'Space'`.
 
 ## When to use
 
-Always. Every template registers it. Game code inside the guest should read it
-through `sdk`'s `input` facade rather than importing this package directly;
-host-side code — a camera rig, a debug overlay, an editor tool — reads the
-service.
-
-Use `createInputCapture` on its own when you want the packed state without the
-engine (a test harness, a record/replay tool, a standalone viewer).
+Always. Every template registers it. Game code in the guest reads it through
+`sdk`'s `input` facade; host-side code reads the service. `createInputCapture`
+alone gives the packed state without the engine (a harness, a recorder).
 
 ## Install
 
@@ -43,18 +33,26 @@ engine (a test harness, a record/replay tool, a standalone viewer).
 npm install gameable
 ```
 
-Inside this repository the package is a workspace member and needs no install.
+Workspace installs already include this package.
 
 ## Minimal example
+
+This example configures host `InputService.actions`. Guests declare
+`defineGame({ actions })` and read `ctx.input.action('fire')` or
+`ctx.input.axis2('move')`; see [Read player input](../../docs/recipes/read-player-input.md).
 
 ```ts
 import { input } from 'gameable/input';
 
 const module = input({
   pointerLock: true,
+  // Thumb sticks on a touch screen: the walk left, the camera right, drawn on the page.
+  touch: { sticks: 'both' },
+  overlay: true,
   actions: {
-    fire: ['LMB', 'GamepadRT'],
-    jump: ['Space', 'GamepadA'],
+    fire: ['LMB', 'GamepadRT', 'Hold'],
+    jump: ['Space', 'GamepadA', 'DoubleTap'],
+    // The touch pad is a gamepad, so the left thumb drives this too.
     move: { axis2: ['A', 'D', 'S', 'W'], gamepadAxes: [0, 1] },
   },
 });
@@ -63,8 +61,7 @@ const module = input({
 // once per simulation step, and endFrame after rendering.
 const { actions, state } = module.init(ctx);
 
-// Resolve the handles once, at startup; never look an action up by name in a
-// frame body.
+// Resolve the handles once, at startup, never by name in a frame body.
 const JUMP = actions.handle('jump');
 const MOVE = actions.handle('move');
 
@@ -80,84 +77,79 @@ module.endFrame();
 
 ## API
 
-- `input(options?): InputModule` — the `EngineModule` factory. `id` is
-  `'input'`, `order` is `-100`, and `init` returns the service, so the engine
-  publishes it as `engine.get('input')`.
+- `input(options?): InputModule` — the `EngineModule` factory (`id` `'input'`,
+  `order` `-100`; `init` returns the service, `engine.get('input')`).
   `options`: `target`, `actions`, `pointerLock`, `preventDefault`, `gamepads`,
-  `gamepadSlots`, `focused`, `onLockDenied`.
+  `gamepadSlots`, `focused`, `onLockDenied`, `touch` (the sticks and the
+  thresholds, or `false`), `overlay` (draw the sticks).
 - `InputService` — `{ state, actions, requestPointerLock, exitPointerLock,
-lockDenied, consume }`.
+lockDenied, consume, suspend, resume, suspended }`. `suspend` drops what is
+  held, releases pointer lock and lets the DOM events pass by (the browser's
+  context menu opens) until `resume`: an editor over the game does this.
+- `createTouchLayer(sink, pad, touch, options?)` — the gesture layer the
+  capture drives. `state.touch` is its `TouchState`: `fingers`, the pointer
+  finger's `x y dx dy`, `tapX tapY`, `pinch` (a scale), `turn` (radians),
+  `left` and `right` (`{ active, x, y, originX, originY, touchX, touchY }`).
+  `TOUCH_KEYS`, `TOUCH_PAD_INDEX`, `TOUCH_PAD_AXIS_PINCH`, `TOUCH_PAD_AXIS_TURN`.
+- `createStickOverlay(options?)` — the rings and knobs (`overlay: true`).
 - `createInputCapture(target, options?)` — the DOM layer:
   `{ state, lockDenied, beginFrame, consume, endFrame, requestPointerLock,
-exitPointerLock, dispose }`. `beginFrame` folds the frame's DOM events into the pending edges
-  and publishes the level state; `consume` hands one fixed step the edges and
-  mouse deltas that have accumulated since the previous step and clears them;
-  `endFrame` clears the published edges.
+exitPointerLock, suspend, resume, suspended, dispose }`: `beginFrame` folds the frame's DOM events,
+  `consume` hands one fixed step the edges and deltas accumulated since the
+  previous step, `endFrame` clears the published edges.
 - `createActionMap(bindings, state?)` — returns
   `{ names, handle, down, pressed, released, axis2, bind }`. `handle(name)`
-  mints the small integer the four readers also accept, so a frame body does no
-  string work at all. Bindings are `'KeyW'`,
-  `'W'`, `'Space'`, `'LMB'`, `'RMB'`, `'GamepadA'`, `'GamepadRT'`, … An axis2
+  mints the small integer the readers also accept. Bindings are `'KeyW'`,
+  `'W'`, `'Space'`, `'LMB'`, `'GamepadA'`, `'GamepadRT'`, `'Tap'`, … An axis2
   action is
   `{ axis2: [negX, posX, negY, posY], gamepadAxes?, deadzone?, invertGamepadY? }`.
 - `createInputState(slots?)`, `isDown`, `wasPressed`, `wasReleased`,
   `axis2(state, negX, posX, negY, posY, out?)`, `setBit`, `clearEdges`,
   `resetInputState` — the pure state layer.
 - `keyIndex(nameOrCode)`, `keyIndex2` (the other half of `'Shift'`),
-  `KEY_INDEX`, `KEY_NAMES`, `pointerKeyIndex`,
-  `gamepadButtonIndex`, `GAMEPAD_BUTTON_INDEX`, `Mods`, `MouseButtons`.
+  `KEY_INDEX`, `KEY_NAMES`, `pointerKeyIndex`, `gamepadButtonIndex`,
+  `GAMEPAD_BUTTON_INDEX`, `Mods`, `MouseButtons`.
 
 ## Gotchas
 
-- Text fields, selects and contenteditable descendants own their keyboard input:
-  typing does not produce gameplay keys. Focusing a field releases held gameplay
-  input and cancels pending presses, so movement cannot stick while typing.
-
-- `pressed` and `released` belong to a **fixed step**, not to a rendered frame.
-  They are published by `fixedUpdate` (`capture.consume()`) and cleared by
-  `endFrame`, so read them from a `fixedUpdate`, never from `update`. A frame
-  that runs no fixed step publishes no edges and loses none: they wait.
-- A frame that runs several fixed steps delivers each edge to the **first**
-  step only. That is deliberate — it is what a 60 Hz display would have shown,
-  and it stops one press from firing a weapon twice on a slow frame.
-- `mouse.dx` / `dy` / `wheel` follow the same rule: they accumulate across
-  every rendered frame since the last step and are handed over whole, exactly
-  once.
-- A tap that starts and ends inside one frame still reports both edges, with
-  `down` false. Test `pressed`, not `down`, for a fire button.
-- `axis2` returns a **reused** tuple. Destructure it or copy it; do not keep
-  the reference. Pass your own `out` if you need two axes at once.
-- Pointer-lock deltas are only non-zero while the lock is held, and
-  `requestPointerLock` only succeeds inside a user gesture. With
-  `pointerLock: true` a `mousedown` on the target requests it for you.
-- `wheel` is in lines, not pixels: a pixel-mode wheel event is divided by 100.
-- Blur clears everything held, so a key does not stick down while the tab is
-  in the background. The release edge arrives on the next fixed step.
-- Gamepads are only polled once a `gamepadconnected` event has fired, which in
-  every browser means after the player has pressed a button on the pad.
-- The key table is append-only. Adding a code in the middle silently
-  reinterprets every recording ever made.
-- The keyboard half of the table is not written here. `src/keycodes.ts` imports
-  `KEY_NAMES` from `gameable/sdk/keycodes` — a dependency-free table module
-  that pulls in no game runtime — and builds the host index from it, so host and
-  guest cannot drift. Indexes 128..247 and the pointer block are the host's own.
-  See [ADR 0013](../../adr/0013-single-key-table.md).
-- `down` / `pressed` / `released` / `axis2` take either a name or a handle.
-  Resolve the handle once with `actions.handle('jump')` and keep it: the name
-  path costs a map lookup per read, the handle path is an array index.
-- The capture only folds DOM events when a handler has actually seen one, so a
-  frame with no input costs a flag test. Nothing observable changes: `fold` was
-  already idempotent.
-- `focused` seeds from `document.hasFocus()`. jsdom answers `false` for a
-  document nobody clicked, which switches `preventDefault` off, so a headless
-  test that dispatches keys at the window should pass `focused: true` (or
-  dispatch a `focus` event first).
+- Text fields, selects and contenteditable elements own their keyboard input:
+  typing produces no gameplay keys, and focusing a field releases what is held.
+- `pressed` and `released` belong to a **fixed step**, not to a rendered frame:
+  published by `fixedUpdate` (`capture.consume()`), cleared by `endFrame`, so
+  read them from a `fixedUpdate`, never from `update`. A frame with no fixed
+  step loses no edge (they wait); a frame with several delivers each edge to
+  the first step only, as a 60 Hz display would have. `mouse.dx` / `dy` /
+  `wheel` accumulate the same way and are handed over whole, once.
+- A press that starts and ends inside one frame still reports both edges, with
+  `down` false: test `pressed` for a fire button.
+- Host action-map `axis2` returns a **reused** tuple. Guest `ctx.input.axis2`
+  returns a pooled `{ x, y }` object; read its numbers immediately.
+- Pointer-lock deltas are non-zero only while the lock is held, and
+  `requestPointerLock` succeeds only inside a user gesture (`pointerLock: true`
+  requests it on `mousedown` for you).
+- `wheel` is in lines, not pixels (a pixel-mode event is divided by 100).
+- Blur clears everything held.
+- Gamepads are polled once a `gamepadconnected` event has fired, which means
+  after the player has pressed a button on the pad.
+- The last gamepad slot is the touch pad's while touch is on (the default),
+  connected only while a finger is down; three real pads fit in front of it.
+- A finger's `pointerdown` is `preventDefault`ed and the target gets
+  `touch-action: none`; a page that handles fingers itself (three's
+  `OrbitControls`) passes `touch: false`.
+- A tap is a one-step pulse (`pressed` and `released` together, never `down`);
+  a hold, a drag, a pinch and a stick are levels.
+- In the guest, `input.axis2('A', 'D', 'S', 'W')` folds the left stick in
+  (`'right'` or `'none'` as a fifth argument), a finger drag turns the built-in
+  look, and `input.touch` reads the sticks, the pinch and the turn.
+- The key table is append-only: a code added in the middle silently
+  reinterprets every recording ever made. The keyboard half lives in
+  `gameable/sdk/keycodes` (see [ADR 0013](../../adr/0013-single-key-table.md));
+  the appends and the pointer block are the host's own.
+- The action readers take a name or a handle; `actions.handle('jump')` once,
+  kept, makes a read an array index instead of a map lookup.
+- `focused` seeds from `document.hasFocus()`; jsdom answers `false`, so a
+  headless test that dispatches keys at the window passes `focused: true`.
 - A refused pointer lock is reported, not thrown: `capture.lockDenied` goes
-  true and `onLockDenied` fires, for the `pointerlockerror` event and for a
-  rejected `requestPointerLock()` alike. Show "click to play" rather than
-  assuming the mouse is captured.
-- The module imports `EngineModule` / `EngineContext` from `gameable/core`
-  and merges `InputService` into core's `EngineServices`, so
-  `engine.get('input')` is typed with no cast. Core does not depend on input,
-  so there is no cycle. The capture and state layers stay engine-free: import
-  `createInputCapture` on its own in a harness or a recorder.
+  true and `onLockDenied` fires. Show "click to play" then.
+- `engine.get('input')` is typed with no cast; the capture and state layers
+  stay engine-free for a harness or a recorder.

@@ -87,7 +87,7 @@ export function aosrigAssetUrl(file: string): string {
  * `body_world` is joint 0 and sits at the origin carrying the vertical bob;
  * `root` is the hips, at 0.924 m in the bind pose. Pass it as
  * `createAnimator({ bones: { root: AOSRIG_ROOT_JOINT } })`, because the
- * animator's own default is Unreal's `pelvis`.
+ * animator's own default is `pelvis`.
  *
  * @example
  * ```ts
@@ -102,7 +102,7 @@ export const AOSRIG_ROOT_JOINT = 'root' as const;
  * The head joint, and the leaf of the spine chain.
  *
  * Its presence is what tells the host it is looking at an aosrig skeleton
- * rather than an Unreal one.
+ * rather than the default rig.
  *
  * @example
  * ```ts
@@ -116,7 +116,7 @@ export const AOSRIG_HEAD_JOINT = 'c_head' as const;
 /**
  * How a `look-at` is shared between the neck and the head.
  *
- * The rig has one neck joint rather than Unreal's two, so the default
+ * The rig has one neck joint rather than the default two, so the default
  * `neck_01 / neck_02 / head` split does not apply: 40 % on `c_neck` and 60 % on
  * `c_head` gives the same overall turn without the neck kinking. Feed it to
  * `createAnimator({ headAim: { joints: AOSRIG_HEAD_AIM_JOINTS } })`.

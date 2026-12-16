@@ -18,8 +18,6 @@
  *   triangleQuality  <-  utils.geom_reg.triangle_quality
  *   triangleBound    <-  utils.geom_reg.triangle_bound
  *   triScaleGain     <-  utils.geom_reg.tri_scale_gain
- *
- * Ported from aos-threejs-poc/src/ogs/inference/triBound.ts @ cdd63b10
  */
 
 /**

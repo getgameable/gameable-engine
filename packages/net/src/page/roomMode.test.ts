@@ -28,7 +28,7 @@ describe('roomMode: what the address asks for', () => {
 
 describe('catalogName: the game in the room server catalog', () => {
   it("is the package's name without its npm scope", () => {
-    expect(catalogName('@gameable/example-mystery')).toBe('example-mystery');
+    expect(catalogName('@gameable/template-race')).toBe('template-race');
     expect(catalogName('my-game')).toBe('my-game');
   });
 

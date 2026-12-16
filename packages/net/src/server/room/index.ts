@@ -1,12 +1,14 @@
 /** Rooms: seats, input intake, the tick, per-player replication, and the game they drive. */
 export {
   createEngineRoomGame,
+  bootHeadlessGame,
   type EngineRoomGameOptions,
   type WasmGuest,
 } from './createEngineRoomGame.js';
 export { EngineRoomGame } from './EngineRoomGame.js';
 export { RoomData, SAVE_THROTTLE_MS, type RoomDataOptions } from './data/index.js';
 export { KnownEntities, type KnownEntity } from './KnownEntities.js';
+export { createMadeWorldDoors, type MadeWorldDoors, type MadeWorldOptions } from './madeWorld.js';
 export { PlayerView } from './PlayerView.js';
 export { Relevance, type RelevanceOrigin } from './Relevance.js';
 export { RoomDoor, type Hello } from './RoomDoor.js';

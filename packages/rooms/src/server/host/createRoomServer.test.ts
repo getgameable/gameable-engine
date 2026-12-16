@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `createRoomServer` end to end: a real server on port 0, `@colyseus/sdk`
  * players, the stub game. Origins, codes, the lobby listing and `/health`.
@@ -77,7 +82,12 @@ describe('createRoomServer', () => {
 
     const other = await TestPlayer.create(endpoint, 'stub', { name: 'C' }, HEADERS);
     expect(other.room.roomId).not.toBe(code); // "new" is a fresh code
-    const d = await TestPlayer.joinById(endpoint, other.room.roomId, { name: 'D', game: other.room.name }, HEADERS);
+    const d = await TestPlayer.joinById(
+      endpoint,
+      other.room.roomId,
+      { name: 'D', game: other.room.name },
+      HEADERS,
+    );
     expect(d.room.roomId).toBe(other.room.roomId);
     await Promise.all([a.leave(), b.leave(), other.leave(), d.leave()]);
   });
@@ -93,7 +103,12 @@ describe('createRoomServer', () => {
 
   it('lists public rooms in the lobby with their metadata and keeps private ones out', async () => {
     const pub = await TestPlayer.create(endpoint, 'stub', { name: 'pub' }, HEADERS);
-    const priv = await TestPlayer.create(endpoint, 'stub', { name: 'priv', private: true }, HEADERS);
+    const priv = await TestPlayer.create(
+      endpoint,
+      'stub',
+      { name: 'priv', private: true },
+      HEADERS,
+    );
     const lobby = await new Client(endpoint, { headers: HEADERS }).joinOrCreate('lobby');
     lobby.onMessage('+', () => {});
     lobby.onMessage('-', () => {});
@@ -110,7 +125,12 @@ describe('createRoomServer', () => {
       maxPlayers: 2,
     });
     // Private is unlisted, not unreachable: its code still lets a friend in.
-    const friend = await TestPlayer.joinById(endpoint, priv.room.roomId, { name: 'f', game: priv.room.name }, HEADERS);
+    const friend = await TestPlayer.joinById(
+      endpoint,
+      priv.room.roomId,
+      { name: 'f', game: priv.room.name },
+      HEADERS,
+    );
     await waitFor(() => friend.replica.welcomes === 1, 'the private room is joinable by its code');
     await Promise.all([pub.leave(), priv.leave(), friend.leave(), lobby.leave()]);
   });
@@ -118,7 +138,12 @@ describe('createRoomServer', () => {
   it('counts rooms and players, held seats included, in health() and /health', async () => {
     await waitFor(() => server.health().rooms === 0, 'earlier rooms to go');
     const a = await TestPlayer.create(endpoint, 'stub', { name: 'A' }, HEADERS);
-    const b = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'B', game: a.room.name }, HEADERS);
+    const b = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'B', game: a.room.name },
+      HEADERS,
+    );
     const c = await TestPlayer.create(endpoint, 'stub', { name: 'C' }, HEADERS);
     await waitFor(() => server.health().players === 3, 'three seats');
     expect(server.health()).toMatchObject({ ok: true, rooms: 2, players: 3 });

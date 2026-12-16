@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "env.arena",
+      "src": "@placeholder/arena.spz",
+      "collider": {
+        "shape": "mesh",
+        "src": "@placeholder/arena.collider.bin",
+        "layer": "static"
+      }
+    }
+  ]
+}

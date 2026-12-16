@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "life-sim",
+  "title": "Little moments",
+  "description": "Live a week in a small village: choose activities, care for needs and befriend neighbours.",
+  "genres": ["simulation", "life-sim", "social"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "life sim",
+    "life simulation",
+    "life choices",
+    "characters",
+    "develop",
+    "interact",
+    "cozy town",
+    "befriend neighbours",
+    "days",
+    "moods",
+    "relationships",
+    "week",
+    "small village",
+    "people react",
+    "choices",
+    "needs",
+    "routines",
+    "traits",
+    "calendar",
+    "morning",
+    "afternoon",
+    "evening"
+  ],
+  "examplePrompts": [
+    "A life simulation where you make life choices for characters to see how they develop and interact.",
+    "A cozy town life game where you befriend neighbours.",
+    "A life sim with days, moods and relationships.",
+    "Live a week in a small village and see how people react to your choices."
+  ],
+  "limits": [
+    "Solo, four scheduled neighbours and one controllable hero; cast entries supply their characters.",
+    "Three moments per day; sleeping advances one moment. Days and action budget are edited in src/game.ts.",
+    "Browser localStorage stores a life-sim saveVersion 2 JSON record applied through normal game startup; version mismatch or invalid saves start fresh. Clearing browser storage loses the visit.",
+    "Placeholder arena and character assets; custom art and host UI need page edits."
+  ],
+  "notSupported": [
+    "House construction or furniture editing",
+    "Real-time aging, family trees or open-ended careers",
+    "Multiplayer without adapting the host and seats"
+  ],
+  "exclude": ["tests", "AGENTS.md", "GUIDE.md"]
+}

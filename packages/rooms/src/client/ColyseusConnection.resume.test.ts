@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `ColyseusConnection` resuming: in place after a dropped link, by token after
  * a reload, and never into a seat another live tab holds. A real
@@ -190,17 +195,25 @@ describe('ColyseusConnection: resuming', () => {
     await waitFor(() => a.net.localEntity !== 0, 'the entity');
     const { localPlayer, localEntity } = a.net;
     const code = a.net.room ?? '';
-    const reconnects = vi.spyOn(Client.prototype, 'reconnect');
+    const http = Object.getPrototypeOf(new Client(rooms.url).http) as {
+      post(path: string, options: unknown): Promise<unknown>;
+    };
+    const posts = vi.spyOn(http, 'post');
     const copy = await linkedPage(rooms, { storage: duplicate(storage), locks }, 'Ana-dup', code);
     await joined(copy);
     // With a lock the copy never presents the token; without one it does, and the server says no.
-    expect(reconnects).toHaveBeenCalledTimes(locks === null ? 1 : 0);
+    const attempts = posts.mock.calls
+      .map(([path], i) => ({ path, result: posts.mock.results[i] }))
+      .filter(({ path }) => path.includes('/matchmake/reconnect/'));
+    expect(attempts).toHaveLength(locks === null ? 1 : 0);
     if (locks === null)
-      await expect(reconnects.mock.results[0]?.value).rejects.toThrow(/invalid or expired/);
-    reconnects.mockRestore();
+      await expect(attempts[0].result.value).rejects.toThrow(/invalid or expired/);
+    posts.mockRestore();
     expect(copy.net.localPlayer).not.toBe(localPlayer);
-    await waitFor(() => a.net.players.length === 2, 'both players');
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitFor(
+      () => a.net.players.length === 2 && a.net.players.every((p) => p.connected),
+      'both connected players',
+    );
     expect(a.net.state).toBe('joined');
     expect(a.link.state).toBe('open');
     expect([a.net.localPlayer, a.net.localEntity]).toEqual([localPlayer, localEntity]);

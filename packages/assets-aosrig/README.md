@@ -75,7 +75,7 @@ what both templates do.
 - `AOSRIG_JOINTS` — all 114 joint names, in `JOINTS_0` index order.
 - `AOSRIG_ROOT_JOINT` (`'root'`), `AOSRIG_HEAD_JOINT` (`'c_head'`) and
   `AOSRIG_HEAD_AIM_JOINTS` (`c_neck` 0.4, `c_head` 0.6) — the names
-  `createAnimator` has to be told, because its defaults are Unreal's.
+  `createAnimator` has to be told, because its defaults use different bone names.
 - `AOSRIG_CLIPS` and `AOSRIG_CLIP_SPEEDS` — the four clip names, and the ground
   speed each locomotion clip was baked at.
 - `AOSRIG_HEIGHT` — 1.73, the bind-pose standing height in metres.
@@ -98,7 +98,7 @@ what both templates do.
 - **`aosrigManifestEntry` returns an `AssetEntry`**, so `rig` is optional on the
   type even though this function always sets it. Read it as `entry.rig?.backend`
   — that is what `parseManifest` hands back too.
-- **The animator's default bone names are Unreal's** (`pelvis`, `neck_01`,
+- **The animator uses a different default bone naming scheme** (`pelvis`, `neck_01`,
   `neck_02`, `head`). Pass `AOSRIG_ROOT_JOINT`, `AOSRIG_HEAD_JOINT` and
   `AOSRIG_HEAD_AIM_JOINTS` or the head aim silently does nothing.
 - **`AOSRIG_JOINTS` order is load-bearing.** It is the `JOINTS_0` index space,

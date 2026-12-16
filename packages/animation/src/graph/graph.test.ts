@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/tests/unit/characterRuntime.test.mjs @ cdd63b10
 import { describe, expect, it } from 'vitest';
 
 import { applyWeights, type WeightedActionLike } from './applyWeights';
@@ -63,7 +62,7 @@ describe('evaluateRule', () => {
     ).toBe(true);
   });
 
-  it('keeps Unreal-parity loose equality across editor widget types', () => {
+  it('keeps loose equality across editor widget types', () => {
     const g = {
       nodes: [
         { id: 'ruleResult', type: 'ruleResult', data: {} },

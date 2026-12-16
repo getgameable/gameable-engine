@@ -8,8 +8,8 @@
 import { press, release } from 'gameable/test';
 import { describe, expect, it } from 'vitest';
 
-import { arenaSpawns } from '../src/arena';
-import { interactables } from '../src/prefabs';
+import { placement } from './level';
+import { questFor, questState } from '../src/systems/quest';
 import { bootRoom, type RoomHarness } from './roomHarness';
 
 /** The hero's centre height on the arena floor, as `game.test.ts` places it. */
@@ -37,8 +37,8 @@ const rows = (room: RoomHarness, player: number): Record<string, string> =>
 describe('the template in a room: interacting per player', () => {
   it('two players each open a different chest; the key goes to the one who takes it', () => {
     const room = bootRoom(2);
-    standBefore(room, 0, arenaSpawns.chests[0].position);
-    standBefore(room, 1, arenaSpawns.chests[1].position);
+    standBefore(room, 0, placement('keyChest').position);
+    standBefore(room, 1, placement('emptyChest').position);
     expect(rows(room, 0).prompt).toBe('E: open chest');
     expect(rows(room, 1).prompt).toBe('E: open chest');
 
@@ -54,20 +54,37 @@ describe('the template in a room: interacting per player', () => {
     expect(rows(room, 1).keys).toBe('0');
   });
 
+  it('expires each player notice independently on its own 150th frame', () => {
+    const room = bootRoom(2);
+    standBefore(room, 0, placement('keyChest').position);
+    standBefore(room, 1, placement('emptyChest').position);
+    room.tap(0, 'E');
+    room.step(60);
+    room.tap(1, 'E');
+    room.step(85);
+    expect(questFor({ id: 0 }).message).toContain('A key');
+    expect(questFor({ id: 1 }).message).toContain('Empty');
+    room.step(1);
+    expect(questFor({ id: 0 }).message).toBe('');
+    expect(questFor({ id: 1 }).message).toContain('Empty');
+    room.step(61);
+    expect(questFor({ id: 1 }).message).toContain('Empty');
+    room.step(1);
+    expect(questFor({ id: 1 }).message).toBe('');
+  });
+
   it('an opened chest is open for everyone: the next player sees no prompt', () => {
     const room = bootRoom(2);
-    standBefore(room, 0, arenaSpawns.chests[1].position);
+    standBefore(room, 0, placement('emptyChest').position);
     room.tap(0, 'E');
-    standBefore(room, 1, arenaSpawns.chests[1].position);
+    standBefore(room, 1, placement('emptyChest').position);
     expect(rows(room, 1).prompt).toBeUndefined();
-    let used = 0;
-    for (let e = 1; e < 64; e += 1) used += interactables.used[e] === 1 ? 1 : 0;
-    expect(used).toBe(1);
+    expect(questState.chestsOpened).toBe(1);
   });
 
   it('one player talks while the other walks', () => {
     const room = bootRoom(2);
-    const guide = arenaSpawns.npcs[0].position;
+    const guide = placement('guide').position;
     room.place(0, guide[0], FLOOR, guide[2] + 1.2);
     expect(rows(room, 0).prompt).toBe('E: talk');
     room.tap(0, 'E');
@@ -92,13 +109,13 @@ describe('the template in a room: interacting per player', () => {
 
   it('the player with the key opens the door, and everyone escapes', () => {
     const room = bootRoom(2);
-    standBefore(room, 0, arenaSpawns.chests[0].position);
+    standBefore(room, 0, placement('keyChest').position);
     room.tap(0, 'E');
     room.tap(0, 'E');
-    standBefore(room, 1, arenaSpawns.door.position);
+    standBefore(room, 1, placement('exit').position);
     room.tap(1, 'E');
     expect(rows(room, 1).notice).toContain('Locked');
-    standBefore(room, 0, arenaSpawns.door.position);
+    standBefore(room, 0, placement('exit').position);
     room.tap(0, 'E');
     room.step(120);
     expect(room.hudOf(0)?.message).toBe('You escaped');
@@ -107,15 +124,32 @@ describe('the template in a room: interacting per player', () => {
 
   it('Play Solo (one seat on an in-page authority) plays the whole adventure', () => {
     const room = bootRoom(1);
-    standBefore(room, 0, arenaSpawns.chests[0].position);
+    standBefore(room, 0, placement('keyChest').position);
     room.tap(0, 'E');
     room.tap(0, 'E');
     expect(rows(room, 0).keys).toBe('1');
-    standBefore(room, 0, arenaSpawns.door.position);
+    standBefore(room, 0, placement('exit').position);
     expect(rows(room, 0).prompt).toBe('E: open door');
     room.tap(0, 'E');
     room.step(120);
     expect(room.hudOf(0)?.message).toBe('You escaped');
+  });
+
+  it('opens once when both room players press E at the door in the same frame', () => {
+    const room = bootRoom(2);
+    standBefore(room, 0, placement('keyChest').position);
+    room.tap(0, 'E');
+    room.tap(0, 'E');
+    standBefore(room, 0, placement('exit').position);
+    standBefore(room, 1, placement('exit').position);
+    press(room.inputs[0], 'E');
+    press(room.inputs[1], 'E');
+    room.step();
+    release(room.inputs[0], 'E');
+    release(room.inputs[1], 'E');
+    room.step(120);
+    expect(room.hudOf(0)?.message).toBe('You escaped');
+    expect(room.hudOf(1)?.message).toBe('You escaped');
   });
 
   it("paints each player's hero", () => {

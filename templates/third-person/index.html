@@ -103,67 +103,17 @@
       #warn.visible {
         display: block;
       }
-      /* Made with Gameable — keep the badge clear of the viewport controls. */
-      .brand {
-        position: fixed;
-        right: 28px;
-        bottom: calc(28px + env(safe-area-inset-bottom, 0px));
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 14px 16px;
-        background: var(--glass);
-        backdrop-filter: blur(10px);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        color: var(--text);
-        text-decoration: none;
-        z-index: 10;
-      }
-      .brand img {
-        transform: rotate(-8deg);
-      }
-      .brand small {
-        display: block;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      .brand strong {
-        display: block;
-        font-size: 22px;
-        font-weight: 800;
-        letter-spacing: -0.035em;
-        line-height: 1.2;
-      }
-      .brand:focus-visible {
-        outline: 2px solid var(--pink);
-        outline-offset: 3px;
-      }
-      @media (max-width: 760px) {
-        .brand {
-          right: 14px;
-          bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-          padding: 10px 14px;
-        }
-      }
     </style>
   </head>
   <body>
     <canvas id="canvas"></canvas>
     <div id="hint">
-      click to play &middot; WASD move &middot; shift run &middot; space jump &middot; mouse orbit
-      &middot; E interact &middot; 1/2 answer
+      click to play &middot; WASD move &middot; shift sprint &middot; space jump &middot; mouse
+      orbit &middot; E interact &middot; 1/2 answer
     </div>
     <div id="error"></div>
     <div id="warn" role="alert"></div>
-    <a
-      class="brand gm-card glass"
-      href="https://engine.gameable.com/"
-      aria-label="Made with Gameable — engine documentation"
-    >
-      <img src="%BASE_URL%brand/icon-mint.png" width="40" height="40" alt="" />
-      <span><small>Made with</small><strong>Gameable</strong></span>
-    </a>
+    <!-- The "Made with Gameable" badge is the engine's own (createBadge, in src/main.ts). -->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

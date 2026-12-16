@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { MAX_CLIENT_TEXT_BYTES, MAX_JSON_DEPTH, MAX_PAYLOAD_BYTES } from './constants.js';
+import {
+  MAX_CLIENT_TEXT_BYTES,
+  MAX_JSON_DEPTH,
+  MAX_PAYLOAD_BYTES,
+  PROTOCOL_VERSION,
+} from './constants.js';
 import {
   buildClientText,
   buildServerText,
@@ -20,10 +25,10 @@ describe('utf8ByteLength', () => {
 
 describe('client text frames', () => {
   const frames: ClientText[] = [
-    { t: 'hello', v: 1, room: 'lobby', name: 'Ana' },
+    { t: 'hello', v: PROTOCOL_VERSION, room: 'lobby', name: 'Ana' },
     {
       t: 'hello',
-      v: 1,
+      v: PROTOCOL_VERSION,
       room: 'lobby',
       name: 'Ana',
       seat: { id: 3, secret: 's3cret' },
@@ -97,11 +102,11 @@ describe('client text frames', () => {
       '{"t":"ping"}',
       '{"t":"ping","at":"1"}',
       '{"t":"ping","at":1e999}',
-      '{"t":"hello","v":1,"room":"r"}',
+      `{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r"}`,
       '{"t":"hello","v":1.5,"room":"r","name":"n"}',
-      '{"t":"hello","v":1,"room":"r","name":"n","seat":{"id":1}}',
-      '{"t":"hello","v":1,"room":"r","name":"n","seat":{"id":-1,"secret":"s"}}',
-      '{"t":"hello","v":1,"room":"r","name":"n","token":5}',
+      `{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r","name":"n","seat":{"id":1}}`,
+      `{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r","name":"n","seat":{"id":-1,"secret":"s"}}`,
+      `{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r","name":"n","token":5}`,
       '{"t":"msg","name":"x"}',
       '{"t":"msg","payload":1}',
       '{"t":"welcome","player":1}',
@@ -124,13 +129,21 @@ describe('server text frames', () => {
     { id: 2, name: 'Bo', connected: false },
   ];
   const frames: ServerText[] = [
-    { t: 'welcome', player: 1, entity: 9, secret: 'abc', frame: 600, snapshot: { entities: [] }, players },
+    {
+      t: 'welcome',
+      player: 1,
+      entity: 9,
+      secret: 'abc',
+      frame: 600,
+      snapshot: { entities: [] },
+      players,
+    },
     { t: 'cmd', frame: 601, ack: 12, entity: 9, commands: [{ tag: 'despawn', val: 4 }] },
     { t: 'players', players },
     { t: 'msg', from: 2, name: 'chat', payload: 'hi' },
     { t: 'pong', at: 1.5, server: 99 },
     { t: 'error', code: 'full' },
-    { t: 'error', code: 'version', detail: 'server speaks 1' },
+    { t: 'error', code: 'version', detail: `server speaks ${String(PROTOCOL_VERSION)}` },
   ];
 
   it('round-trips every kind', () => {
@@ -143,7 +156,15 @@ describe('server text frames', () => {
 
   it('carries a welcome snapshot larger than the payload cap', () => {
     const snapshot = { blob: 'x'.repeat(MAX_PAYLOAD_BYTES * 4) };
-    const frame: ServerText = { t: 'welcome', player: 1, entity: 0, secret: 's', frame: 0, snapshot, players };
+    const frame: ServerText = {
+      t: 'welcome',
+      player: 1,
+      entity: 0,
+      secret: 's',
+      frame: 0,
+      snapshot,
+      players,
+    };
     expect(parseServerText(buildServerText(frame)!)).toEqual(frame);
   });
 

@@ -274,6 +274,8 @@ export async function measure(options: MeasureOptions): Promise<ReportNumbers> {
     mode: 'wasm',
     guestModuleUrl: pathToFileURL(guestEntry).href,
     getCoreModule,
+    getCoreBytes: (path: string) =>
+      Promise.resolve(new Uint8Array(readFileSync(`${options.guestDir}/${path}`))),
     host: mockHost,
   });
   const coldInstantiateMs = performance.now() - coldStart;
@@ -283,6 +285,8 @@ export async function measure(options: MeasureOptions): Promise<ReportNumbers> {
     mode: 'wasm',
     guestModuleUrl: pathToFileURL(guestEntry).href,
     getCoreModule,
+    getCoreBytes: (path: string) =>
+      Promise.resolve(new Uint8Array(readFileSync(`${options.guestDir}/${path}`))),
     host: mockHost,
   });
   const warmInstantiateMs = performance.now() - warmStart;

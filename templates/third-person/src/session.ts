@@ -7,9 +7,12 @@
  * (`tests/session.test.ts`) without a browser.
  */
 import type { EngineModule, FeatureTable } from 'gameable/core';
-import { catalogName, type PageRoomOptions } from 'gameable/net/page';
+import { catalogName } from 'gameable/net/catalog';
+import type { PageRoomOptions } from 'gameable/net/page';
 import { featuresOf, type GameDefinition } from 'gameable';
-import { clientFeatures } from 'gameable/host/features';
+import { characterFeature } from 'gameable/character/features';
+import { vfxFeature } from 'gameable/vfx/features';
+import { multiplayerFeature } from 'gameable/rooms/features';
 
 // Read at build time: Vite inlines this one field, not the whole file.
 import { name as packageName } from '../package.json';
@@ -17,7 +20,7 @@ import { name as packageName } from '../package.json';
 /**
  * This game's name in the room server's catalog: `package.json`'s name
  * without its scope. `gameable serve` registers the game under the same rule
- * (`catalogName` in `gameable/net/page`), so rename the package, not this.
+ * (`catalogName` in `gameable/net/catalog`), so rename the package, not this.
  */
 export const GAME_NAME = catalogName(packageName);
 
@@ -77,11 +80,17 @@ export function pageModules(
  * where the neck is, a skinned rig brings its own.
  *
  * @param multiplayer The room the page chose (`chooseRoom`), when multiplayer is on.
+ * @param lit The game has a `lighting` block: its characters carry their surface directions,
+ * so they light evenly.
  * @returns The table for `resolveFeatures`.
  */
-export function pageFeatures(multiplayer?: PageRoomOptions): FeatureTable {
-  return clientFeatures({
-    characters: { headOffset: [0, 0.78, 0] },
-    ...(multiplayer === undefined ? {} : { multiplayer }),
-  });
+export function pageFeatures(multiplayer?: PageRoomOptions, lit = false): FeatureTable {
+  return {
+    characters: characterFeature({
+      headOffset: [0, 0.78, 0],
+      ...(lit ? { extras: { lighting: true } } : {}),
+    }),
+    multiplayer: multiplayerFeature(multiplayer),
+    vfx: vfxFeature(),
+  };
 }

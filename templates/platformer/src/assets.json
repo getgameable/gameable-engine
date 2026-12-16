@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "env.arena",
+      "type": "splat",
+      "src": "@placeholder/arena.spz",
+      "tags": ["world"],
+      "collider": {
+        "shape": "mesh",
+        "src": "@placeholder/arena.collider.bin",
+        "layer": "static"
+      }
+    },
+    {
+      "id": "char.hero",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    },
+    {
+      "id": "cube-muted",
+      "type": "gltf",
+      "src": "cube-muted.gltf"
+    },
+    {
+      "id": "cube-mint",
+      "type": "gltf",
+      "src": "cube-mint.gltf"
+    },
+    {
+      "id": "sphere-mint",
+      "type": "gltf",
+      "src": "sphere-mint.gltf"
+    }
+  ]
+}

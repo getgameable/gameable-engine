@@ -1,6 +1,5 @@
-// Ported from aos-threejs-poc/src/lib/FaceClipPlayer.js @ cdd63b10
 /**
- * faceClipPlayer — the frame-blending core of the POC's FaceClipPlayer.
+ * faceClipPlayer — frame blending for face clips.
  *
  * A face clip is per-frame ARKit-52 blendshape weights. Given a set of
  * `{ clipName: weight }` drives, this returns the blended 52-element ARKit
@@ -13,7 +12,7 @@
  *
  * Frames are normalised into flat typed arrays on add rather than kept as an
  * array of objects, so the hot loop indexes two `Float32Array`s instead of
- * chasing one object per frame. The blend itself is the POC's, including the
+ * chasing one object per frame. The blend itself is unchanged, including the
  * details that cost real debugging:
  *
  *  - playback is wall-clock from the moment a clip first goes non-zero, not a

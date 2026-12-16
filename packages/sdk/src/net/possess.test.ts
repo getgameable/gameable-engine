@@ -20,7 +20,9 @@ describe('which entity a player controls (set-player-entity)', () => {
     const out = guest.tick(roomFrame(1, [joined(3, 'ada')]));
     const entity = ctx().players.get(3)?.entity ?? 0;
     expect(entity).not.toBe(0);
-    expect(payloads<SetPlayerEntityCmd>(out.commands, 'set-player-entity')).toEqual([{ player: 3, entity }]);
+    expect(payloads<SetPlayerEntityCmd>(out.commands, 'set-player-entity')).toEqual([
+      { player: 3, entity, spawn: 1 },
+    ]);
   });
 
   it('possess(entity) moves the player to another entity and tells the host', () => {
@@ -48,7 +50,9 @@ describe('which entity a player controls (set-player-entity)', () => {
     const out = guest.tick(roomFrame(2));
     expect(ctx().players.get(3)?.entity).toBe(car);
     expect(ctx().playerEntity(3)).toBe(car);
-    expect(payloads<SetPlayerEntityCmd>(out.commands, 'set-player-entity')).toEqual([{ player: 3, entity: car }]);
+    expect(payloads<SetPlayerEntityCmd>(out.commands, 'set-player-entity')).toEqual([
+      { player: 3, entity: car, spawn: 2 },
+    ]);
   });
 
   it('despawning the possessed entity leaves the player with no entity', () => {

@@ -7,6 +7,7 @@ import {
   MAX_CLIENT_TEXT_BYTES,
   MAX_JSON_DEPTH,
   MAX_PAYLOAD_BYTES,
+  PROTOCOL_VERSION,
 } from '../../protocol/constants.js';
 import { encodeInput } from '../../protocol/InputCodec.js';
 import type { MutableInputSnapshot } from '../../protocol/types.js';
@@ -19,6 +20,7 @@ function snapshot(): MutableInputSnapshot {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: false,
   };
 }
@@ -44,7 +46,9 @@ describe('InboundParser text frames', () => {
       kind: 'text',
       msg: { t: 'msg', name: 'emote', payload: { a: 1 } },
     });
-    expect(parser.parse('{"t":"hello","v":1,"room":"r","name":"Ana"}')).toMatchObject({
+    expect(
+      parser.parse(`{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r","name":"Ana"}`),
+    ).toMatchObject({
       kind: 'text',
       msg: { t: 'hello', room: 'r' },
     });
@@ -63,7 +67,10 @@ describe('InboundParser text frames', () => {
     expect(parser.parse(at).kind).toBe('text'); // the quotes count: exactly the cap passes
     const longName = `{"t":"msg","name":5,"payload":"${'a'.repeat(MAX_PAYLOAD_BYTES - 2)}"}`;
     expect(parser.parse(longName)).toEqual({ kind: 'bad', reason: 'shape' });
-    expect(parser.parse(`null${' '.repeat(MAX_PAYLOAD_BYTES)}`)).toEqual({ kind: 'bad', reason: 'shape' });
+    expect(parser.parse(`null${' '.repeat(MAX_PAYLOAD_BYTES)}`)).toEqual({
+      kind: 'bad',
+      reason: 'shape',
+    });
   });
 
   it('refuses invalid JSON as json', () => {

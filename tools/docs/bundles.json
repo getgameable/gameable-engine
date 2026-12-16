@@ -2,7 +2,7 @@
   "$comment": "Task-scoped documentation bundles for small language models. Keep each bundle to the minimum a model needs to write a working game of that shape; the budget is enforced by tools/docs/lint.mjs.",
   "bundles": {
     "llms-fps.txt": {
-      "title": "Gameable Engine — building a first-person shooter",
+      "title": "Gameable Engine \u2014 building a first-person shooter",
       "summary": "Everything needed to write an FPS with Gameable Engine, and nothing else.",
       "files": [
         "AGENTS.md",
@@ -15,16 +15,42 @@
         "docs/recipes/add-a-weapon.md",
         "docs/recipes/add-an-enemy.md",
         "docs/recipes/change-the-level.md",
-        "docs/recipes/add-a-hud-element.md"
+        "docs/recipes/add-a-hud-element.md",
+        "docs/recipes/start-a-game.md"
+      ],
+      "preamble": [
+        "# How to use these files",
+        "",
+        "A generated Gameable Engine task bundle. Files start with `# FILE: <path>`.",
+        "",
+        "1. Read AGENTS.md first. ESLint and `npm run check` enforce its rules.",
+        "2. Copy templates/fps, or run",
+        "   `npm create gameable my-game -- --template fps`.",
+        "3. Edit `src/game.ts` and `src/prefabs.ts`, plus `src/systems/*.ts` and",
+        "   `src/assets.json` as recipes require. Never edit `packages/*` to build a game;",
+        "   stop and report a missing engine feature if needed.",
+        "4. Run `npm run dev` and open http://localhost:5173. Saving reloads; no build step.",
+        "5. Ask for recipes by name, such as docs/recipes/add-a-weapon.md.",
+        "   Each has Goal / Files you will edit / Steps / Verify / See also, and edits",
+        "   at most two files. docs/recipes/index.md lists them all.",
+        "",
+        "Assets use string ids, never paths or URLs. Nothing in a system allocates.",
+        "Import `three/webgpu`, never bare `three`.",
+        "",
+        "Effects (hit sparks, fire, bloom): llms-effects.txt",
+        "Camera rigs, effects and page/editor tools: llms-third-person.txt. Camera/capture/visibility recipes: llms-actors.txt.",
+        "Lighting (styles, sun, lamps, shadows): llms-lighting.txt",
+        ""
       ]
     },
     "llms-third-person.txt": {
-      "title": "Gameable Engine — building a third-person adventure",
+      "title": "Gameable Engine \u2014 building a third-person adventure",
       "summary": "Everything needed to write a third-person adventure with Gameable Engine, and nothing else.",
       "files": [
         "AGENTS.md",
         "docs/start/03-first-adventure.md",
         "docs/concepts/ecs.md",
+        "docs/concepts/camera.md",
         "packages/sdk/README.md",
         "templates/third-person/src/game.ts",
         "templates/third-person/src/prefabs.ts",
@@ -32,7 +58,31 @@
         "docs/recipes/add-npc-dialogue.md",
         "docs/recipes/tune-the-follow-camera.md",
         "docs/recipes/add-a-locomotion-state.md",
-        "docs/recipes/use-the-sample-character.md"
+        "docs/recipes/use-the-sample-character.md",
+        "docs/recipes/start-a-game.md"
+      ],
+      "preamble": [
+        "# How to use these files",
+        "",
+        "A generated Gameable Engine task bundle. Files start with `# FILE: <path>`.",
+        "",
+        "1. Read AGENTS.md first. ESLint and `npm run check` enforce its rules.",
+        "2. Copy templates/third-person, or run",
+        "   `npm create gameable my-game -- --template third-person`.",
+        "3. Edit `src/game.ts` and `src/prefabs.ts`, plus `src/systems/*.ts` and",
+        "   `src/assets.json` as recipes require. Never edit `packages/*` to build a game;",
+        "   stop and report a missing engine feature if needed.",
+        "4. Run `npm run dev` and open http://localhost:5173. Saving reloads; no build step.",
+        "5. Ask for recipes by name, such as docs/recipes/add-a-weapon.md.",
+        "   Each has Goal / Files you will edit / Steps / Verify / See also, and edits",
+        "   at most two files. docs/recipes/index.md lists them all.",
+        "",
+        "Assets use string ids, never paths or URLs. Nothing in a system allocates.",
+        "Import `three/webgpu`, never bare `three`.",
+        "",
+        "Effects (hit sparks, fire, bloom): llms-effects.txt",
+        "Lighting (styles, sun, lamps, shadows): llms-lighting.txt",
+        ""
       ]
     },
     "llms-three-character.txt": {
@@ -42,7 +92,7 @@
       "files": ["docs/three/gameable-character.md"]
     },
     "llms-visit.txt": {
-      "title": "Gameable Engine — a character's page (the visit template)",
+      "title": "Gameable Engine \u2014 a character's page (the visit template)",
       "summary": "Everything needed to give a published character's page new jobs, and nothing else.",
       "files": [
         "AGENTS.md",
@@ -66,6 +116,48 @@
         "3. What the page is given is `src/visit.ts` (query parameters or the `?visit=` lookup); what",
         "   the character does is `src/game.ts`, compiled to the wasm guest. **Never edit",
         "   `packages/*`**: if the page needs an engine change, say so and stop.",
+        "4. The studio's look for the character: docs/studio-look.md (ask for it by name).",
+        ""
+      ]
+    },
+    "llms-actors.txt": {
+      "$comment": "176 KiB from 164 (the genre templates): SoftPlatform, the topDownCamera and stamina components, the working SpotLight and their template recipes joined the premade reference (it stood 3.6 KiB over); retain at least 5% headroom. Before: 164 KiB from 150 for timed vehicle effects, VehicleGripVolume and the rocket/oil recipe.",
+      "budgetBytes": 180224,
+      "title": "Gameable Engine \u2014 actors and level files",
+      "summary": "Build a blank game using actors, exact premade props and level-file recipes.",
+      "files": [
+        "AGENTS.md",
+        "docs/concepts/actors.md",
+        "docs/reference/premade-actors.md",
+        "docs/reference/vehicles.md",
+        "docs/recipes/racing-and-vehicles.md",
+        "docs/recipes/place-actors-from-a-level-file.md",
+        "docs/recipes/make-your-own-actor.md",
+        "docs/recipes/backpedal-with-held-facing.md",
+        "docs/recipes/side-scrolling-platformer.md",
+        "docs/recipes/survival-horror.md",
+        "docs/recipes/add-a-pickup.md",
+        "docs/recipes/add-a-door-that-needs-a-key.md",
+        "docs/recipes/pick-the-right-door.md",
+        "docs/recipes/add-a-checkpoint-and-kill-zone.md",
+        "docs/recipes/build-a-platformer.md",
+        "docs/recipes/run-a-match-with-a-game-mode.md",
+        "docs/recipes/spawn-enemies-in-waves.md",
+        "docs/recipes/start-a-game.md",
+        "docs/recipes/blend-to-a-cutscene-camera.md",
+        "docs/recipes/add-a-security-camera-screen.md",
+        "docs/recipes/hide-and-show-things-at-runtime.md"
+      ],
+      "preamble": [
+        "# How to use these files",
+        "",
+        "Read AGENTS.md, then the actors concept. Copy templates/blank; edit only your game.",
+        "Start with place-actors-from-a-level-file.md. It supplies a complete src/game.ts and src/level.json.",
+        "Use premade actors and manifest asset ids. Write a custom actor only for new behaviour.",
+        "Machine-readable validation: docs/schemas/level.schema.json. Actor metadata: GET /actors or gameable actors --json.",
+        "Blank builds a bundle for the common player; it has no npm run dev script.",
+        "Camera rigs, effects and page/editor tools: llms-third-person.txt.",
+        "Recipes list at most two files. Fixed-step hooks allocate no scratch objects.",
         ""
       ]
     }

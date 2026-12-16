@@ -11,6 +11,8 @@ The `gameable` command, and the guest build pipeline behind it.
   and `--report` measures what it produced and enforces the budgets.
 - `doctor` checks the toolchain and the manifest, and prints a copy-pasteable
   fix for every failure.
+- `check` reports unknown asset ids and invalid levels by file and line (`bundle` runs it).
+- `test` runs `*.gametest.ts`.
 - `docs` says where the `llms*.txt` bundles are on this machine.
 
 Everything it spawns is spawned with array arguments and no shell, and every
@@ -75,6 +77,16 @@ Package:
   `create-gameable` and the templates need the same behaviour.
 
 ## Gotchas
+
+- `gameable serve --bundles https://storage.example/prefix/ --bundle-cache ./cache`
+  configures bundle acquisition without baking games into the server image.
+  Storage serves `games/<gameId>/live.json` with `{ "version": "1.0.0" }` and
+  `games/<gameId>/<version>/manifest.json` plus every listed relative file.
+  Downloads use plain GET, verify sizes and SHA-256, and publish into the cache
+  atomically. Valid cached versions work offline; failed downloads retry.
+  Publication is owned by a separate service. This currently starts an empty
+  room catalog: opening rooms by game id/version is a separate integration.
+  `--bundles` cannot be combined with `--games` or `--direct`.
 
 - **`wasm-opt` runs after `jco transpile`, not before.** Binaryen cannot parse a
   WebAssembly _component_ — it says so, loudly — so `--release` optimises the

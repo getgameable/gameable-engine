@@ -88,7 +88,7 @@ default limit, which every adapter grants, and the lift's heaviest pass binds ex
 A bundle is a directory of files the exporter produced. `loadCharacterBundle` reads it:
 
 ```ts
-const bundle = await loadCharacterBundle('/assets/characters/myra');
+const bundle = await loadCharacterBundle('assets/characters/myra');
 ```
 
 It takes a URL by default but knows nothing about URLs: pass a `resolver` and the same loader
@@ -133,7 +133,7 @@ width are otherwise indistinguishable.
 
 Every bundle shipped so far declares neither, so both have defaults: `rig.backend: "orl"` with
 the bundle's own `rig_names.json`, and an `arkit52` expression space mapped through the rig
-gather. Those defaults are what the prototype actually ran.
+gather. Those defaults are what those bundles were made for.
 
 ## Four character paths
 
@@ -316,11 +316,23 @@ What each command becomes:
 | --------------------- | ----------------------------------------------------------------------- |
 | `spawn-character`     | a rig backend, an `AnimatedSplat` and an `Animator`, under the entity   |
 | `set-character-state` | `animator.setState` — locomotion blends from the velocity, not the name |
-| `set-clip-weights`    | `CharacterState.clips`; inert until the character has a clip library    |
+| `set-clip-weights`    | `CharacterState.clips`, faded, at the set's rate; ends as `anim-event`s |
 | `set-expression`      | the animator's face layer, mapped into the bundle's space               |
 | `look-at`             | `CharacterState.lookAt` — head aim into joints, the residual into gaze  |
 | `say`                 | a log line; speech and visemes are not implemented                      |
 | `despawn`             | dispose the preview, the backend, the sink and the animator             |
+
+### Walking and running: the core's locomotion group
+
+**Walking and running come from the core's locomotion group; the clips are the engine's
+locomotion packs; a game never picks clips from the shared library itself.** `set-character-state`
+blends the gaits by speed (clips naming a `gait`: `walk`, `jog`, `run`, `sprint`) with the
+standing clip on one shared phase; a pack's turns, side steps, crouches and swims never
+enter it. A clip's speed is its feet's real travel on this character, read at load, so the
+feet do not slide; every clip stands on the character's own floor. Without a set a package
+plays its own `idle`, `walk` and `run`. A set is a `soma-clips` file of locomotion clips,
+named by `LOCOMOTION_CLIP_NAMES`, loaded with `createCharacterBridge({ ..., locomotion: {
+set: url } })`; a game plays the rest by name and adds its own through `rig.clips`.
 
 On `spawn-character` the bridge resolves the manifest entry and picks a path from it:
 
@@ -340,8 +352,14 @@ because GNM spells it positive-down and the animator positive-up; `animator.join
 to `setJointOverrides` in the rig's `(w, x, y, z)` order; then `preview.render()`.
 
 Two failure modes are handled rather than thrown. On the WebGL fallback
-(`engine.ctx.caps.characters === false`) the bridge warns once and every character keeps its
-placeholder. A pack that 404s, a bundle that will not parse or a device that refuses the lift's
+(`engine.ctx.caps.characters === false`) the bridge warns once and a GNM-rig or decoder
+character keeps its placeholder; an exported character (`aosrig-splat`) still moves there:
+by default through the same TSL passes, run as transform feedback with the draw order sorted
+on the CPU ([below](#characters-exported-by-gameable-studio)); the vertex-stage
+skin (the same package and rules, run in the vertex stage, the draw order sorted in a worker)
+stays selectable on the bridge as `deform: 'webgl-skin'`, without the mouth's inside. Neither
+draws the shadows there (the bridge keeps them to WebGPU). A pack that 404s, a bundle that will not parse
+or a device that refuses the lift's
 storage-buffer limit all warn with the URL and the cause, and the capsule stays — a missing
 head is never a black screen or an exception.
 
@@ -379,16 +397,20 @@ under `public/characters/hero/` and add a manifest entry:
 }
 ```
 
-Use the existing character spawn and animation commands. No ONNX decoders are involved. Each
-frame two TSL compute passes run: the head pass (the face's 383 coefficients and four gaze
-values move the head's vertices) and the deformation (body skinning and the face's triangles
-move each gaussian's centre and covariance together). The same passes run on WebGPU and, as
-transform feedback, on WebGL2 (slower, sorted on the CPU): the engine's bridge draws an exported
-character on either, and so does `gameable/three`. Expression values are offsets
-from the fitted face's reference expression. ARKit controls play the package's own fitted table
-(`face.arkit` in `character.json`, the file `arkit_to_gnm.bin`) when it carries one, which most
-do not, and a hand-made stopgap mapping otherwise. The gaussians draw with the Gameable studio's splat kernel
-(`kernel: 'studio'`), so their shape matches the studio's.
+A character published with a link loads from the studio too: `lookFromLink` (`gameable/net/page`)
+turns its page link into the `src`. The studio is production unless the build sets
+`VITE_GAMEABLE_STUDIO_URL`.
+
+Use the character spawn and animation commands; no ONNX decoders are involved.
+Each frame, two TSL compute passes pose the head (383 expression coefficients and
+four gaze values), then skin the body and move each gaussian's centre and covariance.
+This default (`deform: 'tsl'`) runs on WebGPU and, via slower CPU-sorted transform
+feedback, WebGL2, in both the bridge and `gameable/three`. Alternatives on the bridge
+and `createAosrigSplat` are `deform: 'wgsl'` (WebGPU; falls back to TSL with a warning
+on WebGL2) and `deform: 'webgl-skin'` (WebGL2, no mouth inside or shadows).
+Expressions offset the fitted face's reference expression. ARKit uses the package's
+`face.arkit` table (`arkit_to_gnm.bin`), or a hand-made stopgap when absent.
+Gaussians use `kernel: 'studio'`, matching the studio's splat shape.
 
 The loader verifies the content hashes and binding counts before constructing
 the character. Files must remain together after extraction. The original PLY
@@ -407,10 +429,23 @@ Two versions of the package load:
 - **Version 1**: `character.ply`, `bindings.bin`, `head.aosrig` and `rig.glb` (the `aosrig_v0`
   body and its clips), and optionally the pose corrections below.
 
-The PLY's colours are sRGB, drawn in the sRGB pass (see Gaussian splats, Colour space), so the
-character looks as it does in the studio. A `character.json` may
-declare `"colorSpace": "linear"` for a cloud whose colours are already linear
-light; absent or `"srgb"` means sRGB.
+The PLY's colours are sRGB, added up as stored on the engine's layer with the
+size-aware point (the default, chosen by eye against the alternatives) unless a
+look asks otherwise: a `character.json` with `"look"`, a manifest with
+`rig.look`, a host with the bridge's `extras`: see
+[the studio look](../studio-look.md). Either way they blend on sRGB values
+(see Gaussian splats, Colour space), so the character looks as it does in the
+studio. `"colorSpace": "linear"` means linear-light colours; absent or
+`"srgb"`, sRGB.
+
+### File parts
+
+In `character.json`, `files` entries use `src` or `parts` (at least two).
+Each part has `src` (`[A-Za-z0-9_-]+.bin` or `../_shared/[A-Za-z0-9_-]+.bin`),
+64-hex `sha256` and positive integer `bytes`. Shared names: `aosrig-<first 16 hash hex>.bin`.
+The loader verifies each part's hash, concatenates in order, then verifies the required
+whole `sha256`. Optional entry `bytes` must equal the sum. `package.files` lists
+parts; hash reuse and progress account for each part.
 
 ### The inside of the mouth (optional)
 
@@ -424,7 +459,8 @@ a second splat, both moved by the same 383 coefficients as the face (the lower
 teeth with the jaw), seen through the opening between the lips. The opening
 follows the lips' own points (the face's bound points at each lip's edge, moved by
 the expression), so it never opens wider than the splat lips do; it starts to show
-once they are 2 mm apart and shows fully from 3.5 mm, and its rim is a soft mask about 10 px
+once they are 2 mm apart and shows fully from 3.5 mm (a page may tune a character's
+own thresholds), and its rim is a soft mask about 10 px
 wide at a 1024 view, so there is no line where the inside meets the lips; the
 lips' own points stay in front of the teeth. No renderer option is needed; without
 `teeth.json` the character draws as before. `characters.entryOf(id).mouth` reports
@@ -439,7 +475,23 @@ half way between its two lip vertices and is pushed back along forward by
 `3 mm · smoothstep(0, 2 mm, gap) + min(gap, 3 cm) / 4`; an inside point (kind 2) only fades; a splat
 of the lips' band (kind 3) is never faded but its three sizes are capped at 2.5 mm by the
 ramp. `characters.entryOf(id).hiddenPoints` reports the counts; `enabled = false` draws
-them as any other splat.
+them as any other splat, `bandCap = false` leaves the band's sizes alone.
+
+### The lip seam and contact shadow of a video-trained character (optional)
+
+A character trained from video (the studio's Full build) saves every point's colour as its plain
+albedo and darkens the lips' meeting line only while the lips meet: its trainer writes the rule
+into the binding, and the package carries it after `bindings.bin`'s 112-byte records as the blocks
+`SHD1`, `OPN1`, `CAG1` and `CNR1` (`lipShade.ts` has the layout). The deformation applies it every
+frame on every path: a row of the lip band takes `(1 - k w) (w own + (1 - w) donors)`, `w` its
+closure, `1 - smoothstep((gap - rest) / 2.5 mm)` from its distance to the other lip's nearest vertex,
+times `1 - the mouth's opening` on its half of the face (the corners' crease fades as the mouth
+opens), `k` the darkness the trainer learned and `donors` the lip colour beside the band; a row of the
+body's contact shadow (the inner arm and the torso, the inner thighs, the chin and the neck) takes
+`1 - k wc` from its distance to the nearest of its candidate cage vertices, skinned by the character's
+bones, and their facing. The mouth's opening per half is read off the lips' inner edges each frame on
+the CPU. A package without the blocks draws as before; the studio's packer (`texel_shade.py`) writes
+them for a video-trained character and nothing else.
 
 ### Pose corrections (optional)
 
@@ -470,6 +522,6 @@ a package without the folder draws. `characters.entryOf(id).corrective` reports 
 angles and weights; `enabled = false` turns them off.
 
 For a working host example, run the character showcase with
-`?character=/generated/exported/character.json` after extracting the archive into
+`?character=generated/exported/character.json` after extracting the archive into
 its `public/generated/exported/` directory. The example includes body clip and
 facial expression controls.

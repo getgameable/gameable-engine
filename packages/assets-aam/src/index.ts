@@ -29,7 +29,7 @@
  *   mergeManifests,
  * } from 'gameable/aam';
  *
- * const base = parseManifest({ version: 1, baseUrl: '/assets/', assets: [] });
+ * const base = parseManifest({ version: 1, baseUrl: 'assets/', assets: [] });
  * const config = aamConfigFromEnv();
  * if (config !== null) {
  *   const client = createAamClient({ ...config, cache: 'cache-storage' });

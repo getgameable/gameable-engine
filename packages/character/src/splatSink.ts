@@ -72,6 +72,8 @@ export interface SplatSink {
   };
   /** Elements per buffer, `capacity` padded to the WebGL PBO shape; set with `nodes`. */
   readonly storageCapacity?: number;
+  /** View-dependent AA for a character's owned slots; off by default. */
+  setAntialiased?(on: boolean, range?: SlotRange): void;
   /** Force a re-sort on the next render, even when the camera has not moved. */
   markGaussiansChanged(): void;
   /** Owner-supplied bounds; the splat object never recomputes them from the GPU. */
@@ -85,6 +87,12 @@ export interface SplatSink {
   setFragmentAlpha?(
     builder: ((view: import('three/webgpu').Node) => import('three/webgpu').Node) | null,
   ): void;
+  /**
+   * The rest points (`array<vec4<f32>>`, one per slot: xyz = the point's rest centre, w = its group as a
+   * whole number), made on first call, for a game's per-point hook. Optional: a sink without it gets no
+   * rest points, and a hook then reads each point's current centre and group 0.
+   */
+  restPoints?(): GPUBuffer;
 }
 
 // ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@
  * A slot is a command object plus whatever it owns for its optional or list
  * fields, so a copy never has to allocate once the slot exists.
  */
-import type { Command, PlaySoundCmd, Quat, SayCmd, Vec3 } from '@gameable/sdk';
+import type { EffectCmd, PostCmd, Command, PlaySoundCmd, Quat, SayCmd, Vec3 } from '@gameable/sdk';
 
 /** The command variant with tag `T`. */
 type Cmd<T extends Command['tag']> = Extract<Command, { tag: T }>;
@@ -51,4 +51,98 @@ export const setListener = (): Cmd<'set-listener'> => ({
 export const loadAsset = (): Cmd<'load-asset'> => ({
   tag: 'load-asset',
   val: { asset: 0, priority: 0 },
+});
+
+/** @returns A fresh play-music slot. */
+export const playMusic = (): Cmd<'play-music'> => ({
+  tag: 'play-music',
+  val: {
+    tracks: [],
+    stems: [],
+    stemGains: [],
+    bpm: 0,
+    beatsPerBar: 4,
+    firstBeat: 0,
+    fadeMs: 0,
+    start: 'now',
+    looping: false,
+    volume: 1,
+  },
+});
+
+/** @returns A fresh stop-music slot. */
+export const stopMusic = (): Cmd<'stop-music'> => ({ tag: 'stop-music', val: 0 });
+
+/** @returns A fresh set-music-layer slot. */
+export const setMusicLayer = (): Cmd<'set-music-layer'> => ({
+  tag: 'set-music-layer',
+  val: { layer: 0, gain: 1, fadeMs: 0 },
+});
+
+/** @returns A fresh play-sound-on-beat slot. */
+export const playSoundOnBeat = (): Cmd<'play-sound-on-beat'> => ({
+  tag: 'play-sound-on-beat',
+  val: { sound: 0, asset: 0, quantize: 'beat', subdivision: 1, volume: 1, bus: 'sfx' },
+});
+
+/** @returns A fresh set-bus-fx slot. */
+export const setBusFx = (): Cmd<'set-bus-fx'> => ({
+  tag: 'set-bus-fx',
+  val: {
+    bus: 'sfx',
+    preset: 'dry',
+    reverb: undefined,
+    lowpassHz: undefined,
+    highpassHz: undefined,
+    compressor: undefined,
+    fadeMs: 0,
+  },
+});
+
+/** @returns A fresh set-sound-occlusion slot. */
+export const setSoundOcclusion = (): Cmd<'set-sound-occlusion'> => ({
+  tag: 'set-sound-occlusion',
+  val: { sound: 0, amount: 0, fadeMs: 0 },
+});
+
+/** @returns A fresh effect slot with an owned optional tint. */
+export const effect = (): WithVec<Cmd<'effect'>> => ({
+  cmd: {
+    tag: 'effect',
+    val: {
+      action: 'play',
+      effect: 0,
+      preset: '',
+      position: vec(),
+      direction: vec(),
+      entity: undefined,
+      scale: 1,
+      intensity: 1,
+      tint: undefined,
+    } satisfies EffectCmd,
+  },
+  vec: vec(),
+});
+
+/** @returns A fresh post slot with owned optional vectors. */
+export const setPost = (): { cmd: Cmd<'set-post'>; tint: Vec3; fogColor: Vec3 } => ({
+  cmd: {
+    tag: 'set-post',
+    val: {
+      reset: false,
+      bloom: undefined,
+      bloomThreshold: undefined,
+      bloomRadius: undefined,
+      exposure: undefined,
+      toneMapping: undefined,
+      contrast: undefined,
+      saturation: undefined,
+      tint: undefined,
+      vignette: undefined,
+      fogColor: undefined,
+      fogDensity: undefined,
+    } satisfies PostCmd,
+  },
+  tint: vec(),
+  fogColor: vec(),
 });

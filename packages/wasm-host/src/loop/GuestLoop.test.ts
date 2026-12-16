@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { HostContext } from '@gameable/core';
 import type { FrameOutput, GameEvent, HostFrameInput } from '@gameable/sdk';
 
 import { NullEngineAdapter, type NullAdapter } from '../adapter/EngineAdapter';
 import type { Sandbox } from '../sandbox';
 import { GuestLoop } from './GuestLoop';
-import type { LoopAdapter, LoopEngine } from './types';
+import type { LoopAdapter, LoopEngine, StepTap } from './types';
 
 /** A null adapter with the three members a loop needs beyond `EngineAdapter`. */
 type ProbeAdapter = NullAdapter & LoopAdapter;
@@ -170,6 +170,31 @@ describe('GuestLoop', () => {
     if (adapter.by('applyTransforms').length > 0) log.push('apply');
     // The event beforeEncode queued reached this tick: it ran before the drain.
     expect(log).toEqual(['beginStep', 'readInput', 'beforeEncode', 'tick(1 events)', 'apply']);
+  });
+
+  it('lets go of a tap that throws, and the step still applies its output', () => {
+    const log: string[] = [];
+    const adapter = probeAdapter(log);
+    const loop = new ProbeLoop(probeEngine(), probeSandbox(log, emptyOut()), adapter, log);
+    loop.init({} as HostContext);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let taps = 0;
+    const tap: StepTap = {
+      input: () => {
+        taps += 1;
+      },
+      stepped: () => {
+        throw new Error('the tracker fell over');
+      },
+    };
+    (loop as unknown as { tap: StepTap | null }).tap = tap;
+    adapter.reset();
+    loop.fixedUpdate(1 / 60);
+    loop.fixedUpdate(1 / 60);
+    expect(adapter.by('applyTransforms')).toHaveLength(2);
+    expect(taps).toBe(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 
   it('stops ticking a dead guest and reports it once', () => {

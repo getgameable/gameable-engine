@@ -1,10 +1,13 @@
 {
   "name": "@gameable/character",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Splat-avatar runtime: rig backends, lift WGSL and the body part driver.",
   "license": "MIT",
+  "gameable": {
+    "aosrigFileParts": 1
+  },
   "exports": {
     ".": {
       "gameable-source": "./src/index.ts",
@@ -17,13 +20,30 @@
       "import": "./dist/aosrig.js"
     },
     "./tools/gnm_neutral_pack.py": "./tools/gnm_neutral_pack.py",
-    "./tools/gnm_pack.py": "./tools/gnm_pack.py"
+    "./tools/gnm_pack.py": "./tools/gnm_pack.py",
+    "./host": {
+      "gameable-source": "./src/characters.ts",
+      "types": "./dist/characters.d.ts",
+      "import": "./dist/characters.js"
+    },
+    "./features": {
+      "gameable-source": "./src/features.ts",
+      "types": "./dist/features.d.ts",
+      "import": "./dist/features.js"
+    },
+    "./server": {
+      "gameable-source": "./src/server/index.ts",
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js"
+    }
   },
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
     "tools/gnm_neutral_pack.py",
-    "tools/gnm_pack.py"
+    "tools/gnm_pack.py",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "prepare": "node scripts/wgsl-to-ts.mjs",
@@ -32,11 +52,19 @@
     "prebuild": "node scripts/wgsl-to-ts.mjs",
     "pretest": "node scripts/wgsl-to-ts.mjs",
     "test": "vitest run --root ../.. packages/character",
-    "postbuild": "node scripts/copy-wasm.mjs"
+    "postbuild": "node scripts/copy-wasm.mjs",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "peerDependencies": {
     "three": ">=0.186.0 <0.187.0",
-    "onnxruntime-web": "1.29.0"
+    "onnxruntime-web": "1.29.0",
+    "@gameable/core": "^0.2.0",
+    "@gameable/sdk": "^0.2.0",
+    "@gameable/wasm-host": "^0.2.0",
+    "@gameable/splat": "^0.2.0",
+    "@gameable/physics-jolt": "^0.2.0",
+    "@gameable/assets": "^0.2.0"
   },
   "peerDependenciesMeta": {
     "onnxruntime-web": {
@@ -44,6 +72,15 @@
     }
   },
   "devDependencies": {
-    "onnxruntime-web": "1.29.0"
+    "onnxruntime-web": "1.29.0",
+    "@gameable/core": "0.2.0",
+    "@gameable/sdk": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
+    "@gameable/splat": "0.2.0",
+    "@gameable/physics-jolt": "0.2.0",
+    "@gameable/assets": "0.2.0"
+  },
+  "dependencies": {
+    "@gameable/animation": "0.2.0"
   }
 }

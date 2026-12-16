@@ -14,7 +14,7 @@ const server = configured
       )
         .split(',')
         .map((s) => s.trim()),
-      characters: { greeter: { character: 'engine-hello', story: 'engine-hello' } },
+      characters: { greeter: { character: 'engine-hello', story: 'engine-hello', a2f: 'isaac-gnm' } },
     })
   : createServer((_request, response) => {
       response.writeHead(503, { 'Content-Type': 'application/json' });

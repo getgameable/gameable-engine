@@ -5,8 +5,7 @@
 // Per part, never a fused rig: a union skeleton gives the clip duplicate bone names to
 // bind against and picks one arbitrarily.
 //
-// Ported from aos-threejs-poc/src/ogs/inference/partDriver.js @ cdd63b10. The
-// `?partrig=` / `?partclip=` URL overrides are dropped — assets are addressed by id
+// The `?partrig=` / `?partclip=` URL overrides are dropped — assets are addressed by id
 // here — and `loadPartDriver` takes BYTES rather than URLs for the same reason.
 
 import { loadPartRigFromGlb, type GlbSource, type PartRigDrive } from './partRigDrive.js';

@@ -9,6 +9,7 @@ import {
   type MutableInputSnapshot,
   PROTOCOL_VERSION,
 } from '@gameable/net';
+import { combineMove } from '@gameable/sdk';
 import { KEY_WORDS, keyIndex, writeKeyBit } from '@gameable/sdk/keycodes';
 import { Client, type Room } from '@colyseus/sdk';
 
@@ -29,6 +30,7 @@ export class TestPlayer {
   /** Every device token the room handed this player (`IDENTITY_TYPE`), in order. */
   readonly identityTokens: string[] = [];
   private seq = 0;
+  private readonly move = { x: 0, y: 0 };
   private readonly out = new DataView(new ArrayBuffer(INPUT_FRAME_BYTES));
   private readonly encoder = new TextEncoder();
   private readonly held = new Set<string>();
@@ -38,6 +40,7 @@ export class TestPlayer {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: true,
   };
 
@@ -61,7 +64,9 @@ export class TestPlayer {
     options: object,
     headers?: Record<string, string>,
   ): Promise<TestPlayer> {
-    const sdk = new Client(endpoint, { headers });
+    const url = new URL(endpoint);
+    url.searchParams.set('v', String(PROTOCOL_VERSION));
+    const sdk = new Client(url.href, { headers });
     return new TestPlayer(
       sdk,
       await sdk.joinOrCreate(name, { v: PROTOCOL_VERSION, game: name, ...options }),
@@ -81,7 +86,9 @@ export class TestPlayer {
     options: object,
     headers?: Record<string, string>,
   ): Promise<TestPlayer> {
-    const sdk = new Client(endpoint, { headers });
+    const url = new URL(endpoint);
+    url.searchParams.set('v', String(PROTOCOL_VERSION));
+    const sdk = new Client(url.href, { headers });
     return new TestPlayer(
       sdk,
       await sdk.create(name, { v: PROTOCOL_VERSION, game: name, ...options }),
@@ -101,7 +108,9 @@ export class TestPlayer {
     options: object,
     headers?: Record<string, string>,
   ): Promise<TestPlayer> {
-    const sdk = new Client(endpoint, { headers });
+    const url = new URL(endpoint);
+    url.searchParams.set('v', String(PROTOCOL_VERSION));
+    const sdk = new Client(url.href, { headers });
     return new TestPlayer(sdk, await sdk.joinById(roomId, { v: PROTOCOL_VERSION, ...options }));
   }
 
@@ -118,7 +127,9 @@ export class TestPlayer {
     options: object,
     headers?: Record<string, string>,
   ): Promise<TestPlayer> {
-    const sdk = new Client(endpoint, { headers });
+    const url = new URL(endpoint);
+    url.searchParams.set('v', String(PROTOCOL_VERSION));
+    const sdk = new Client(url.href, { headers });
     return new TestPlayer(
       sdk,
       await sdk.join(name, { v: PROTOCOL_VERSION, game: name, ...options }),
@@ -132,7 +143,14 @@ export class TestPlayer {
 
   /** @param token `room.reconnectionToken` from before the drop. */
   async reconnect(token: string): Promise<void> {
-    this.room = await this.sdk.reconnect(token);
+    const [roomId, reconnectionToken] = token.split(':');
+    const response = await this.sdk.http.post(`/matchmake/reconnect/${roomId}`, {
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: { reconnectionToken, v: PROTOCOL_VERSION },
+    });
+    const reservation = response.data as import('@colyseus/sdk').SeatReservation;
+    reservation.reconnectionToken = reconnectionToken;
+    this.room = await this.sdk.consumeSeatReservation(reservation);
     this.seq = 0; // the held seat let go of its input; the count starts over
     this.leftWith = null;
     this.bind(this.room);
@@ -156,6 +174,9 @@ export class TestPlayer {
   /** Send one INPUT frame and clear the edges. */
   sendInput(): void {
     this.seq += 1;
+    combineMove(this.snapshot, this.move);
+    this.snapshot.control.moveX = this.move.x;
+    this.snapshot.control.moveY = this.move.y;
     const bytes = encodeInput(this.out, this.seq, this.snapshot);
     this.room.sendBytes(INPUT_TYPE, new Uint8Array(this.out.buffer.slice(0, bytes)));
     this.snapshot.pressed.fill(0);

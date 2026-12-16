@@ -63,7 +63,7 @@
 //   uv            f32  (V,2)    optional
 //   stitchLocal   f32  (V,3)    optional — the baked neck seam
 //
-// THE MOUTH'S INSIDE (optional, since the studio's 2026-09-24 exports). A header
+// THE MOUTH'S INSIDE (optional; newer studio exports carry it). A header
 // `mouth` entry names one u32 vertex-id blob per part (teeth, gums, tongue and the
 // mouth bag, `mouthTeeth` … `mouthBag`, each with a standard sRGB `look`), the
 // triangles all inside them (`mouthFaces`, u32 (T,3), this pack's vertex ids) and
@@ -282,12 +282,12 @@ export function packAosRig(header: Omit<AosRigHeader, 'buffers'>, blobs: AosRigB
 }
 
 /**
- * Decode one IEEE-754 half into a double.
+ * Decode one IEEE-754 half into a double, field by field: what {@link halfToFloat}'s table holds.
  *
  * @param half The 16 raw bits, as a u16.
  * @returns The value, with subnormals, infinities and NaN all handled.
  */
-export function halfToFloat(half: number): number {
+export function decodeHalf(half: number): number {
   const sign = (half & 0x8000) >> 15;
   const exponent = (half & 0x7c00) >> 10;
   const fraction = half & 0x03ff;
@@ -296,6 +296,24 @@ export function halfToFloat(half: number): number {
   else if (exponent === 0x1f) value = fraction ? NaN : Infinity;
   else value = (fraction / 1024 + 1) * 2 ** (exponent - 15);
   return sign ? -value : value;
+}
+
+/** Every half's value, made on the first decode: 65,536 floats (256 kB); a half is exact in a float. */
+let halfValues: Float32Array | null = null;
+
+/**
+ * Decode one IEEE-754 half into a double, by table: the mouth's build decodes the head's basis a
+ * value at a time (Millennial's seven, about 1.3 s of the page's time field by field).
+ *
+ * @param half The 16 raw bits, as a u16.
+ * @returns The value, with subnormals, infinities and NaN all handled.
+ */
+export function halfToFloat(half: number): number {
+  if (halfValues === null) {
+    halfValues = new Float32Array(65536);
+    for (let h = 0; h < 65536; h++) halfValues[h] = decodeHalf(h);
+  }
+  return halfValues[half & 0xffff];
 }
 
 /**
@@ -430,9 +448,9 @@ function basisFromI8(q: Int8Array): Uint32Array {
  *
  * @param bytes The downloaded pack, as bytes or a whole buffer.
  * @returns The parsed pack: the header plus typed views over the blobs. Only
- *   `skinWeight` is materialised (widened from its f16 lanes); everything else is a
- *   view into `bytes`. `bindTransform` falls back to the identity when the bake
- *   declared none.
+ *   `skinWeight` is materialised (widened from its f16 lanes) and the mouth's small
+ *   blobs are copied (the mouth keeps them); everything else is a view into `bytes`.
+ *   `bindTransform` falls back to the identity when the bake declared none.
  * @throws {Error} On a bad magic, a length that disagrees with the header, a
  *   version or model this build does not read, a missing required blob, or any
  *   array whose length contradicts V, E, the joint list or `maxInfluence`.
@@ -441,7 +459,7 @@ function basisFromI8(q: Int8Array): Uint32Array {
  * ```ts
  * import { parseAosRig } from 'gameable/character';
  *
- * const pack = parseAosRig(await (await fetch('/assets/myra.aosrig')).arrayBuffer());
+ * const pack = parseAosRig(await (await fetch('assets/myra.aosrig')).arrayBuffer());
  * console.log(pack.vertexCount, pack.header.headExt.dim); // 17821 387
  * ```
  */
@@ -596,7 +614,9 @@ function parseMouth(
   const u32 = (name: unknown): Uint32Array => {
     if (typeof name !== 'string') return bad('a blob name is not a string');
     const view = need(name);
-    return view instanceof Uint32Array ? view : bad(`"${name}" is not u32`);
+    // A copy, not a view: the mouth keeps its parts for the character's life, and a view
+    // would keep the whole pack's file (42 MB a head) with them.
+    return view instanceof Uint32Array ? view.slice() : bad(`"${name}" is not u32`);
   };
   const groups = entry.groups.map((g): AosRigMouthGroup => {
     const vertices = u32(g.vertices);

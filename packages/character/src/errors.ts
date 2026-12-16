@@ -5,8 +5,8 @@
  *
  * Characters are a WebGPU-only feature by construction: the rig deform, the lift
  * and the decoders all run as compute on `renderer.backend.device`, and the WebGL
- * fallback backend has no device to borrow. There is no CPU path — the POC had
- * one and it cost seconds per frame, which reads as a hung avatar rather than as
+ * fallback backend has no device to borrow. There is no CPU path — there used to
+ * be one and it cost seconds per frame, which reads as a hung avatar rather than as
  * a slow one. Check `engine.caps.characters` and substitute a placeholder.
  *
  * @example

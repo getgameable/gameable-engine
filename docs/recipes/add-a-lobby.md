@@ -187,4 +187,4 @@ other tests are unchanged, because a `solo` guest skips the lobby.
 
 - [Send a message](./send-a-message.md): the round trip on its own
 - [Multiplayer](../concepts/multiplayer.md): roles, `ctx.players`, and what a client may do
-- `templates/mystery/src/systems/ready.ts`: the same rule with a host who can start early, and a HUD line for every player
+- `templates/race/src/round.ts`: a timed lobby followed by a countdown

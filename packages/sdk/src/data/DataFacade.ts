@@ -5,6 +5,8 @@
 import { requireRuntime, type RuntimeState } from '../state';
 import type { ExchangeResultEvent, GameEvent } from '../types';
 import type { TransferDoc } from './transfer';
+import { SaveSchema } from './SaveSchema';
+import type { GameSpec } from '../defineGame';
 
 /** An exchange the guest asked for and has not heard back about. */
 interface PendingExchange {
@@ -40,8 +42,22 @@ export class DataFacade {
   private serial = 0;
   private warned = false;
 
-  /** @param rt The runtime this facade belongs to. */
-  constructor(private readonly rt: RuntimeState) {}
+  private readonly schema: SaveSchema;
+  private readonly versioned: boolean;
+
+  /**
+   * @param rt The runtime this facade belongs to.
+   * @param save Optional save schema.
+   */
+  constructor(
+    private readonly rt: RuntimeState,
+    save?: GameSpec['save'],
+  ) {
+    this.versioned = save !== undefined;
+    this.schema = new SaveSchema(save, (message) => {
+      rt.host.log('error', message);
+    });
+  }
 
   /** @returns The game's own saved document, once the room has handed it over; else `null`. */
   get game(): unknown {
@@ -56,11 +72,14 @@ export class DataFacade {
    * @param doc Any JSON value; at most 64 KB as JSON.
    */
   save(player: number, doc: unknown): void {
-    if (!this.writable()) return;
+    if (!this.writable() || !this.schema.writable(String(player))) return;
     const handle = this.rt.players.handle(player);
     if (handle === undefined || !handle.connected) return;
     handle.setData(doc);
-    requireRuntime().commands.savePlayerData(player, JSON.stringify(doc));
+    requireRuntime().commands.savePlayerData(
+      player,
+      JSON.stringify(this.schema.wrap(String(player), doc)),
+    );
   }
 
   /**
@@ -69,9 +88,9 @@ export class DataFacade {
    * @param doc Any JSON value; at most 64 KB as JSON.
    */
   saveGame(doc: unknown): void {
-    if (!this.writable()) return;
+    if (!this.writable() || !this.schema.writable('#game')) return;
     this.gameValue = doc;
-    requireRuntime().commands.saveGameData(JSON.stringify(doc));
+    requireRuntime().commands.saveGameData(JSON.stringify(this.schema.wrap('#game', doc)));
   }
 
   /**
@@ -88,11 +107,18 @@ export class DataFacade {
    * @returns The exchange's id, or 0 on a client.
    */
   exchange(a: number, b: number, give: TransferDoc, take: TransferDoc): number {
-    if (!this.writable()) return 0;
+    if (!this.writable() || !this.schema.writable(String(a)) || !this.schema.writable(String(b)))
+      return 0;
     this.serial += 1;
     const id = this.serial;
     this.pending.set(id, { a, b, give, take });
-    requireRuntime().commands.exchange(id, a, b, JSON.stringify(give), JSON.stringify(take));
+    requireRuntime().commands.exchange(
+      id,
+      a,
+      b,
+      JSON.stringify(this.versioned ? { __gameableSaveTransfer: true, payload: give } : give),
+      JSON.stringify(take),
+    );
     return id;
   }
 
@@ -112,8 +138,20 @@ export class DataFacade {
     this.done.length = 0;
     for (let i = 0; i < events.length; i += 1) {
       const event = events[i];
-      if (event.tag === 'game-data') this.gameValue = parse(event.val.data);
-      else if (event.tag === 'exchange-result') this.finish(event.val);
+      if (event.tag === 'game-data') {
+        if (this.versioned) this.discardWrites('#game');
+        this.gameValue = this.schema.load('#game', parse(event.val.data));
+        if (this.schema.upgraded('#game') && this.rt.net.role !== 'client')
+          this.saveGame(this.gameValue);
+      } else if (event.tag === 'player-joined') {
+        const handle = this.rt.players.handle(event.val.player);
+        if (this.versioned) this.discardWrites(String(event.val.player));
+        if (handle) {
+          handle.setData(this.schema.load(String(event.val.player), handle.data));
+          if (this.schema.upgraded(String(event.val.player)) && this.rt.net.role !== 'client')
+            this.save(event.val.player, handle.data);
+        }
+      } else if (event.tag === 'exchange-result') this.finish(event.val);
     }
   }
 
@@ -123,11 +161,29 @@ export class DataFacade {
    * @internal
    */
   reset(): void {
+    this.schema.reset();
     this.pending.clear();
     this.done.length = 0;
     this.gameValue = null;
     this.serial = 0;
     this.warned = false;
+  }
+
+  /**
+   * Discard carried init/default saves before adopting a loaded versioned document.
+   *
+   * @param key Loaded document identity.
+   */
+  private discardWrites(key: string): void {
+    const commands = this.rt.commands.list;
+    let kept = 0;
+    for (let i = 0; i < commands.length; i++) {
+      const command = commands[i];
+      if (command.tag === 'save-game-data' && key === '#game') continue;
+      if (command.tag === 'save-player-data' && String(command.val.player) === key) continue;
+      commands[kept++] = command;
+    }
+    commands.length = kept;
   }
 
   /** @param result One exchange's outcome. */
@@ -138,8 +194,8 @@ export class DataFacade {
     if (!result.ok || trade === undefined) return;
     // The store's documents, not a re-derived trade: a save made while the trade was in flight
     // is dropped by the room, so re-applying to the guest's newer copy could disagree with the store.
-    this.save(trade.a, parse(result.aData));
-    this.save(trade.b, parse(result.bData));
+    this.save(trade.a, this.schema.load(String(trade.a), parse(result.aData)));
+    this.save(trade.b, this.schema.load(String(trade.b), parse(result.bData)));
   }
 
   /** @returns True on the authority; logs once on a client. */

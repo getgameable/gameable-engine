@@ -553,7 +553,7 @@ export async function benchDynamic(
  * ```ts
  * import { benchStatic } from 'gameable/splat/bench';
  *
- * const result = await benchStatic(renderer, { url: '/models/arena.spz', frames: 200 });
+ * const result = await benchStatic(renderer, { url: 'models/arena.spz', frames: 200 });
  * console.log(result.count, result.sortMsP50);
  * ```
  */

@@ -55,7 +55,11 @@ export function toError(err: unknown, what: string): Error {
     out.payload = payload;
     return out;
   }
-  if (err instanceof Error) return new Error(`${what} failed: ${err.message}`, { cause: err });
+  if (err instanceof Error) {
+    const out = new Error(`${what} failed: ${err.message}`, { cause: err });
+    if (err.stack) out.stack = `${out.message}\n${err.stack}`;
+    return out;
+  }
   return new Error(`${what} failed: ${String(err)}`);
 }
 

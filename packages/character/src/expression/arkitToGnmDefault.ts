@@ -123,6 +123,8 @@ export const ARKIT_TO_GNM_DEFAULT: ArkitGnmTable = Object.freeze({
 export interface ArkitToGnmOptions {
   /** Replace the default table. */
   table?: ArkitGnmTable;
+  /** Dense head expression rows per unit of EyeBlinkLeft and EyeBlinkRight, each `exprDim` wide. */
+  blinkRows?: { left: ArrayLike<number>; right: ArrayLike<number> };
   /**
    * Also fill the four gaze angles from the `EyeLook*` channels. Default true.
    *
@@ -195,11 +197,32 @@ export function createArkitToGnmMap(
   const clamp = options.clamp ?? 4;
   const withGaze = options.gaze ?? true;
   const slices = regionSlices(layout);
+  let blinkRows = options.blinkRows;
+  if (
+    blinkRows &&
+    (blinkRows.left.length !== layout.exprDim || blinkRows.right.length !== layout.exprDim)
+  ) {
+    console.warn(
+      `aosrig-splat: blink rows ignored; expected ${String(layout.exprDim)} coefficients per eye`,
+    );
+    blinkRows = undefined;
+  }
+  const blinkLeft = ARKIT_NAMES.indexOf('EyeBlinkLeft');
+  const blinkRight = ARKIT_NAMES.indexOf('EyeBlinkRight');
+  const leftRow = blinkRows && Float32Array.from(blinkRows.left);
+  const rightRow = blinkRows && Float32Array.from(blinkRows.right);
+  const clampCoeff = (value: number): number =>
+    value > clamp ? clamp : value < -clamp ? -clamp : value;
+  const addRow = (row: Float32Array, weight: number, out: Float32Array): void => {
+    if (weight === 0) return;
+    for (let i = 0; i < row.length; i++) out[i] = clampCoeff(out[i] + weight * row[i]);
+  };
 
   const resolved: ResolvedTerm[] = [];
   const dropped: string[] = [];
   for (const [name, terms] of Object.entries(table)) {
     const arkit = ARKIT_INDEX.get(name);
+    if (blinkRows && (arkit === blinkLeft || arkit === blinkRight)) continue;
     if (arkit === undefined) {
       dropped.push(`${name}: not an ARKit-52 channel name`);
       continue;
@@ -249,14 +272,18 @@ export function createArkitToGnmMap(
 
   return {
     dim: layout.dim,
-    terms: resolved.length,
+    terms: resolved.length + (blinkRows ? 2 : 0),
     dropped,
     map(arkit: Float32Array, out: Float32Array): void {
       out.fill(0);
+      if (leftRow && rightRow) {
+        addRow(leftRow, arkit[blinkLeft], out);
+        addRow(rightRow, arkit[blinkRight], out);
+      }
       for (let i = 0; i < dstIndex.length; i++) {
         const slot = dstIndex[i];
         const next = out[slot] + arkit[srcIndex[i]] * gains[i];
-        out[slot] = next > clamp ? clamp : next < -clamp ? -clamp : next;
+        out[slot] = clampCoeff(next);
       }
       if (!withGaze || !gazeResolved || out.length < gazeBase + layout.gazeDim) return;
       // Pitch > 0 looks DOWN, yaw > 0 looks toward character-LEFT (gnmPack.ts). ARKit's

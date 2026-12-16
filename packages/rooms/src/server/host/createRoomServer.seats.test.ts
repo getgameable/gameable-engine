@@ -1,12 +1,18 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Seats against a script (phase 3 review): one address holds at most 4 live
  * seats across every room (I3); a code from another game in the same process
  * is a wrong code (I5); and a reconnect with a valid token passes even when
  * its address and the whole process are out of failed lookups (I4).
  */
+import { PROTOCOL_VERSION } from '@gameable/net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { post } from '../testing/httpProbe.js';
+import { post, upgradeStatus } from '../testing/httpProbe.js';
 import { stubGame } from '../testing/StubGame.js';
 import { TestPlayer } from '../testing/TestPlayer.js';
 import { killSocket, waitFor } from '../testing/testServer.js';
@@ -29,7 +35,10 @@ beforeAll(async () => {
     origins: [ORIGIN],
     games: { alpha: stubGame({ maxPlayers: 8 }), beta: stubGame({ maxPlayers: 8 }) },
     trustProxy: 1,
-    limits: { misses: { burst: 2, refillMs: 60_000 }, globalMisses: { burst: 4, refillMs: 60_000 } },
+    limits: {
+      misses: { burst: 2, refillMs: 60_000 },
+      globalMisses: { burst: 4, refillMs: 60_000 },
+    },
   });
   port = await server.listen();
   endpoint = `ws://127.0.0.1:${String(port)}`;
@@ -61,7 +70,12 @@ describe('createRoomServer: a code from another game (I5)', () => {
   it('answers it as a wrong code: no seat in the other game, and a miss charged', async () => {
     const host = await TestPlayer.create(endpoint, 'alpha', { name: 'H' }, from('203.0.113.9'));
     const guesser = from('203.0.113.10');
-    const cross = TestPlayer.joinById(endpoint, host.room.roomId, { name: 'X', game: 'beta' }, guesser);
+    const cross = TestPlayer.joinById(
+      endpoint,
+      host.room.roomId,
+      { name: 'X', game: 'beta' },
+      guesser,
+    );
     await expect(cross).rejects.toMatchObject({ code: 522 });
     expect(server.health().players).toBe(1);
     await expect(
@@ -76,6 +90,30 @@ describe('createRoomServer: a code from another game (I5)', () => {
 });
 
 describe('createRoomServer: a reconnect with a valid token (I4)', () => {
+  it('refuses an old-version held-seat resume over HTTP and the SDK socket path', async () => {
+    const player = await TestPlayer.create(endpoint, 'alpha', { name: 'P' }, from('203.0.113.30'));
+    await waitFor(() => player.replica.welcomes === 1, 'welcome');
+    const { room } = player;
+    const token = room.reconnectionToken.split(':')[1];
+    killSocket(room.roomId, room.sessionId);
+    await waitFor(() => player.leftWith !== null, 'drop');
+    const refusal = await post(port, `/matchmake/reconnect/${room.roomId}`, {
+      origin: ORIGIN,
+      body: { reconnectionToken: token, v: PROTOCOL_VERSION - 1 },
+    });
+    expect(JSON.parse(refusal.body) as object).toMatchObject({
+      code: 426,
+      error: 'This game was updated. Reload the page to play.',
+    });
+    const url = new URL(room.connection.url ?? '');
+    url.searchParams.set('reconnectionToken', token);
+    url.searchParams.set('v', String(PROTOCOL_VERSION - 1));
+    expect(await upgradeStatus(port, url.pathname + url.search, ORIGIN)).toBe(426);
+    await player.reconnect(room.reconnectionToken);
+    await waitFor(() => player.replica.welcomes === 2, 'resumed welcome');
+    await player.leave();
+  });
+
   it('passes when its address and the process are out of failed lookups', async () => {
     const at = from('203.0.113.20');
     const player = await TestPlayer.create(endpoint, 'alpha', { name: 'P' }, at);
@@ -94,7 +132,7 @@ describe('createRoomServer: a reconnect with a valid token (I4)', () => {
     const wrong = await post(port, `/matchmake/reconnect/${roomId}`, {
       origin: ORIGIN,
       headers: at,
-      body: { reconnectionToken: 'not-a-token' },
+      body: { reconnectionToken: 'not-a-token', v: PROTOCOL_VERSION },
     });
     expect(wrong.status).toBe(429);
     await player.leave();

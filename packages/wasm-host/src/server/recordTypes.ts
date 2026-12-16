@@ -74,6 +74,8 @@ export interface CharacterRecord {
    * client's animator picks idle, walk or run from it, so it is replicated.
    */
   readonly velocity: Vec3;
+  /** Optional held world yaw, radians. */
+  facing?: number;
 }
 
 /**

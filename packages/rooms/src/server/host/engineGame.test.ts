@@ -16,14 +16,25 @@ vi.mock('@gameable/net/server', async (original) => ({
   },
 }));
 
-const declaring = (maxPlayers?: number): GameDefinition =>
-  ({ features: { multiplayer: maxPlayers === undefined ? true : { maxPlayers } } });
+vi.mock('./WorkerRoomGame.js', async (original) => ({
+  ...(await original<typeof import('./WorkerRoomGame.js')>()),
+  createWorkerRoomGame: (options: NetServer.EngineRoomGameOptions) => {
+    calls.push(options);
+    return Promise.resolve(new StubGame());
+  },
+}));
+
+const declaring = (maxPlayers?: number): GameDefinition => ({
+  features: { multiplayer: maxPlayers === undefined ? true : { maxPlayers } },
+});
 
 describe('engineGame', () => {
-  it("takes its seats from roomSeats(definition) and passes them on, in direct mode", async () => {
+  it('takes its seats from roomSeats(definition) and passes them on, in direct mode', async () => {
     calls.length = 0;
     const definition = declaring(3);
-    const catalog = createRoomCatalog({ party: engineGame({ definition, manifest: 'm.json', seed: 7 }) });
+    const catalog = createRoomCatalog({
+      party: engineGame({ definition, manifest: 'm.json', seed: 7 }),
+    });
     const entry = catalog.entry('party');
     expect(entry.maxPlayers).toBe(3);
     expect(catalog.directNames()).toEqual(['party']); // no guest: this JS realm
@@ -50,7 +61,9 @@ describe('engineGame', () => {
     expect(engineGame({ definition }).sendHz).toBe(10);
     expect(engineGame({ definition: declaring() }).sendHz).toBe(20);
     expect(engineGame({ definition, sendHz: 30 }).sendHz).toBe(30);
-    expect(() => engineGame({ definition: { features: { multiplayer: { sendHz: 90 } } } })).toThrow(RangeError);
+    expect(() => engineGame({ definition: { features: { multiplayer: { sendHz: 90 } } } })).toThrow(
+      RangeError,
+    );
   });
 
   it('calls a seed function once per room, so every room rolls its own', async () => {

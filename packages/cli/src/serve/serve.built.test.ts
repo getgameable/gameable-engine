@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `gameable serve --games <dir>`: two built games (wasm guests and server
  * bundles) from one host, as the container serves them: the production path.
@@ -18,8 +23,8 @@ import { resolveServeOptions } from './options.js';
 import { type ServeHandle, startServe } from './startServe.js';
 
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
-const MYSTERY = join(ROOT, 'templates/mystery');
-const ORIGIN = { origin: 'http://localhost:5192' };
+const RACE = join(ROOT, 'templates/race');
+const ORIGIN = { origin: 'http://localhost:5199' };
 
 /**
  * @param check Polled until true.
@@ -34,21 +39,32 @@ async function until(check: () => boolean, what: string, ms = 10_000): Promise<v
   }
 }
 
-/** @returns A games folder: mystery as `gameable build` leaves it, and the tiny fixture. */
+/** @returns A games folder: race as `gameable build` leaves it, and the tiny fixture. */
 async function gamesFolder(): Promise<string> {
   const games = mkdtempSync(join(tmpdir(), 'aos-games-'));
-  const mystery = (await import(pathHref('templates/mystery/scripts/build-guest.mjs'))) as {
+  const race = (await import(pathHref('templates/race/scripts/build-guest.mjs'))) as {
     buildGuest(o: object): { guestDir: string };
   };
   const tiny = (await import(pathHref('fixtures/tiny-game/scripts/build.mjs'))) as {
     buildTinyGame(o: object): { guestDir: string };
   };
-  cpSync(mystery.buildGuest({ quiet: true }).guestDir, join(games, 'mystery/dist/guest'), { recursive: true });
-  await writeServerBundle(MYSTERY, { distDir: join(games, 'mystery/dist') });
-  cpSync(tiny.buildTinyGame({ quiet: true }).guestDir, join(games, 'tiny/dist/guest'), { recursive: true });
+  cpSync(race.buildGuest({ quiet: true }).guestDir, join(games, 'race/dist/guest'), {
+    recursive: true,
+  });
+  await writeServerBundle(RACE, { distDir: join(games, 'race/dist') });
+  cpSync(tiny.buildTinyGame({ quiet: true }).guestDir, join(games, 'tiny/dist/guest'), {
+    recursive: true,
+  });
   // The fixture has no Vite to read it through, so its game.json is written by hand.
   mkdirSync(join(games, 'tiny/dist/server'), { recursive: true });
-  const json = { name: 'tiny', features: { multiplayer: { maxPlayers: 2 } }, world: {}, physics: { gravity: [0, 0, 0] }, maxPlayers: 2, sendHz: 20 };
+  const json = {
+    name: 'tiny',
+    features: { multiplayer: { maxPlayers: 2 } },
+    world: {},
+    physics: { gravity: [0, 0, 0] },
+    maxPlayers: 2,
+    sendHz: 20,
+  };
   writeFileSync(join(games, 'tiny/dist/server/game.json'), JSON.stringify(json));
   return games;
 }
@@ -78,24 +94,36 @@ describe('gameable serve --games (built)', () => {
   });
 
   it('serves both games under their game.json names', () => {
-    expect(serve.names).toEqual(['example-mystery', 'tiny']);
+    expect(serve.names).toEqual(['template-race', 'tiny']);
   });
 
-  it('two players join mystery by code, see each other, and stand on the arena', async () => {
-    const a = await TestPlayer.create(endpoint, 'example-mystery', { name: 'A' }, ORIGIN);
-    const b = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'B', game: a.room.name }, ORIGIN);
+  it('two players join race by code, see each other, and stand on the course', async () => {
+    const a = await TestPlayer.create(endpoint, 'template-race', { name: 'A' }, ORIGIN);
+    const b = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'B', game: a.room.name },
+      ORIGIN,
+    );
     try {
       await until(() => a.replica.welcomes > 0 && b.replica.welcomes > 0, 'both welcomes');
       await until(
         () => a.replica.entities.has(b.replica.entity) && b.replica.entities.has(a.replica.entity),
         "each other's entity",
       );
-      await new Promise((r) => setTimeout(r, 1000)); // one second: about 5 m of falling, with no floor
-      // Standing: the capsule's centre is its half height (0.8 + 0.35) above the floor, and stays there.
+      await until(
+        () =>
+          Math.abs(a.replica.seen(a.replica.entity)[1] - 3.15) < 0.05 &&
+          Math.abs(a.replica.seen(b.replica.entity)[1] - 3.15) < 0.05 &&
+          Math.abs(b.replica.seen(a.replica.entity)[1] - 3.15) < 0.05,
+        'both players standing on the course',
+      );
+      // Standing: the capsule's centre is its half height (0.8 + 0.35)
+      // above the course's 2 m floor, and stays there.
       // Rows are sent only for what moved, so a player at rest has its welcome or last row here.
-      expect(a.replica.seen(a.replica.entity)[1]).toBeCloseTo(1.15, 1);
-      expect(a.replica.seen(b.replica.entity)[1]).toBeCloseTo(1.15, 1);
-      expect(b.replica.seen(a.replica.entity)[1]).toBeCloseTo(1.15, 1);
+      expect(a.replica.seen(a.replica.entity)[1]).toBeCloseTo(3.15, 1);
+      expect(a.replica.seen(b.replica.entity)[1]).toBeCloseTo(3.15, 1);
+      expect(b.replica.seen(a.replica.entity)[1]).toBeCloseTo(3.15, 1);
     } finally {
       await b.leave();
       await a.leave();

@@ -23,7 +23,7 @@ import { createAssetRegistry, createDefaultLoaders, parseManifest } from 'gameab
 
 const manifest = parseManifest({
   version: 1,
-  baseUrl: '/assets/',
+  baseUrl: 'assets/',
   assets: [
     { id: 'arena', type: 'gltf', src: 'arena.glb', tags: ['world'] },
     { id: 'shot', type: 'audio', src: 'sfx/shot.ogg', tags: ['sfx'] },
@@ -34,7 +34,7 @@ const assets = createAssetRegistry({ manifest, loaders: createDefaultLoaders().l
 await assets.preload('world');
 
 console.log(assets.resolve('arena')); // 1 — the handle that crosses the wasm boundary
-console.log(assets.url('shot')); // '/assets/sfx/shot.ogg'
+console.log(assets.url('shot')); // 'assets/sfx/shot.ogg'
 ```
 
 ## API
@@ -44,13 +44,19 @@ console.log(assets.url('shot')); // '/assets/sfx/shot.ogg'
 - `parseManifest(json, options?): AssetManifest` — hand-written validation; throws `ManifestError` with a `path` such as `assets[2].collider.radius`.
 - `loadManifest(url, options?): Promise<AssetManifest>` — fetch plus parse; `baseUrl` defaults to the manifest's own directory.
 - `resolveAssetUrl(manifest, entryOrId): string`, `findEntry(manifest, id)`, `joinUrl(baseUrl, src)`.
-- Types: `AssetManifest`, `AssetEntry`, `AssetType` (`splat | gltf | character | audio`), `AssetCollider`, `AssetRig`, `ExpressionSpace`.
+- Types: `AssetManifest`, `AssetEntry`, `AssetType` (`splat | gltf | character | audio | video`), `AssetCollider`, `AssetRig`, `ExpressionSpace`.
 
 **Registry**
 
 - `createAssetRegistry({ manifest, loaders?, signal? }): AssetRegistry`.
 - `AssetRegistry` — `resolve(id): number` (stable 1-based `u32`, `0` = none), `idOf(handle)`, `entry(idOrHandle)`, `url(idOrHandle)`, `load(idOrHandle)`, `get(idOrHandle)`, `preload(tag?)`, `onProgress(cb)`, `registerLoader(type, fn)`, `hasLoader(type)`, `dispose()`.
 - `AssetError` — carries the `assetId` that failed.
+
+**Downloads**
+
+- `fetchGameFile(url, init?, options?): Promise<Response>` — up to three attempts for connection failures and HTTP 408, 429, 500, 502, 503 or 504; abortable backoff, Retry-After and offline reconnection waits. `options` can inject fetch, clock, random, sleep and connection state, and report attempts through `onAttempts`.
+- `isNetworkLoadError(error): boolean` — recognises exhausted connection failures through the cause chain. The registry uses `GAMEABLE_ASSET_NETWORK` and a plain-language reload message, and reports recovered downloads as `GAMEABLE_ASSET_RETRIED` with the attempt count.
+- Custom `AssetLoader`s should use `ctx.fetch` for downloads and `ctx.bytes` when supplied; do not add another retry loop.
 
 **Loaders**
 

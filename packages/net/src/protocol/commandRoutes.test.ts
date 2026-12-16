@@ -17,12 +17,18 @@ const BASE = 1000;
  */
 function sample(tag: CommandTag): Command {
   if (tag === 'despawn') return { tag, val: 5 };
+  if (tag === 'stop-music') return { tag, val: 50 };
   const zero = { x: 0, y: 0, z: 0 };
   return {
     tag,
     val: {
+      tracks: [1, 2],
+      stems: [3, 4],
+      stemGains: [1, 0],
       entity: 5,
       sound: 7,
+      effect: 7,
+      direction: zero,
       parent: undefined,
       position: zero,
       rotation: { x: 0, y: 0, z: 0, w: 1 },

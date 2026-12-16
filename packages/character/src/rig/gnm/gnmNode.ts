@@ -114,30 +114,54 @@ export interface GnmNode {
   update(frame: { expr: Float32Array; params: Float32Array; skinRows: Float32Array }): void;
   /** The input and output attributes, for the owner to release. */
   readonly attributes: readonly StorageInstancedBufferAttribute[];
+  /**
+   * A head on the layout's shared node (`createSharedGnmNode`): point the node at this head and
+   * its values; call right before `renderer.compute(head.compute)`. Absent on a node of its own.
+   */
+  bind?(): void;
+  /**
+   * A head on the layout's shared node: the node's compile ahead, made once for the layout (the
+   * first head to ask runs `compile`, every other one waits for that one).
+   *
+   * @param compile Compiles nodes ahead (`renderer.compileComputeAsync`).
+   * @returns Resolves once the layout's node is built.
+   */
+  compileOnce?(compile: (nodes: ComputeNode[]) => Promise<void>): Promise<void>;
+  /**
+   * A head on the layout's shared node: point the node back at its placeholders if it points at
+   * this head, before this head's buffers are let go.
+   *
+   * @returns Nothing.
+   */
+  release?(): void;
+}
+
+/** A head's packed per-vertex inputs and the numbers its text depends on. */
+interface HeadInputs {
+  readonly V: number;
+  readonly E: number;
+  readonly J: number;
+  readonly groups: number;
+  readonly useStitch: boolean;
+  readonly neutralEye: Float32Array;
+  readonly stitchEye: Float32Array;
+  readonly skinW: Float32Array;
+  readonly skinI: Uint32Array;
+  readonly basisWords: Uint32Array;
 }
 
 /**
- * Build the head pass for a parsed pack.
+ * Pack a head's per-vertex inputs.
  *
  * @param pack The parsed `.aosrig` pack.
- * @param webgl True on the WebGL2 fallback: PBO inputs, a padded full dispatch.
- * @returns The node.
- * @example
- * ```ts
- * const gnm = createGnmNode(backend.assets, webgl);
- * gnm.update(backend.frameValues());
- * renderer.compute([gnm.compute, deform.compute]);
- * ```
+ * @returns The inputs.
  */
-export function createGnmNode(pack: AosRigPack, webgl: boolean): GnmNode {
+function headInputs(pack: AosRigPack): HeadInputs {
   const V = pack.vertexCount;
   const E = pack.coeffCount;
   const M = pack.maxInfluence;
   if (M > 4) throw new Error(`gnm: ${String(M)} influences per vertex; the TSL head pass takes 4`);
   const J = pack.header.joints.length;
-  const capacity = webgl ? padTextureShape(V) : V;
-
-  // Per-vertex inputs, packed.
   const neutralEye = new Float32Array(V * 4);
   const stitchEye = new Float32Array(V * 4);
   const skinW = new Float32Array(V * 4);
@@ -157,46 +181,129 @@ export function createGnmNode(pack: AosRigPack, webgl: boolean): GnmNode {
   // One spare word: a coefficient's second read may reach one past the last pair.
   const basisWords = new Uint32Array(pack.basis.length + 1);
   basisWords.set(pack.basis);
-
-  const attributes: StorageInstancedBufferAttribute[] = [];
-  const input = <T extends 'vec4' | 'uvec4' | 'uint'>(
-    array: Float32Array | Uint32Array,
-    itemSize: number,
-    type: T,
-  ): StorageBufferNode<T> => {
-    const attribute = new StorageInstancedBufferAttribute(array, itemSize);
-    attributes.push(attribute);
-    const node = storage(attribute, type, array.length / itemSize).toReadOnly();
-    if (webgl) node.setPBO(true);
-    return node as unknown as StorageBufferNode<T>;
+  return {
+    V,
+    E,
+    J,
+    groups: Math.ceil(E / 4),
+    useStitch: pack.stitchLocal !== undefined,
+    neutralEye,
+    stitchEye,
+    skinW,
+    skinI,
+    basisWords,
   };
-  const neutralNode = input(neutralEye, 4, 'vec4');
-  const stitchNode = input(stitchEye, 4, 'vec4');
-  const weightNode = input(skinW, 4, 'vec4');
-  const jointNode = input(skinI, 4, 'uvec4');
-  const basisNode = input(basisWords, 1, 'uint');
+}
 
-  const outputAttribute = new StorageInstancedBufferAttribute(new Float32Array(capacity * 4), 4);
-  attributes.push(outputAttribute);
-  const output = storage(outputAttribute, 'vec4', capacity);
+/** A head's per-frame values: what the uniforms hold for it. */
+interface HeadValues {
+  readonly coeffValues: Vector4[];
+  readonly rowValues: Vector4[];
+  readonly eye0: Vector4;
+  readonly eye1: Vector4;
+  readonly rot0: Vector4;
+  readonly rot1: Vector4;
+}
 
-  // Per-frame values.
-  const groups = Math.ceil(E / 4);
-  const coeffValues = Array.from({ length: groups }, () => new Vector4());
-  const coeffs = uniformArray<'vec4'>(coeffValues, 'vec4');
-  const rowValues = Array.from({ length: J * 3 }, () => new Vector4());
-  const rows = uniformArray<'vec4'>(rowValues, 'vec4');
-  const eye0 = new Vector4(),
-    eye1 = new Vector4(),
-    rot0 = new Vector4(1, 0, 0, 0),
-    rot1 = new Vector4(1, 0, 0, 0);
-  const eyePos0 = uniform(eye0),
-    eyePos1 = uniform(eye1),
-    eyeRot0 = uniform(rot0),
-    eyeRot1 = uniform(rot1);
-  const useStitch = pack.stitchLocal !== undefined;
+/**
+ * A head's per-frame values, at rest.
+ *
+ * @param groups Coefficient groups (four a `vec4`).
+ * @param J Joints.
+ * @returns The values.
+ */
+function headValues(groups: number, J: number): HeadValues {
+  return {
+    coeffValues: Array.from({ length: groups }, () => new Vector4()),
+    rowValues: Array.from({ length: J * 3 }, () => new Vector4()),
+    eye0: new Vector4(),
+    eye1: new Vector4(),
+    rot0: new Vector4(1, 0, 0, 0),
+    rot1: new Vector4(1, 0, 0, 0),
+  };
+}
 
-  const blend = Fn(() => {
+/**
+ * Write a frame into a head's values.
+ *
+ * @param scale The head's coefficients' scales (`pack.basisScale`, copied: a view would keep the
+ *   pack's whole file for the head's life).
+ * @param values The head's values.
+ * @param frame The frame (`GnmRigBackend.frameValues`).
+ * @param frame.expr Expression coefficients.
+ * @param frame.params The params block.
+ * @param frame.skinRows The skin rows.
+ * @returns Nothing.
+ */
+function writeHeadFrame(
+  scale: Float32Array,
+  values: HeadValues,
+  frame: { expr: Float32Array; params: Float32Array; skinRows: Float32Array },
+): void {
+  const s = scale;
+  values.coeffValues.forEach((value, g) => {
+    const c = g * 4;
+    value.set(
+      (frame.expr[c] ?? 0) * (s[c] ?? 0),
+      (frame.expr[c + 1] ?? 0) * (s[c + 1] ?? 0),
+      (frame.expr[c + 2] ?? 0) * (s[c + 2] ?? 0),
+      (frame.expr[c + 3] ?? 0) * (s[c + 3] ?? 0),
+    );
+  });
+  values.rowValues.forEach((value, r) => value.fromArray(frame.skinRows, r * 4));
+  const f = frame.params;
+  values.eye0.set(f[4], f[5], f[6], 0);
+  values.eye1.set(f[8], f[9], f[10], 0);
+  values.rot0.fromArray(f, 12);
+  values.rot1.fromArray(f, 16);
+}
+
+/** The head pass's storage nodes. */
+interface HeadBuffers {
+  readonly neutral: StorageBufferNode<'vec4'>;
+  readonly stitch: StorageBufferNode<'vec4'>;
+  readonly weights: StorageBufferNode<'vec4'>;
+  readonly joints: StorageBufferNode<'uvec4'>;
+  readonly basis: StorageBufferNode<'uint'>;
+  readonly output: StorageBufferNode<'vec4'>;
+}
+
+/**
+ * The head pass's function over its buffers and its values' uniforms.
+ *
+ * @param b The buffers.
+ * @param values The values the uniforms hold (their objects, read by reference).
+ * @param layout The numbers the text depends on.
+ * @param layout.V Vertices.
+ * @param layout.E Coefficients.
+ * @param layout.groups Coefficient groups.
+ * @param layout.useStitch Whether the pack carries the neck seam.
+ * @param webgl True on the WebGL2 fallback.
+ * @returns The TSL function, to `.compute()`.
+ */
+function blendFunction(
+  b: HeadBuffers,
+  values: HeadValues,
+  layout: { V: number; E: number; groups: number; useStitch: boolean },
+  webgl: boolean,
+) {
+  const { V, E, groups, useStitch } = layout;
+  const neutralNode = b.neutral;
+  const stitchNode = b.stitch;
+  const weightNode = b.weights;
+  const jointNode = b.joints;
+  const basisNode = b.basis;
+  const output = b.output;
+  const coeffs = uniformArray<'vec4'>(values.coeffValues, 'vec4');
+  coeffs.setName('gnmCoefficients');
+  const rows = uniformArray<'vec4'>(values.rowValues, 'vec4');
+  rows.setName('gnmSkinRows');
+  const eyePos0 = uniform(values.eye0),
+    eyePos1 = uniform(values.eye1),
+    eyeRot0 = uniform(values.rot0),
+    eyeRot1 = uniform(values.rot1);
+
+  return Fn(() => {
     primeTextureReads(webgl, basisNode);
     const v = instanceIndex;
     const live = v.lessThan(uint(V));
@@ -279,31 +386,268 @@ export function createGnmNode(pack: AosRigPack, webgl: boolean): GnmNode {
         output.element(v).assign(result);
       });
   });
+}
 
-  const compute = blend().compute(capacity, [64]);
+/**
+ * A storage node under a fixed name over an attribute.
+ *
+ * @param attribute The attribute.
+ * @param type The element type.
+ * @param name The name.
+ * @param readOnly Read only.
+ * @param webgl True on the WebGL2 fallback (a PBO read).
+ * @returns The node.
+ */
+function namedStorage<T extends 'vec4' | 'uvec4' | 'uint'>(
+  attribute: StorageInstancedBufferAttribute,
+  type: T,
+  name: string,
+  readOnly: boolean,
+  webgl: boolean,
+): StorageBufferNode<T> {
+  const node = storage(attribute, type, attribute.count);
+  if (readOnly) {
+    node.toReadOnly();
+    if (webgl) node.setPBO(true);
+  }
+  node.setName(name);
+  return node as unknown as StorageBufferNode<T>;
+}
 
+/**
+ * A head's six attributes: its five inputs, then its output.
+ *
+ * @param inputs The packed inputs.
+ * @param capacity The output's elements.
+ * @returns The attributes.
+ */
+function headAttributes(inputs: HeadInputs, capacity: number): StorageInstancedBufferAttribute[] {
+  return [
+    new StorageInstancedBufferAttribute(inputs.neutralEye, 4),
+    new StorageInstancedBufferAttribute(inputs.stitchEye, 4),
+    new StorageInstancedBufferAttribute(inputs.skinW, 4),
+    new StorageInstancedBufferAttribute(inputs.skinI, 4),
+    new StorageInstancedBufferAttribute(inputs.basisWords, 1),
+    new StorageInstancedBufferAttribute(new Float32Array(capacity * 4), 4),
+  ];
+}
+
+/** The names of the six buffers, in `headAttributes`' order. Fixed: every head of a shape builds one text. */
+const HEAD_NAMES = [
+  'gnmNeutral',
+  'gnmStitch',
+  'gnmSkinWeights',
+  'gnmSkinJoints',
+  'gnmBasis',
+  'gnmOutput',
+];
+
+/**
+ * The six storage nodes over a head's attributes.
+ *
+ * @param attributes `headAttributes`' six.
+ * @param webgl True on the WebGL2 fallback.
+ * @returns The nodes.
+ */
+function headBuffers(attributes: StorageInstancedBufferAttribute[], webgl: boolean): HeadBuffers {
+  const [neutral, stitch, weights, joints, basis, output] = attributes;
+  return {
+    neutral: namedStorage(neutral, 'vec4', HEAD_NAMES[0], true, webgl),
+    stitch: namedStorage(stitch, 'vec4', HEAD_NAMES[1], true, webgl),
+    weights: namedStorage(weights, 'vec4', HEAD_NAMES[2], true, webgl),
+    joints: namedStorage(joints, 'uvec4', HEAD_NAMES[3], true, webgl),
+    basis: namedStorage(basis, 'uint', HEAD_NAMES[4], true, webgl),
+    output: namedStorage(output, 'vec4', HEAD_NAMES[5], false, webgl),
+  };
+}
+
+/**
+ * Build the head pass for a parsed pack.
+ *
+ * @param pack The parsed `.aosrig` pack.
+ * @param webgl True on the WebGL2 fallback: PBO inputs, a padded full dispatch.
+ * @returns The node.
+ * @example
+ * ```ts
+ * const gnm = createGnmNode(backend.assets, webgl);
+ * gnm.update(backend.frameValues());
+ * renderer.compute([gnm.compute, deform.compute]);
+ * ```
+ */
+export function createGnmNode(pack: AosRigPack, webgl: boolean): GnmNode {
+  const inputs = headInputs(pack);
+  // the frame reads the scales alone: a copy, so the node never keeps the pack's file
+  const scale = pack.basisScale.slice();
+  const capacity = webgl ? padTextureShape(inputs.V) : inputs.V;
+  const attributes = headAttributes(inputs, capacity);
+  const values = headValues(inputs.groups, inputs.J);
+  const compute = blendFunction(headBuffers(attributes, webgl), values, inputs, webgl)().compute(
+    capacity,
+    [64],
+  );
   return {
     compute,
-    outputAttribute,
+    outputAttribute: attributes[5],
     capacity,
     update(frame) {
-      for (let g = 0; g < groups; g++) {
-        const c = g * 4;
-        const s = pack.basisScale;
-        coeffValues[g].set(
-          (frame.expr[c] ?? 0) * (s[c] ?? 0),
-          (frame.expr[c + 1] ?? 0) * (s[c + 1] ?? 0),
-          (frame.expr[c + 2] ?? 0) * (s[c + 2] ?? 0),
-          (frame.expr[c + 3] ?? 0) * (s[c + 3] ?? 0),
-        );
-      }
-      for (let r = 0; r < J * 3; r++) rowValues[r].fromArray(frame.skinRows, r * 4);
-      const f = frame.params;
-      eye0.set(f[4], f[5], f[6], 0);
-      eye1.set(f[8], f[9], f[10], 0);
-      rot0.fromArray(f, 12);
-      rot1.fromArray(f, 16);
+      writeHeadFrame(scale, values, frame);
     },
     attributes,
+  };
+}
+
+/** One head pass per layout and renderer (`createSharedGnmNode`). */
+interface SharedHead {
+  readonly compute: ComputeNode;
+  readonly nodes: { value: object }[];
+  readonly placeholders: StorageInstancedBufferAttribute[];
+  readonly values: HeadValues;
+  compiled: Promise<void> | null;
+  bound: object | null;
+}
+
+const sharedHeads = new WeakMap<object, Map<string, SharedHead>>();
+
+/** A head's layout: what its shared program is made for (the pack's header says it). */
+export interface GnmHeadLayout {
+  readonly V: number;
+  readonly E: number;
+  readonly J: number;
+  readonly useStitch: boolean;
+}
+
+/** The layout's ONE program on this renderer, made on first ask, on placeholder buffers until a head binds. */
+function sharedHeadProgram(layout: GnmHeadLayout, renderer: object): SharedHead {
+  let byLayout = sharedHeads.get(renderer);
+  if (!byLayout) sharedHeads.set(renderer, (byLayout = new Map<string, SharedHead>()));
+  const key = `${String(layout.V)}:${String(layout.E)}:${String(layout.J)}:${String(layout.useStitch)}`;
+  let shared = byLayout.get(key);
+  if (!shared) {
+    const inputs: HeadInputs = {
+      V: layout.V,
+      E: layout.E,
+      J: layout.J,
+      useStitch: layout.useStitch,
+      groups: Math.ceil(layout.E / 4),
+      neutralEye: new Float32Array(4),
+      stitchEye: new Float32Array(4),
+      skinW: new Float32Array(4),
+      skinI: new Uint32Array(4),
+      basisWords: new Uint32Array(1),
+    };
+    const placeholders = headAttributes(inputs, 1);
+    const buffers = headBuffers(placeholders, false);
+    const sharedValues = headValues(inputs.groups, inputs.J);
+    const compute = blendFunction(buffers, sharedValues, inputs, false)().compute(layout.V, [64]);
+    shared = {
+      compute,
+      nodes: [
+        buffers.neutral,
+        buffers.stitch,
+        buffers.weights,
+        buffers.joints,
+        buffers.basis,
+        buffers.output,
+      ] as unknown as { value: object }[],
+      placeholders,
+      values: sharedValues,
+      compiled: null,
+      bound: null,
+    };
+    byLayout.set(key, shared);
+  }
+  return shared;
+}
+
+/**
+ * Start building a head layout's program now, before any head of it is built: a character's head part (its header)
+ * is in long before its points, so the program's graph and its GPU pipeline are made while the points still arrive.
+ * Nothing when it is made or being made; a head of the layout built later waits for the same work.
+ *
+ * @param layout The head's layout (`aosrigHeadLayout`).
+ * @param renderer The renderer.
+ * @param compile Builds nodes' programs (the deformation's never-throwing compile).
+ * @returns Resolves when built.
+ */
+export function prepareSharedGnmProgram(
+  layout: GnmHeadLayout,
+  renderer: object,
+  compile: (nodes: ComputeNode[]) => Promise<void>,
+): Promise<void> {
+  const program = sharedHeadProgram(layout, renderer);
+  program.compiled ??= compile([program.compute]);
+  return program.compiled;
+}
+
+/**
+ * The head pass of a pack on the layout's ONE node, on WebGPU: every head of the same shape
+ * (vertices, coefficients, joints, the neck seam) and renderer dispatches the same compute node,
+ * pointed at its own buffers and values first. As the deformation's `sharedBoundProgram`: three
+ * builds a node's graph and makes its GPU pipeline per compute node, so a node of its own per
+ * character built its graph and waited for its own pipeline (40 to 220 ms, Millennial's seven)
+ * though the text was the same.
+ *
+ * @param pack The parsed `.aosrig` pack.
+ * @param renderer The renderer (programs never cross renderers).
+ * @returns The head; call `bind()` before each `renderer.compute(head.compute)`.
+ * @example
+ * ```ts
+ * const head = createSharedGnmNode(backend.assets, renderer);
+ * head.update(backend.frameValues());
+ * head.bind?.();
+ * renderer.compute(head.compute);
+ * ```
+ */
+export function createSharedGnmNode(pack: AosRigPack, renderer: object): GnmNode {
+  const inputs = headInputs(pack);
+  // the frame reads the scales alone: a copy, so the node never keeps the pack's file
+  const scale = pack.basisScale.slice();
+  const capacity = inputs.V;
+  const attributes = headAttributes(inputs, capacity);
+  const values = headValues(inputs.groups, inputs.J);
+  const program = sharedHeadProgram(inputs, renderer);
+  const point = (to: readonly object[]): void => {
+    // `to` lists the six in the nodes' order
+    program.nodes.forEach((node, k) => {
+      const value = to[k];
+      if (node.value !== value) node.value = value;
+    });
+  };
+  const self = {};
+  const copyValues = (): void => {
+    const into = program.values;
+    into.coeffValues.forEach((value, g) => value.copy(values.coeffValues[g] ?? value));
+    into.rowValues.forEach((value, r) => value.copy(values.rowValues[r] ?? value));
+    into.eye0.copy(values.eye0);
+    into.eye1.copy(values.eye1);
+    into.rot0.copy(values.rot0);
+    into.rot1.copy(values.rot1);
+  };
+  return {
+    compute: program.compute,
+    outputAttribute: attributes[5],
+    capacity,
+    update(frame) {
+      writeHeadFrame(scale, values, frame);
+    },
+    attributes,
+    bind() {
+      point(attributes);
+      copyValues();
+      program.bound = self;
+    },
+    compileOnce(compile) {
+      if (!program.compiled) {
+        point(attributes);
+        program.bound = self;
+        program.compiled = compile([program.compute]);
+      }
+      return program.compiled;
+    },
+    release() {
+      if (program.bound !== self) return;
+      point(program.placeholders);
+      program.bound = null;
+    },
   };
 }

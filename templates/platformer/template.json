@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "platformer",
+  "title": "3D platformer",
+  "description": "Double jump, air dash and wall jump across floating platforms; collect stars and reach the flag.",
+  "genres": ["platformer", "obstacle-course"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "platformer",
+    "double jump",
+    "dash",
+    "wall jump",
+    "stars",
+    "checkpoint",
+    "moving platforms",
+    "flag"
+  ],
+  "examplePrompts": ["Build a floating obstacle course with collectible stars and a finish flag."],
+  "limits": [
+    "Single player; best time lasts for this session.",
+    "Edit src/level.json for the course and src/game.ts for movement tuning."
+  ],
+  "notSupported": ["Multiplayer", "Generic-player parity with the template host page"]
+}

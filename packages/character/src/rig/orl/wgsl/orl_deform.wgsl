@@ -14,8 +14,6 @@
 // The LBS half is INCLUDED, not copied: ../../../wgsl/lbs_common.wgsl is the one
 // definition and gnm_blend.wgsl includes the same file. See that header for the
 // binding contract the include requires.
-//
-// Ported from aos-threejs-poc/src/lib/orl/wgsl/orl_deform.wgsl @ cdd63b10
 
 struct Params {
   numVerts: u32,

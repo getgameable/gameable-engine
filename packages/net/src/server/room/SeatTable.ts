@@ -51,8 +51,12 @@ export class SeatTable {
   /**
    * Take a new seat at the lowest free id.
    *
+   * A blank name (empty or only spaces: the player typed none) becomes
+   * `Player N`, N being the seat id plus one, so no two unnamed players look
+   * alike on anyone's screen.
+   *
    * @param secret Its secret.
-   * @param name Its display name.
+   * @param name Its display name; blank for none.
    * @param conn The connection taking it.
    * @param now The room's clock.
    * @returns The seat.
@@ -64,7 +68,8 @@ export class SeatTable {
       id += 1;
       at += 1;
     }
-    const seat = new RoomPlayer(id, secret, name, conn, now, this.text);
+    const display = name.trim() ? name : `Player ${String(id + 1)}`;
+    const seat = new RoomPlayer(id, secret, display, conn, now, this.text);
     this.list.splice(at, 0, seat);
     this.conns.set(conn, seat);
     return seat;

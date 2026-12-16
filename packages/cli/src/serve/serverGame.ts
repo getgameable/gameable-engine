@@ -56,7 +56,8 @@ export function colliderFileOf(id: string): string {
  */
 export function uniqueColliderFile(id: string, used: Set<string>): string {
   const file = colliderFileOf(id);
-  if (used.has(file)) throw new Error(`"${id}" and an earlier entry both copy their collider to ${file}: rename one`);
+  if (used.has(file))
+    throw new Error(`"${id}" and an earlier entry both copy their collider to ${file}: rename one`);
   used.add(file);
   return file;
 }

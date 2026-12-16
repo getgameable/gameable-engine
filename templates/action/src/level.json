@@ -1,0 +1,83 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "actors": [
+    {
+      "name": "selector",
+      "position": [0, 0.9, 0],
+      "class": "ActionSelector",
+      "props": {
+        "spacing": 1.25
+      }
+    },
+    {
+      "name": "playerStart",
+      "position": [0, 0.9, -2],
+      "yaw": 180,
+      "class": "PlayerStart"
+    },
+    {
+      "name": "mode",
+      "position": [0, 0, 0],
+      "props": {
+        "respawnDelay": -1
+      },
+      "class": "ActionMode"
+    },
+    {
+      "name": "fight",
+      "position": [0, 0, -55.5],
+      "props": {
+        "halfExtents": [100, 100, 44.5]
+      },
+      "class": "TriggerBox"
+    },
+    {
+      "name": "exit",
+      "position": [0, 0, -64.75],
+      "props": {
+        "halfExtents": [100, 100, 35.25]
+      },
+      "class": "TriggerBox"
+    },
+    {
+      "name": "goal",
+      "position": [0, 0.9, -30.5],
+      "class": "TargetPoint"
+    },
+    {
+      "class": "Spawner",
+      "name": "soldiersLeft",
+      "position": [-2.5, 0.9, -16],
+      "tags": ["encounter"],
+      "props": {
+        "actorClass": "ActionSoldier",
+        "waves": [
+          {
+            "count": 1,
+            "every": 0
+          }
+        ],
+        "maxAlive": 1,
+        "autoStart": false
+      }
+    },
+    {
+      "class": "Spawner",
+      "name": "soldiersRight",
+      "position": [2.5, 0.9, -18],
+      "tags": ["encounter"],
+      "props": {
+        "actorClass": "ActionSoldier",
+        "waves": [
+          {
+            "count": 1,
+            "every": 0
+          }
+        ],
+        "maxAlive": 1,
+        "autoStart": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "id": "kart",
+  "title": "Mint Circuit",
+  "description": "Solo kart racing against five AI drivers: drift, boost, collect gadgets and complete three laps.",
+  "genres": ["racing", "kart", "party"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse"],
+  "multiplayer": { "minSeats": 1, "maxSeats": 1 },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": { "file": "settings.json", "keys": {} },
+  "keywords": [
+    "kart",
+    "drift",
+    "boost",
+    "laps",
+    "items",
+    "weapons",
+    "racing line",
+    "circuit",
+    "kart racer",
+    "fantasy motorsport",
+    "position",
+    "countdown",
+    "start boost",
+    "projectile",
+    "hazard",
+    "off road",
+    "all-star move",
+    "boat",
+    "plane"
+  ],
+  "examplePrompts": [
+    "Make an original kart race with drift boosts and position-sensitive items.",
+    "Build a three-lap circuit with a chase camera and five AI karts.",
+    "Make a fantasy motorsport kart racer with weapons and boost pads."
+  ],
+  "limits": [
+    "One original ground circuit, six karts, three laps and one held item; no cups or battle mode.",
+    "Ground vehicles only: transforming vehicles, boat, plane, gliding and anti-gravity are not implemented.",
+    "No minimap, coins, all-star move, tricks, split-screen or online multiplayer; a position list replaces the map.",
+    "No persistence between visits. Restart resets the race; no engine snapshots are saved or restored.",
+    "Published cast assets require network access; user look selection is inherited from the race host page.",
+    "Headless tests inject host physics readback; physical AI completion requires the Jolt integration test."
+  ],
+  "notSupported": [
+    "Water or aircraft physics",
+    "Vehicle transformations",
+    "Cup progression",
+    "Battle arenas",
+    "Split-screen",
+    "Online multiplayer",
+    "Generic player parity with the custom host page"
+  ],
+  "exclude": ["public/characters"]
+}

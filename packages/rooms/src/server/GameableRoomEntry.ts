@@ -24,6 +24,8 @@ export interface GameableRoomEntry {
   readonly sendHz?: number;
   /** Seconds a dropped seat is held for `allowReconnection`. Default 30. */
   readonly reconnectSeconds?: number;
+  /** Milliseconds without input or text before a connected token may resume. Default 3,000. */
+  readonly staleMs?: number;
   /**
    * Seconds a connected client may send no frame (INPUT or text) before the
    * room drops it with `IDLE_CLOSE_CODE`; its seat is then held for
@@ -50,7 +52,9 @@ export interface GameableRoomEntry {
  */
 export interface GameableRoomOptions {
   /** The game this room runs. */
-  entry: GameableRoomEntry;
+  entry?: GameableRoomEntry;
+  /** Resolve a stored game's settings after this room has claimed capacity. */
+  openBundle?: (gameId: string, version: string) => Promise<GameableRoomEntry>;
   /**
    * The room server's live rooms (`createRoomServer` passes it). With it the
    * room takes a slot under `maxRooms` and a four-letter code, which is also
@@ -88,6 +92,10 @@ export interface GameableRoomOptions {
  * ```
  */
 export interface GameableCreateOptions {
+  /** Storage identity; catalog requests may keep using `game`. */
+  gameId?: unknown;
+  /** Exact game version, independent of the wire protocol `v`. */
+  version?: unknown;
   /** The creator's display name. */
   name?: unknown;
   /** Unlisted and out of quick matching. */

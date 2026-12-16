@@ -1,3 +1,5 @@
+import { invalidateActorEntity } from './actors/state';
+import { reserveSpawn, bindSpawn, cancelSpawn, releaseSpawn } from './spawnBudget';
 /**
  * Prefabs: a declarative description of "what an entity is", and the one
  * function that turns it into an entity plus the commands the host needs.
@@ -6,6 +8,11 @@
  * Wizer snapshot captures no host state. Everything is resolved on the first
  * `spawn()`, inside `init` or a system.
  */
+import { forgetVehicle } from './vehicle';
+import { lowerCollision } from './collision/lower';
+import type { CollisionSetup } from './collision/channels';
+import type { ProfileName } from './collision/profiles';
+import { entityRemoving } from './gameplay/hooks';
 import { assetId } from './assets';
 import { allocateBody, releaseBody } from './bodyIds';
 import {
@@ -17,6 +24,8 @@ import {
   Transform,
   Velocity,
   addEntity,
+  getMaxEntities,
+  hasComponent,
   removeEntity,
   BODY_KINDS,
   SHAPE_KINDS,
@@ -29,25 +38,26 @@ import type { BodyFlags, BodyKind, CollisionLayers, Quat, ShapeKind, Vec3 } from
 export interface BodySpec {
   /** Collision shape family. */
   shape: ShapeKind;
-  /**
-   * Shape dimensions. `box`: half extents. `sphere`: `[radius]`.
-   * `capsule` / `cylinder`: `[radius, halfHeight]`. `plane`: the normal.
-   */
+  /** Dimensions: box half-extents; sphere [r]; capsule/cylinder [r, cylinder half-height]; plane normal. */
   dims?: readonly number[];
-  /** Body class. `'character'` makes a `CharacterVirtual` controller. */
+  /** Body kind; character uses CharacterVirtual. */
   kind: BodyKind;
-  /** Kilograms; ignored for fixed and kinematic bodies. Default 1. */
+  /** Mass in kg (dynamic only). Default 1. */
   mass?: number;
   /** What this body is. Default `{ defaultLayer: true }`. */
   layer?: CollisionLayers;
   /** What this body collides with. Default every layer. */
   mask?: CollisionLayers;
+  /** Collision policy; excludes raw layer/mask. */
+  collision?: ProfileName | CollisionSetup;
   /** Per-body switches. */
   flags?: BodyFlags;
   /** Coulomb friction. Default 0.5. */
   friction?: number;
   /** Bounciness in 0..1. Default 0. */
   restitution?: number;
+  /** Shape built from the model as drawn: `true` (asset) or a model id; box, convex-hull, mesh. */
+  fit?: boolean | string;
 }
 
 /** Everything a prefab can declare. */
@@ -76,6 +86,26 @@ export interface PrefabDef extends PrefabSpec {
 
 /** Round to f32: every float in the WIT contract is an `f32`. */
 const f = Math.fround;
+
+/**
+ * Shapes a body can be fitted to its model with (`BodySpec.fit`). The page
+ * builds the shape from the model's own geometry once it has loaded, scaled
+ * with the entity, and again whenever the entity's model or scale changes, so
+ * the body and the physics wireframe match what is drawn: `'box'` the model's
+ * bounds, `'convex-hull'` its hull, `'mesh'` its triangles (fixed bodies only).
+ * `dims` is the stand-in until then, and on a host that reads no models.
+ */
+const FIT_SHAPES: readonly ShapeKind[] = ['box', 'convex-hull', 'mesh'];
+
+/**
+ * A shape the host draws for a prefab with no body and no asset, such as a
+ * `collision: 'none'` actor box. It makes no physics body. Kept out of
+ * {@link PrefabSpec}: actors set it, script authors never need to.
+ */
+export interface PlaceholderSpec {
+  /** Shape and dimensions to draw. */
+  placeholder?: Pick<BodySpec, 'shape' | 'dims'>;
+}
 
 let nextPrefabId = 1;
 
@@ -127,6 +157,8 @@ const BODY_FLAG_KEYS = [
   'lockRotation',
   'ccd',
   'debugDraw',
+  'queryOnly',
+  'physicsOnly',
 ] as const;
 
 /** A WIT `flags` record as a plain lookup. */
@@ -177,6 +209,8 @@ function flagsOf<K extends string>(
 }
 
 const DEFAULT_LAYER: CollisionLayers = Object.freeze({ defaultLayer: true });
+// Legacy solid bodies (including premade walls, floors and doors) must block vehicles too.
+// Overlap bodies keep their sensor flag when using this mask.
 const DEFAULT_MASK: CollisionLayers = Object.freeze({
   defaultLayer: true,
   staticGeometry: true,
@@ -187,6 +221,7 @@ const DEFAULT_MASK: CollisionLayers = Object.freeze({
   trigger: true,
   character: true,
   debris: true,
+  user4: true,
 });
 const NO_FLAGS: BodyFlags = Object.freeze({});
 
@@ -208,11 +243,62 @@ const NO_FLAGS: BodyFlags = Object.freeze({});
  * });
  * ```
  */
-export function prefab(spec: PrefabSpec): PrefabDef {
-  const def: PrefabDef = { ...spec, prefabId: nextPrefabId };
+export function prefab(spec: PrefabSpec & PlaceholderSpec): PrefabDef & PlaceholderSpec {
+  if (spec.body?.collision && (spec.body.layer !== undefined || spec.body.mask !== undefined))
+    throw new Error('body.collision cannot be combined with raw layer or mask');
+  const fit = spec.body?.fit;
+  if (fit !== undefined && fit !== false) {
+    if (!FIT_SHAPES.includes(spec.body?.shape as ShapeKind))
+      throw new Error("body.fit needs shape 'box', 'convex-hull' or 'mesh'");
+    if (fit === true && spec.asset === undefined)
+      throw new Error('body.fit: true needs the prefab to have an asset');
+    if (spec.body?.kind === 'character')
+      throw new Error('body.fit cannot shape a character; give it a capsule');
+    if (spec.body?.shape === 'mesh' && spec.body.kind !== 'fixed')
+      throw new Error("body.fit with shape 'mesh' needs kind 'fixed'");
+  }
+  const def: PrefabDef & PlaceholderSpec = { ...spec, prefabId: nextPrefabId };
   nextPrefabId += 1;
   registry.push(def);
   return def;
+}
+
+// Profiles lower once per body declaration, before spawning mutates the world.
+const collisionBodies = new WeakMap<BodySpec, BodySpec>();
+const overlapMasks = new WeakMap<BodySpec, CollisionLayers>();
+/**
+ * Cache collision policy lowering before allocating an entity or host commands.
+ *
+ * @param body Declared body, possibly with a named or custom policy.
+ * @returns Body with the existing layer, mask and sensor fields resolved.
+ */
+function resolveBody(body: BodySpec | undefined): BodySpec | undefined {
+  if (!body?.collision) return body;
+  if (body.layer !== undefined || body.mask !== undefined)
+    throw new Error('body.collision cannot be combined with raw layer or mask');
+  const cached = collisionBodies.get(body);
+  if (cached) return cached;
+  const fields = lowerCollision(body.collision);
+  const resolved: BodySpec = {
+    ...body,
+    collision: undefined,
+    layer: fields.layer,
+    mask: fields.mask,
+    flags: { ...body.flags, ...fields.flags },
+  };
+  if (Object.values(fields.mask).some(Boolean) && Object.values(fields.overlapMask).some(Boolean)) {
+    overlapMasks.set(resolved, fields.overlapMask);
+    resolved.flags = { ...resolved.flags, reportContacts: true };
+  }
+  if (
+    body.kind === 'character' &&
+    (fields.flags.sensor === true || Object.values(fields.overlapMask).some(Boolean))
+  )
+    console.warn(
+      `GAMEABLE_COLLISION_UNSUPPORTED: ${typeof body.collision === 'string' ? body.collision : 'custom'}: character controllers do not support sensor or mixed overlap profiles`,
+    );
+  collisionBodies.set(body, resolved);
+  return resolved;
 }
 
 /**
@@ -233,7 +319,7 @@ export function prefabRegistry(): readonly PrefabDef[] {
  * @param def A prefab from `prefab()`.
  * @param position World position.
  * @param rotation World rotation, xyzw. Defaults to identity.
- * @returns The new entity id.
+ * @returns The new entity id, or zero when the spawn budget is exhausted.
  *
  * @example
  * ```ts
@@ -243,14 +329,45 @@ export function prefabRegistry(): readonly PrefabDef[] {
  * ```
  */
 export function spawn(def: PrefabDef, position: Vec3, rotation: Quat = IDENTITY): number {
+  if (!reserveSpawn()) return 0;
+  let entity = 0;
+  try {
+    entity = addEntity(requireRuntime().world);
+    bindSpawn(entity);
+    if (entity >= getMaxEntities()) throw new Error('Entity capacity exceeded');
+    return spawnReserved(def, position, rotation, entity);
+  } catch (error) {
+    if (entity) despawn(entity);
+    else cancelSpawn();
+    throw error;
+  }
+}
+
+/**
+ * Populate a reserved actor component entity.
+ *
+ * @param def Component prefab.
+ * @param position World position.
+ * @param rotation World quaternion.
+ * @param entity Previously allocated entity.
+ * @returns The populated entity id.
+ * @example spawnReserved(def, position, rotation, entity);
+ */
+export function spawnReserved(
+  def: PrefabDef,
+  position: Vec3,
+  rotation: Quat,
+  entity: number,
+): number {
+  const body = resolveBody(def.body);
   const rt = requireRuntime();
-  const entity = addEntity(rt.world);
 
   const sx = def.scale?.[0] ?? 1;
   const sy = def.scale?.[1] ?? sx;
   const sz = def.scale?.[2] ?? sx;
 
   addComponent(rt.world, entity, Transform);
+  rt.packer.hidden[entity] = 0;
   Transform.x[entity] = position.x;
   Transform.y[entity] = position.y;
   Transform.z[entity] = position.z;
@@ -287,7 +404,7 @@ export function spawn(def: PrefabDef, position: Vec3, rotation: Quat = IDENTITY)
     def.name,
   );
 
-  const body = def.body;
+  const drawn = (def as PlaceholderSpec).placeholder;
   if (body) {
     const handle = allocateBody(rt); // the lowest freed id first: ids stay under the live count
     addComponent(rt.world, entity, RigidBody);
@@ -315,12 +432,43 @@ export function spawn(def: PrefabDef, position: Vec3, rotation: Quat = IDENTITY)
     );
     // `addBody` wrote the rounded defaults; anything overwritten here has to
     // be rounded too, or direct mode drifts from wasm mode by an f64 tail.
+    const overlapMask = overlapMasks.get(body);
+    cmd.overlapMask =
+      overlapMask === undefined
+        ? undefined
+        : flagsOf(LAYER_KEYS, overlapMask as FlagRecord, NO_FLAGS as FlagRecord);
     cmd.rotation.x = f(rotation.x);
     cmd.rotation.y = f(rotation.y);
     cmd.rotation.z = f(rotation.z);
     cmd.rotation.w = f(rotation.w);
     cmd.friction = f(body.friction ?? 0.5);
     cmd.restitution = f(body.restitution ?? 0);
+    // A fitted body names its model on the shape; the page builds it from that.
+    if (body.fit === true) cmd.shape.asset = asset === 0 ? undefined : asset;
+    else if (typeof body.fit === 'string') cmd.shape.asset = assetId(body.fit);
+  } else if (asset === 0 && drawn !== undefined) {
+    // Body 0 is no body: the host draws the shape and makes nothing in physics.
+    const shape = drawn;
+    const cmd = rt.commands.addBody(
+      0,
+      entity,
+      'fixed',
+      shape.shape,
+      shape.dims?.[0] ?? 0.5,
+      shape.dims?.[1] ?? 0.5,
+      shape.dims?.[2] ?? 0.5,
+      position.x,
+      position.y,
+      position.z,
+      0,
+      flagsOf(LAYER_KEYS, NO_FLAGS as FlagRecord, NO_FLAGS as FlagRecord),
+      flagsOf(LAYER_KEYS, NO_FLAGS as FlagRecord, NO_FLAGS as FlagRecord),
+      flagsOf(BODY_FLAG_KEYS, NO_FLAGS as FlagRecord, NO_FLAGS as FlagRecord),
+    );
+    cmd.rotation.x = f(rotation.x);
+    cmd.rotation.y = f(rotation.y);
+    cmd.rotation.z = f(rotation.z);
+    cmd.rotation.w = f(rotation.w);
   }
 
   if (def.character !== undefined) {
@@ -371,9 +519,12 @@ export function spawn(def: PrefabDef, position: Vec3, rotation: Quat = IDENTITY)
  * ```
  */
 export function despawn(entity: number): void {
+  if (!entity) return;
   const rt = requireRuntime();
-  const body = RigidBody.handle[entity] ?? 0;
+  releaseSpawn(entity);
+  const body = hasComponent(rt.world, entity, RigidBody) ? (RigidBody.handle[entity] ?? 0) : 0;
   if (body !== 0) {
+    forgetVehicle(rt, body);
     rt.commands.removeBody(body);
     releaseBody(rt, body); // before unbind: see releaseBody
     rt.bodyIndex.unbind(body);
@@ -381,6 +532,8 @@ export function despawn(entity: number): void {
   }
   rt.commands.despawn(entity);
   rt.players.forgetEntity(entity);
+  invalidateActorEntity(entity);
+  for (let i = 0; i < entityRemoving.length; i++) entityRemoving[i](rt.world, entity);
   rt.packer.dirty[entity] = 0;
   removeEntity(rt.world, entity);
 }

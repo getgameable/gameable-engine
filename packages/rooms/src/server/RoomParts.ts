@@ -5,7 +5,11 @@ import type { RoomGame } from '@gameable/net/server';
 
 import type { GameableRoomEntry } from './GameableRoomEntry.js';
 import { createRoomInbound, type RoomInbound } from './RoomInbound.js';
-import { type ClientLookup, createRoomReplication, type RoomReplication } from './RoomReplication.js';
+import {
+  type ClientLookup,
+  createRoomReplication,
+  type RoomReplication,
+} from './RoomReplication.js';
 import { createRoomSeating, type RoomSeating } from './RoomSeating.js';
 import { createSeatMap, type SeatMap } from './SeatMap.js';
 
@@ -72,7 +76,10 @@ export function advanceRoom(parts: RoomParts, nowMs: number): string | null {
  * const parts = await buildRoomParts(entry, room.clients);
  * ```
  */
-export async function buildRoomParts(entry: GameableRoomEntry, clients: ClientLookup): Promise<RoomParts> {
+export async function buildRoomParts(
+  entry: GameableRoomEntry,
+  clients: ClientLookup,
+): Promise<RoomParts> {
   const game = await entry.create();
   const own = game.maxPlayers;
   if (own !== undefined && own !== entry.maxPlayers) {
@@ -85,6 +92,6 @@ export async function buildRoomParts(entry: GameableRoomEntry, clients: ClientLo
   const seats = createSeatMap(entry.budgets);
   const replication = createRoomReplication(game, seats, clients, entry.sendHz ?? 20);
   const seating = createRoomSeating(game, seats, replication);
-  const inbound = createRoomInbound(game, seats, replication.wire);
+  const inbound = createRoomInbound(game, seats, replication.wire, () => { replication.announce(); });
   return { game, seats, replication, seating, inbound };
 }

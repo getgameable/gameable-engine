@@ -1,6 +1,7 @@
 /**
  * `RoomSeating` — a room's seat lifecycle: join, drop, reconnect, leave.
  */
+import { normaliseLook } from '@gameable/net';
 import type { PlayerIdentity, RoomGame } from '@gameable/net/server';
 import { CloseCode } from '@colyseus/core';
 
@@ -11,13 +12,15 @@ import type { SeatMap } from './SeatMap.js';
 /**
  * What happens to a seat between Colyseus's hooks and the game.
  *
- * - `join`: the lowest free seat, then `game.join`.
+ * - `join`: the lowest free seat, then `game.join`. A player with no name (no
+ *   portal name, nothing typed, or only spaces) is called `Player N`, N being
+ *   the seat id plus one.
  * - `drop`: the seat is held and the others told, unless the client was
  *   dropped for abuse: our budget, or Colyseus closing it with 4002
  *   (`WITH_ERROR`: its message rate cap, an unknown message type). An abuser's
  *   seat is not held; `leave` frees it at once. Colyseus's other 4002, a live
- *   client kicked because its token was presented again, never happens:
- *   `GameableColyseusRoom.checkReconnectionToken` refuses such a token instead.
+ *   client kicked because its token was presented again, is avoided by
+ *   `GameableColyseusRoom`: it refuses live holders and drops stale ones as idle.
  * - `drop` and `resume` also tell the game (`RoomGame.hold`, `resume`).
  * - `resume`: the held seat is the client's again.
  * - `leave`: the seat goes and `game.leave` hears why: the abuse reason,
@@ -47,11 +50,18 @@ export class RoomSeating {
    * @param sessionId The Colyseus session.
    * @param name The seat's name (`seatName`: the portal's for a signed-in player), or the raw join option.
    * @param identity Who the player is, when the room resolved it.
+   * @param look The player's public character URL.
    */
-  join(sessionId: string, name: unknown, identity: PlayerIdentity | null = null): void {
-    const display = displayName(name);
-    const seat = this.seats.add(sessionId, display, this.replication.now, identity);
-    this.game.join(seat.player.id, display, null, identity ?? undefined);
+  join(
+    sessionId: string,
+    name: unknown,
+    identity: PlayerIdentity | null = null,
+    look?: unknown,
+  ): void {
+    // A blank name becomes `Player N` as the seat is taken (`SeatTable.add`).
+    const seat = this.seats.add(sessionId, displayName(name), this.replication.now, identity);
+    seat.player.look = normaliseLook(look);
+    this.game.join(seat.player.id, seat.player.name, null, identity ?? undefined);
     // The welcome goes out from GameableSerializer.getFullState once the client acks the join.
   }
 

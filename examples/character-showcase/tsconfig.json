@@ -13,5 +13,11 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "@webgpu/types", "node"]
   },
-  "include": ["src", "vite.config.ts"]
+  "include": [
+    "src",
+    "vite.config.ts",
+    "vite.lessons.config.ts",
+    "vite.ragdoll.config.ts",
+    "vite.packs.config.ts"
+  ]
 }

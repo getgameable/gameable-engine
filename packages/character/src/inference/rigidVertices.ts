@@ -4,8 +4,6 @@
 // the verts moves the splats with them — a rigid drive needs no rotation pass and no
 // re-decode. Shared by the branch mount and the part drive's hair, which would
 // otherwise carry two copies of the same loop.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/rigidVertices.js @ cdd63b10
 
 /** A three.js `Matrix4`, or a bare column-major `elements` array. */
 export type Matrix4Like = { elements: ArrayLike<number> } | ArrayLike<number>;

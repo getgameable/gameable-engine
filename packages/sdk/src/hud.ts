@@ -16,7 +16,7 @@
  * is correctly seen as unchanged and costs one walk of a handful of keys
  * instead of a `JSON.stringify`.
  */
-import { requireRuntime, type HudState } from './state';
+import { getActiveRuntime, requireRuntime, type HudState } from './state';
 
 /**
  * How many levels of nested plain objects `set` compares and copies.
@@ -127,6 +127,8 @@ export function createHudFacade(target: HudTarget) {
      */
     set(model: Record<string, unknown>): boolean {
       const state = target.state();
+      const rt = getActiveRuntime();
+      if (rt && state === rt.hud && !rt.frameworkWritingHud) rt.frameworkHud = false;
       const last = state.last;
       if (last !== null && deepEqual(last, model, MAX_DEPTH)) return false;
       state.last = snapshot(model, MAX_DEPTH) as Record<string, unknown>;
@@ -156,6 +158,8 @@ export function createHudFacade(target: HudTarget) {
      */
     clear(): void {
       const state = target.state();
+      const rt = getActiveRuntime();
+      if (rt && state === rt.hud && !rt.frameworkWritingHud) rt.frameworkHud = false;
       const last = state.last;
       if (last !== null && deepEqual(last, EMPTY_MODEL, MAX_DEPTH)) return;
       state.last = {};

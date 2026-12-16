@@ -6,9 +6,10 @@ Terms that mean something specific in this repository.
 `gameable/aam`. It produces ordinary manifest entries; it is not a second
 addressing scheme.
 
-**Action** — A named input, resolved by `gameable/input` and read as
-`input.pressed('fire')` or `input.axis2('move')`. Game code names actions; only
-the action map names keys.
+**Action** — A named input resolved by the host's `gameable/input` action map
+and read through `InputService.actions`, for example `actions.pressed('fire')`.
+Guest game code reads keys directly with `ctx.input.pressed('Space')` and
+`ctx.input.axis2('A', 'D', 'S', 'W')`; `defineGame` has no action-map field.
 
 **`alpha`** — The fraction of a fixed step left over in the loop's accumulator
 when a frame renders, in `[0, 1)`. How far to blend a transform from where it was
@@ -110,9 +111,6 @@ only thing that knows where bytes live.
 
 **ORL** — OpenRigLogic. The first rig backend: the character's own DNA, evaluated
 by a vendored wasm module, then blendshape deltas and skinning on the GPU.
-
-**POC** — `F:\work\aos\aos-threejs-poc`, the React-Three-Fiber prototype the
-character runtime is ported from.
 
 **Prefab** — A pure description of an entity — asset, body, health, components —
 built by `prefab()` at module scope and instantiated with `ctx.spawn(...)`. It

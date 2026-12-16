@@ -1,7 +1,5 @@
 // The one adapter-capability question the GPU deform has to ask, kept out of
 // OrlGpuDeform so it can be tested without a device.
-//
-// Ported from aos-threejs-poc/src/lib/orl/gpuLimits.js @ cdd63b10
 
 /**
  * Bytes of skin-matrix rows a J-joint rig uploads: rows 0..2 of each joint's 4x4.

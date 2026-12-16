@@ -3,7 +3,8 @@
  * (Play Solo) or the room server.
  */
 import type { RoomConnection } from '../client/RoomConnection.js';
-import type { RoomMode } from './roomMode.js';
+import { roomMode, type RoomMode } from './roomMode.js';
+import { parentRoomSession } from './roomsEndpoint.js';
 
 /** An engine's frame events, as Play Solo's `drive` hooks them (no engine import: this entry stays light). */
 interface FrameEvents {
@@ -35,8 +36,12 @@ export interface PageRoomOptions {
   readonly connection?: RoomConnection;
   /** The player's display name. */
   readonly name?: string;
+  /** The player's public character URL. */
+  readonly look?: string;
   /** The game's catalog name (`catalogName`). */
   readonly game?: string;
+  /** Exact published game version, when pinned by the framing play page. */
+  readonly version?: string;
   /** The room code to join. */
   readonly room?: string;
   /** Make a fresh room. */
@@ -47,8 +52,10 @@ export interface PageRoomOptions {
 export interface ChooseRoomOptions<S extends SoloLink> {
   /** The game's catalog name. */
   readonly game: string;
-  /** The player's display name. */
-  readonly name: string;
+  /** The player's display name. Default none: the room calls the seat `Player N`. */
+  readonly name?: string;
+  /** The player's public character URL. */
+  readonly look?: string;
   /** Start the in-page authority. Called only for `solo`, so a room page never loads it. */
   readonly startSolo: () => Promise<S>;
 }
@@ -78,7 +85,7 @@ export interface ChosenRoom<S extends SoloLink> {
  * import { clientFeatures } from 'gameable/host/features';
  *
  * declare function startSolo(): Promise<import('gameable/net/page').SoloLink>;
- * const room = await chooseRoom(roomMode(location.search), { game: 'my-game', name: 'You', startSolo });
+ * const room = await chooseRoom(roomMode(location.search), { game: 'my-game', startSolo });
  * const table = clientFeatures({ multiplayer: room.multiplayer });
  * ```
  */
@@ -86,17 +93,31 @@ export async function chooseRoom<S extends SoloLink>(
   mode: RoomMode,
   options: ChooseRoomOptions<S>,
 ): Promise<ChosenRoom<S>> {
-  const { game, name } = options;
+  const page = (globalThis as { location?: { href: string } }).location;
+  const published = page ? parentRoomSession(page.href) : null;
+  if (mode.kind === 'solo' && published?.room) mode = roomMode('');
+  const identity = published
+    ? { game: published.game, version: published.version }
+    : { game: options.game };
+  // Name and look travel only when given.
+  const player = {
+    ...(options.name === undefined ? {} : { name: options.name }),
+    ...(options.look === undefined ? {} : { look: options.look }),
+  };
   switch (mode.kind) {
     case 'solo': {
       const solo = await options.startSolo();
-      return { mode, solo, multiplayer: { connection: solo.connection, name } };
+      return { mode, solo, multiplayer: { connection: solo.connection, ...player } };
     }
     case 'join':
-      return { mode, solo: null, multiplayer: { game, name, room: mode.code, newRoom: false } };
+      return {
+        mode,
+        solo: null,
+        multiplayer: { ...identity, ...player, room: mode.code, newRoom: false },
+      };
     case 'new':
-      return { mode, solo: null, multiplayer: { game, name, newRoom: true } };
+      return { mode, solo: null, multiplayer: { ...identity, ...player, newRoom: true } };
     case 'quick':
-      return { mode, solo: null, multiplayer: { game, name, newRoom: false } };
+      return { mode, solo: null, multiplayer: { ...identity, ...player, newRoom: false } };
   }
 }

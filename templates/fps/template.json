@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "fps",
+  "title": "First-person shooter",
+  "description": "A first-person arena shooter with a rifle, enemies and medkits.",
+  "genres": ["shooter", "fps"],
+  "camera": ["first-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["weapon", "rifle", "shoot", "arena", "enemies", "medkits"],
+  "examplePrompts": ["A first-person arena shooter with a rifle, enemies and medkits."],
+  "limits": [
+    "Legacy page template: edit src/game.ts rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Generic player parity with the template-specific host page",
+    "Multiplayer without adapting the script"
+  ]
+}

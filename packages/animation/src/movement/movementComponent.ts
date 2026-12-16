@@ -1,13 +1,11 @@
-// Ported from aos-threejs-poc/src/lib/movementComponent.js @ cdd63b10
 /**
- * movementComponent — navmesh path following, modelled on Unreal's
- * `CharacterMovementComponent` + `PathFollowingComponent` +
- * `AIController::MoveTo*`.
+ * movementComponent — navmesh path following with target requests,
+ * waypoint traversal and arrival checks.
  *
  * three-free on purpose: the movement math is plain trig, so the component
  * unit-tests against a fake group (`{ position, rotation }`).
  *
- * Three POC couplings are gone. The module singleton is a factory, because one
+ * Three old couplings are gone. The module singleton is a factory, because one
  * scene has more than one NPC. The `window.__NAV_MARKERS__` /
  * `window.__AVATAR_SCENE__` string-target lookup is gone — a target is a point
  * or an object, never a name resolved through a global registry. And `_setWalk`,
@@ -285,7 +283,7 @@ export class MovementComponent {
   }
 
   /**
-   * Unreal's `MoveToLocation`.
+   * Request a path to a world-space location.
    *
    * @param point The destination.
    * @param acceptanceRadius Override for this move, in metres.
@@ -299,7 +297,7 @@ export class MovementComponent {
   }
 
   /**
-   * Unreal's `MoveToActor`: follows a possibly-moving target.
+   * Follow a possibly-moving target.
    *
    * @param target The target.
    * @param acceptanceRadius Override for this move, in metres.
@@ -315,7 +313,7 @@ export class MovementComponent {
   }
 
   /**
-   * Unreal's `MoveToRandomPoint`.
+   * Request a path to a random reachable point.
    *
    * @param center Search centre.
    * @param radius Search radius in metres.
@@ -335,7 +333,7 @@ export class MovementComponent {
     return this.planTo(p, undefined);
   }
 
-  /** Unreal's `StopMovement` — halt and clear the path. */
+  /** Halt and clear the path. */
   abort(): void {
     const wasMoving = this.status === 'moving';
     this.reset();
@@ -449,7 +447,7 @@ export class MovementComponent {
    *
    * Stop WHERE WE ARE — we are already within the acceptance radius. Do NOT
    * teleport to the exact goal: snapping the remaining distance shows a visible
-   * jump on the final segment. Unreal's acceptance radius means "arrived when
+   * jump on the final segment. The acceptance radius means "arrived when
    * within R", not "teleport to the centre".
    */
   private arrive(): void {

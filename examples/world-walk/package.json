@@ -1,0 +1,25 @@
+{
+  "name": "@gameable/example-world-walk",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A made world, playable at once: open a world package, walk in it, push its things, see every thing's label.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --mode direct",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*",
+    "jolt-physics": "1.1.0",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.5.1",
+    "@types/three": "0.186.0",
+    "@webgpu/types": "0.1.72",
+    "typescript": "6.0.3",
+    "vite": "8.3.0"
+  }
+}

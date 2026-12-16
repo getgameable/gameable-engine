@@ -1,0 +1,91 @@
+{
+ "character": "Betsy",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.betsy.late",
+   "text": "Late again.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.betsy.watched",
+   "text": "Don't. I've had a whole cigarette's worth of watching you park.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.betsy.samples",
+   "text": "Samples. In your car. How enterprising.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.betsy.admit",
+   "text": "Now that is a useful young woman. It's in my boot. Don't drop it.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.betsy.front",
+   "text": "The front. Where Granny sits. Writing down everything.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.betsy.go",
+   "text": "Go on, then. Meg's been asking.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.betsy.thanks",
+   "text": "You didn't drop it. I'll remember that. I remember everything.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.betsy.samples",
+   "text": "Look at that. Actual samples. I'd almost believe you.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s3.betsy.overheard",
+   "text": "A conservatory, Granny. Facing north. Who faces a conservatory north?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.no_box",
+   "text": "My box is still in my boot, Meg. So, no.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.sit",
+   "text": "Sit. We were discussing Maureen's conservatory.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.1998",
+   "text": "Her daughter's husband sells conservatories. Couldn't sell me one in 1998.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.clive",
+   "text": "The Henderson account. Clive said our paper was thin. I said, so is your hair, Clive.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.toner",
+   "text": "The toner rep comes at four. Meg's had a vendetta since the cyan incident.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.betsy.cover",
+   "text": "I said you were out. I didn't say doing what.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s6.betsy.clive",
+   "text": "Clive Henderson. He's been dying to complain since 1998.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "c.betsy.vouch",
+   "text": "She was with me. I said she was out. I didn't say doing what.",
+   "scene": "Warning or confrontation (any time)"
+  }
+ ]
+}

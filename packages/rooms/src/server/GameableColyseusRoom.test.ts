@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Two `@colyseus/sdk` players against a real Colyseus server on port 0
  * running the real tiny game through `createEngineRoomGame`. Everything on

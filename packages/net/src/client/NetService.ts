@@ -162,6 +162,8 @@ export interface NetService {
    * @returns False when it was not sent (not joined, or the payload is too big).
    */
   send(name: string, payload: unknown): boolean;
+  /** Change the seat's public character URL; undefined selects the default. */
+  setLook(look: string | undefined): void;
   /**
    * Send a game message whose payload is already JSON text (a guest's `send` command).
    *

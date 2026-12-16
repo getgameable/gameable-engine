@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/tests/unit/pruneBodyClipTracks.test.mjs @ cdd63b10
 import { describe, expect, it } from 'vitest';
 
 import { pruneBodyClipTracks, type PrunableClip } from './pruneBodyClipTracks';

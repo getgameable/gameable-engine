@@ -94,8 +94,8 @@ describe('the template in a room', () => {
     expect(one).not.toBe(0);
     expect(one).not.toBe(zero);
 
-    // W at camera yaw zero travels -Z, at the walk speed.
-    expect(velocityOf(seen, 1)?.z).toBeCloseTo(-1.6, 1);
+    // W at camera yaw zero travels -Z, at the pace moving is (a run, 4 m/s).
+    expect(velocityOf(seen, 1)?.z).toBeCloseTo(-4, 1);
     expect(velocityOf(seen, 0)).toEqual({ x: 0, z: 0 });
   });
 

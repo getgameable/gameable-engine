@@ -1,6 +1,4 @@
 // Run an async task one at a time; a burst collapses to one re-run at the newest arguments.
-//
-// Ported from aos-threejs-poc/src/lib/latestOnly.js @ cdd63b10
 
 /** A coalescing wrapper: `isRunning()` reports whether a task is in flight. */
 export type LatestOnly<A extends unknown[]> = ((...args: A) => Promise<void>) & {

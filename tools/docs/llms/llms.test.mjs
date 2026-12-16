@@ -1,7 +1,7 @@
 /**
  * The llms generator's routing and budget rules (the multiplayer docs review).
  */
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -82,8 +82,37 @@ describe('publishLlms', () => {
       publishLlms(dir);
       const published = readdirSync(dir);
       for (const name of OUTPUTS) expect(published).toContain(name);
+      // Served at the address each schema's $id names.
+      for (const name of ['assets', 'level', 'prefab']) {
+        const schema = JSON.parse(
+          readFileSync(join(dir, 'schemas', `${name}.schema.json`), 'utf8'),
+        );
+        expect(schema.$id).toBe(`https://engine.gameable.com/schemas/${name}.schema.json`);
+      }
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+});
+
+it('generates and publishes the compact script guide with exact SDK declarations', () => {
+  const built = buildAll();
+  expect(OUTPUTS).toContain('llms-script.txt');
+  expect(BUDGETS['llms-script.txt']).toBe(40 * 1024);
+  expect(Buffer.byteLength(built['llms-script.txt'])).toBeLessThanOrEqual(40 * 1024);
+  expect(built['llms-script.txt']).toContain('export interface GameContext');
+  expect(built['llms-script.txt']).toContain('export interface GameSpec');
+  expect(built['llms-script.txt'].match(/^## Example: /gm)).toHaveLength(4);
+  expect(built['llms.txt']).toContain('[llms-script.txt](llms-script.txt)');
+});
+
+it('keeps the host migration guide outside every game-authoring bundle', () => {
+  // docs/upgrades is intentionally outside corpusFiles' directory allowlist;
+  // topics and task bundles also list their sources explicitly. A guide pointer
+  // in a template AGENTS.md is fine, but inlining the guide would exhaust core.
+  expect(corpusFiles()).not.toContain('docs/upgrades/engine-host.md');
+  for (const text of Object.values(buildAll())) {
+    expect(text).not.toContain('# FILE: docs/upgrades/engine-host.md');
+    expect(text).not.toContain('# Move an edited game onto the engine host');
+  }
 });

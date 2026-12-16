@@ -1,8 +1,10 @@
 # Assets and the manifest
 
-All content is declared in an `assets.json` manifest of
-`{ id, type: splat | gltf | character | audio, src, tags?, collider?, rig? }`
-entries, validated against a [JSON Schema](../schemas/assets.schema.json).
+`gameable`: page `assetUrl(id)` after engine creation, or `gameUrl(path)`.
+`gameable rename-asset old new` fixes literals; `aliases` keeps old ids.
+`include`/`exclude`: manifest-relative globs; excluded entries fail check.
+`bakedLighting` is a splat's baked re- or de-lighting (a `.light.bin` from
+`examples/splat-bake`), resolved like `src` and drawn with the splat.
 **String ids are the guest/host contract**: game logic asks for `'arena'`, never
 for a URL or a path. The registry is the only thing that knows where bytes live,
 so content can move between a static directory, an npm placeholder package and
@@ -11,13 +13,24 @@ the AvatarOS Asset Manager without touching game code.
 ```json
 {
   "version": 1,
-  "baseUrl": "/assets/",
+  "baseUrl": "assets/",
   "assets": [
     { "id": "arena", "type": "splat", "src": "arena.spz", "tags": ["world"] },
     { "id": "shot", "type": "audio", "src": "sfx/shot.ogg", "tags": ["sfx"] }
   ]
 }
 ```
+
+## Game addresses
+
+`game:x` is the canonical address for a file in the game's folder; a leading
+`/` still works but is legacy. `gameUrl` (also `resolveGameAddress`) from
+`gameable/assets` resolves either form and safely accepts bundler `?url`
+addresses, even when resolved again. `gameRoot()` returns the folder;
+`setGameRoot(root)` overrides it. `/services/`, `/companion/`, `/api/` and
+`/local/` (`SITE_ROOTS`) stay at the site root. Unsafe addresses throw
+`GameAddressError`: controls, backslashes, unsupported schemes, or `game:`
+paths climbing above the folder.
 
 ## The registry
 
@@ -26,7 +39,7 @@ import { createAssetRegistry, createDefaultLoaders, parseManifest } from 'gameab
 
 const manifest = parseManifest({
   version: 1,
-  baseUrl: '/assets/',
+  baseUrl: 'assets/',
   assets: [{ id: 'shot', type: 'audio', src: 'sfx/shot.ogg', tags: ['sfx'] }],
 });
 
@@ -62,23 +75,8 @@ Core registers two:
 - `audio` — `fetch` to an `ArrayBuffer`. Decoding needs an `AudioContext`, so it
   is `gameable/audio`'s job, not the registry's.
 
-`splat` and `character` are registered later by the packages that own them:
-
-```ts
-import type { AssetRegistry } from 'gameable/assets';
-
-/**
- * Teach a registry how to load splats.
- *
- * @param assets The engine's registry.
- */
-export function registerSplatLoader(assets: AssetRegistry): void {
-  assets.registerLoader('splat', async (url) => {
-    const response = await fetch(url);
-    return response.arrayBuffer();
-  });
-}
-```
+`splat` and `character` are registered later by the packages that own them,
+with `assets.registerLoader(type, loader)`.
 
 Asking for an asset whose type has no loader fails with a message naming
 `registerLoader` and the type, rather than a silent `undefined`.
@@ -92,9 +90,8 @@ the schema does, including the conditional rules: `character` entries need a
 `rig`, a `gnm` rig needs a `pack`, a `box` collider needs `halfExtents`, ids are
 unique and match `^[a-z0-9][a-z0-9._-]*$`.
 
-`resolveAssetUrl(manifest, entry)` joins `baseUrl` and `src`. Absolute URLs,
-protocol-relative URLs and root-relative paths are passed through untouched;
-when `baseUrl` carries a scheme, resolution goes through `URL`, so `../`
+`resolveAssetUrl(manifest, entry)` joins `baseUrl` and `src` using the game-root
+rules above. When `baseUrl` carries a scheme, resolution uses `URL`, so `../`
 collapses properly.
 
 ## See also
@@ -125,7 +122,7 @@ import {
   mergeManifests,
 } from 'gameable/aam';
 
-let manifest = await loadManifest('/assets/assets.json');
+let manifest = await loadManifest('assets/assets.json');
 const config = aamConfigFromEnv();
 
 if (config !== null) {
@@ -194,7 +191,7 @@ import arenaUrl from 'gameable/assets/arena.spz?url';
 
 const manifest = parseManifest({
   version: 1,
-  baseUrl: '/',
+  baseUrl: '',
   assets: [{ id: 'env.arena', type: 'splat', src: arenaUrl }],
 });
 ```
@@ -215,7 +212,7 @@ stale bytes. That is what makes the licensing trivial — there is no upstream, 
 ### What the manifest cannot hold
 
 Two of the packaged files are not manifest entries, and deliberately so. The
-schema fixes `type` to `splat | gltf | character | audio`; an ARKit weight track
+schema fixes `type` to `splat | gltf | character | audio | video`; an ARKit weight track
 and a list of spawn coordinates are neither, and adding a type to hold them would
 be a schema change made for a placeholder. They ship as ordinary exports instead
 — `arenaSpawns`, and `placeholderAssetUrl('face_idle.arkit.json')` — which is the

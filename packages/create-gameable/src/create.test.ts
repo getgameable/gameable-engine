@@ -168,6 +168,7 @@ describe('create-gameable', () => {
     expect(code).toBe(1);
     // The list is sorted by name, so fps is in it but not necessarily first.
     expect(out).toContain('Available: ');
+    expect(out).toContain('action');
     expect(out).toContain(' fps');
   });
 
@@ -200,6 +201,8 @@ describe('create-gameable', () => {
       expect(code).toBe(0);
       expect(out).toMatch(/1\) aaa-party +\[multiplayer\] a party for four/);
       expect(out).toMatch(/\d\) fps +walk, shoot, win/); // the repository's templates are listed too
+      expect(out).toMatch(/\d\) race +\[multiplayer\]/);
+      expect(out.match(/\[multiplayer\]/g)).toHaveLength(2); // race and the synthetic kit
       // Sorted first, but not the default.
       const elsewhere = `${scratch}/default-is-fps`;
       mkdirSync(elsewhere, { recursive: true });

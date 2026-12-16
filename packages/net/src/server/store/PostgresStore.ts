@@ -41,7 +41,7 @@ export interface PostgresStoreOptions {
  * import { PostgresStore } from 'gameable/net/server';
  *
  * const store = new PostgresStore('postgres://aos@db:5432/rooms', { poolSize: 8 });
- * const saved = await store.save('steal', 'u1', '{"coins":10}', 0);
+ * const saved = await store.save('test-game', 'u1', '{"coins":10}', 0);
  * await store.dispose();
  * ```
  */

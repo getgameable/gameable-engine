@@ -1,0 +1,25 @@
+{
+  "name": "@gameable/template-off-road",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Solo four-wheel off-road checkpoint time trial.",
+  "license": "MIT",
+  "scripts": {
+    "build:guest": "node scripts/build-guest.mjs",
+    "build": "gameable bundle --id off-road --version 1.0.0",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.33.0",
+    "@webgpu/types": "0.1.72",
+    "componentize-qjs": "0.4.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.0",
+    "vitest": "5.0.0",
+    "@types/node": "26.5.1"
+  }
+}

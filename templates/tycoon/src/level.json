@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "workshop",
+      "class": "Workshop",
+      "position": [0, 0, 0]
+    },
+    {
+      "name": "mode",
+      "class": "GameMode",
+      "position": [0, 0, 0]
+    },
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [0, 1.15, 6]
+    },
+    {
+      "name": "rival",
+      "class": "CharacterActor",
+      "position": [8, 1.15, -6],
+      "props": {
+        "character": "char.guide"
+      }
+    },
+    {
+      "name": "rivalController",
+      "class": "AIController",
+      "position": [8, 1.15, -6],
+      "props": {
+        "possessOnSpawn": "rival",
+        "moveSpeed": 2.5
+      }
+    },
+    {
+      "name": "navigation",
+      "class": "NavigationBounds",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [11, 3, 11],
+        "cellSize": 0.5,
+        "build": "flat"
+      }
+    },
+    {
+      "name": "pad0",
+      "class": "BuildPad",
+      "position": [-4, 0.25, 2],
+      "props": {
+        "index": 0,
+        "product": "press"
+      }
+    },
+    {
+      "name": "padMarker0",
+      "class": "TargetPoint",
+      "position": [-4, 1.15, 2]
+    },
+    {
+      "name": "pad1",
+      "class": "BuildPad",
+      "position": [4, 0.25, 2],
+      "props": {
+        "index": 1,
+        "product": "planter"
+      }
+    },
+    {
+      "name": "padMarker1",
+      "class": "TargetPoint",
+      "position": [4, 1.15, 2]
+    },
+    {
+      "name": "pad2",
+      "class": "BuildPad",
+      "position": [-4, 0.25, -4],
+      "props": {
+        "index": 2,
+        "product": "assembler"
+      }
+    },
+    {
+      "name": "padMarker2",
+      "class": "TargetPoint",
+      "position": [-4, 1.15, -4]
+    },
+    {
+      "name": "pad3",
+      "class": "BuildPad",
+      "position": [4, 0.25, -4],
+      "props": {
+        "index": 3,
+        "product": "press"
+      }
+    },
+    {
+      "name": "padMarker3",
+      "class": "TargetPoint",
+      "position": [4, 1.15, -4]
+    }
+  ]
+}

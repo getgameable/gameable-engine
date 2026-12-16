@@ -75,6 +75,19 @@ export class NetFacade {
     return this.rt.net.role;
   }
 
+  /**
+   * Identify the authority that Play Solo runs in this page.
+   *
+   * @returns True for Play Solo’s in-page authority.
+   * @example
+   * ```ts
+   * if (ctx.net.soloRoom) ctx.net.setPhase('loading');
+   * ```
+   */
+  get soloRoom(): boolean {
+    return this.rt.net.soloRoom;
+  }
+
   /** @returns True on the authority and in a single-player game. */
   get isAuthority(): boolean {
     return this.rt.net.role !== 'client';
@@ -83,6 +96,16 @@ export class NetFacade {
   /** @returns The player this page belongs to on a client; 0 elsewhere. */
   get localPlayer(): number {
     return this.rt.net.localPlayer;
+  }
+
+  /**
+   * @returns True on a client page that actually predicts its own character
+   *   body (the client loop's own `predict` option, not merely the game's
+   *   declared `features.multiplayer.predict`). False on the authority and
+   *   in solo.
+   */
+  get predicts(): boolean {
+    return this.rt.net.predict;
   }
 
   /** Start a tick: this tick's `messages` are read afresh. Runtime only. */

@@ -3,10 +3,13 @@
  * from `GAMEABLE_PG_URL`, else memory), the games (one direct, or built ones),
  * `createRoomServer` on them, `listen()`.
  */
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 import type { CatalogGame, createRoomServer, engineGame } from '@gameable/rooms/server';
 
+import { HttpBundleResolver, type BundleSource } from './bundleResolver.js';
 import type { ServeOptions } from './options.js';
 
 /** The two functions of `@gameable/rooms/server` that serve uses. */
@@ -32,6 +35,8 @@ export interface GameSet {
 
 /** A listening room server. */
 export interface ServeHandle {
+  /** Storage source used for on-demand room opening. */
+  readonly bundles?: BundleSource;
   readonly port: number;
   /** The catalog names, in order. */
   readonly names: readonly string[];
@@ -55,21 +60,56 @@ export async function startServe(
   joltWasm?: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<ServeHandle> {
-  const wasm = joltWasm ?? createRequire(import.meta.url).resolve('jolt-physics/jolt-physics.wasm.wasm');
+  const bundles = options.bundlesUrl
+    ? new HttpBundleResolver(
+        options.bundlesUrl,
+        options.bundleCacheDir ?? join(options.gameDir, '.gameable/bundles'),
+      )
+    : undefined;
+  const wasm =
+    joltWasm ?? createRequire(import.meta.url).resolve('jolt-physics/jolt-physics.wasm.wasm');
   // First: a store it cannot migrate stops the start before any game is loaded.
   const store = await (await import('@gameable/net/server')).storeFromEnv(env);
   let opened: GameSet;
   try {
     opened =
-      options.mode === 'direct'
-        ? await (await import('./directGame.js')).openDirectGame(options, wasm, store)
-        : await (await import('./builtGame.js')).openBuiltGames(options, wasm, store);
+      bundles &&
+      options.gamesDir === undefined &&
+      !existsSync(join(options.gameDir, 'dist/server/game.json'))
+        ? {
+            rooms: await import('@gameable/rooms/server'),
+            games: [],
+            close: () => Promise.resolve(),
+          }
+        : options.mode === 'direct'
+          ? await (await import('./directGame.js')).openDirectGame(options, wasm, store)
+          : await (await import('./builtGame.js')).openBuiltGames(options, wasm, store);
   } catch (error) {
     await store.dispose();
     throw error;
   }
   const set: GameSet = { ...opened, close: () => opened.close().finally(() => store.dispose()) };
-  return listen(set, options).catch(async (error: unknown) => {
+  const loaded = new Map<string, CatalogGame>();
+  return listen(
+    set,
+    options,
+    bundles,
+    bundles === undefined
+      ? undefined
+      : {
+          resolveLive: (gameId) => bundles.resolveLive(gameId),
+          loadGame: async (gameId, version) => {
+            const directory = await bundles.fetchBundle(gameId, version);
+            const { loadBundleGame } = await import('./builtGame.js');
+            let game = loaded.get(directory);
+            if (game === undefined) {
+              game = loadBundleGame(directory, options, wasm, store);
+              loaded.set(directory, game);
+            }
+            return game;
+          },
+        },
+  ).catch(async (error: unknown) => {
     await set.close();
     throw error;
   });
@@ -78,9 +118,16 @@ export async function startServe(
 /**
  * @param set The games.
  * @param options The resolved options.
+ * @param bundles Optional storage acquisition interface for identity-based room opening.
+ * @param bundleGames Lazy room factory adapter.
  * @returns The listening server.
  */
-async function listen(set: GameSet, options: ServeOptions): Promise<ServeHandle> {
+async function listen(
+  set: GameSet,
+  options: ServeOptions,
+  bundles?: BundleSource,
+  bundleGames?: Parameters<typeof createRoomServer>[0]['bundles'],
+): Promise<ServeHandle> {
   const games: Record<string, CatalogGame> = {};
   for (const { name, game } of set.games) {
     if (name in games) throw new Error(`two games are named "${name}"`);
@@ -91,6 +138,7 @@ async function listen(set: GameSet, options: ServeOptions): Promise<ServeHandle>
     host: options.host,
     origins: options.origins,
     games,
+    ...(bundleGames === undefined ? {} : { bundles: bundleGames }),
     maxRooms: options.maxRooms,
     trustProxy: options.trustProxy,
   });
@@ -103,6 +151,7 @@ async function listen(set: GameSet, options: ServeOptions): Promise<ServeHandle>
   }
   let closing: Promise<void> | null = null;
   return {
+    ...(bundles ? { bundles } : {}),
     port,
     names: set.games.map((g) => g.name),
     about: set.games.map((g) => g.about),

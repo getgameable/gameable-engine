@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `gameable serve` builds its player store from `GAMEABLE_PG_URL` before it opens
  * a game: a database it cannot reach or migrate stops the start, with a

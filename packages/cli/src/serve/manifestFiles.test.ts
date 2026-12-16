@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { mapColliderFiles, type RawManifest } from './manifestFiles.js';
 import { colliderFileOf, uniqueColliderFile } from './serverGame.js';
 
-const MYSTERY = fileURLToPath(new URL('../../../../templates/mystery', import.meta.url));
+const RACE = fileURLToPath(new URL('../../../../templates/race', import.meta.url));
 const COLLIDER = '@placeholder/arena.collider.bin';
 
 /**
@@ -28,18 +28,25 @@ function manifest(baseUrl?: string): RawManifest {
 describe('mapColliderFiles', () => {
   it('rewrites the static colliders only: those are the ones a room builds', () => {
     const seen: string[] = [];
-    const out = mapColliderFiles(manifest('/'), MYSTERY, (entry) => {
+    const out = mapColliderFiles(manifest('/'), RACE, (entry) => {
       seen.push(entry.id);
       return `colliders/${entry.id}.bin`;
     });
     expect(seen).toEqual(['level', 'floor']); // static, and static by default
-    expect(out.assets.map((a) => a.collider?.src)).toEqual(['colliders/level.bin', COLLIDER, COLLIDER, 'colliders/floor.bin']);
+    expect(out.assets.map((a) => a.collider?.src)).toEqual([
+      'colliders/level.bin',
+      COLLIDER,
+      COLLIDER,
+      'colliders/floor.bin',
+    ]);
   });
 
-  it("refuses a manifest whose baseUrl is not the site root: the page and the server would read different files", () => {
-    expect(() => mapColliderFiles(manifest('/models/'), MYSTERY, () => 'x')).toThrow(/baseUrl "\/models\/"/);
-    expect(() => mapColliderFiles(manifest(''), MYSTERY, () => 'x')).not.toThrow();
-    expect(() => mapColliderFiles(manifest(undefined), MYSTERY, () => 'x')).not.toThrow();
+  it('refuses a manifest whose baseUrl is not the site root: the page and the server would read different files', () => {
+    expect(() => mapColliderFiles(manifest('/models/'), RACE, () => 'x')).toThrow(
+      /baseUrl "\/models\/"/,
+    );
+    expect(() => mapColliderFiles(manifest(''), RACE, () => 'x')).not.toThrow();
+    expect(() => mapColliderFiles(manifest(undefined), RACE, () => 'x')).not.toThrow();
   });
 });
 

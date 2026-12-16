@@ -21,6 +21,7 @@ import {
   isPlayers,
   type Json,
 } from './jsonGuards.js';
+import { normaliseLook } from './look.js';
 import type { ClientText, ClientTextFailure, ServerErrorCode, ServerText } from './types.js';
 
 const ERROR_CODES: ReadonlySet<string> = new Set<ServerErrorCode>([
@@ -117,7 +118,10 @@ export class TextFrames {
     const o = this.parseObjectOrReason(text);
     if (typeof o === 'string') return o;
     const frame = this.clientFrame(o);
-    return frame ?? (o.t === 'hello' || o.t === 'msg' || o.t === 'ping' ? 'shape' : 'type');
+    return (
+      frame ??
+      (o.t === 'hello' || o.t === 'look' || o.t === 'msg' || o.t === 'ping' ? 'shape' : 'type')
+    );
   }
 
   /**
@@ -130,19 +134,23 @@ export class TextFrames {
     switch (o.t) {
       case 'hello': {
         const { v, room, name, seat, token } = o;
+        const look = normaliseLook(o.look);
+        const appearance = look === undefined ? {} : { look };
         if (!isInt(v) || typeof room !== 'string' || typeof name !== 'string') return null;
         if (token !== undefined && typeof token !== 'string') return null;
         if (seat === undefined) {
           return token === undefined
-            ? { t: 'hello', v, room, name }
-            : { t: 'hello', v, room, name, token };
+            ? { t: 'hello', v, room, name, ...appearance }
+            : { t: 'hello', v, room, name, token, ...appearance };
         }
         if (!isObject(seat) || !isId(seat.id) || typeof seat.secret !== 'string') return null;
         const held = { id: seat.id, secret: seat.secret };
         return token === undefined
-          ? { t: 'hello', v, room, name, seat: held }
-          : { t: 'hello', v, room, name, seat: held, token };
+          ? { t: 'hello', v, room, name, seat: held, ...appearance }
+          : { t: 'hello', v, room, name, seat: held, token, ...appearance };
       }
+      case 'look':
+        return o.look === null || typeof o.look === 'string' ? { t: 'look', look: o.look } : null;
       case 'msg':
         return typeof o.name === 'string' && this.isMsg(o)
           ? { t: 'msg', name: o.name, payload: o.payload }

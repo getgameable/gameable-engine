@@ -1,6 +1,6 @@
 // One live branch: rig -> verts -> decoders -> lift -> the sink's slots.
 //
-// Replaces aos-threejs-poc/src/ogs/graph/nodes/OGSBranch.ts @ cdd63b10. That file was
+// The branch used to be
 // two things at once — a node-graph grouping node with declared ports, and the live
 // container that actually owned a branch's runtime. Only the second survives: a game
 // engine has no blueprint editor to rewire ports for, and every bundle ran the same

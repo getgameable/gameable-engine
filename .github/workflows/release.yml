@@ -1,13 +1,15 @@
 name: release
 
-# Publishes `gameable` and `create-gameable` to npm when main carries a version
-# that is not on npm yet. Releasing is bumping the version
+# Publishes `gameable`, `create-gameable` and the packages `gameable` installs
+# beside itself (publicPackages in tools/release/packages.mjs, all one version)
+# to npm when main carries a version that is not on npm yet. Releasing is bumping the version
 # (`npm run release:version -- <x.y.z>`) and letting it reach main.
 #
 # The token only stages (`npm stage publish`, npm 12): a staged version is not
 # installable until an owner approves it on npmjs.com (or `npm stage approve
-# <id>`) with their second factor. Re-running this before the approval stages
-# the same version again; reject the stale one.
+# <id>`) with their second factor. A re-run skips what is on npm or already
+# staged. Approve the `@gameable/*` packages before `gameable` and
+# `create-gameable`, which depend on them.
 #
 # It runs after `ci` passes on main, for the commit ci tested, and does not
 # run the suite again: the allocation tests read the heap, and a second run on
@@ -55,41 +57,41 @@ jobs:
         run: |
           version=$(node -p "require('./packages/gameable/package.json').version")
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "$version" = 0.0.0 ] || { npm view "gameable@$version" version && npm view "create-gameable@$version" version; } >/dev/null 2>&1; then
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
+          if [ "$version" = 0.0.0 ]; then echo "publish=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # Every public package that is neither on npm nor waiting for approval.
+          node tools/release/publish.mjs --dry-run --stage --registry https://registry.npmjs.org/ > plan.json
+          missing=$(node -p "Object.entries(require('./plan.json').outcomes).filter(([, o]) => o.status !== 'existing').map(([n]) => n).join(' ')")
+          echo "missing: ${missing:-none}"
+          if [ -n "$missing" ]; then echo "publish=true" >> "$GITHUB_OUTPUT"; else echo "publish=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          # The staging list is read with the token.
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - if: steps.version.outputs.publish == 'true'
         run: npm ci
 
-      - name: Stage gameable on npm, to be approved on npmjs.com
+      - name: Stage the packages on npm, to be approved on npmjs.com
         if: steps.version.outputs.publish == 'true'
-        run: |
-          # Each package on its own: a re-run stages only what is neither on npm
-          # nor already waiting for approval.
-          v="${{ steps.version.outputs.version }}"
-          if npm view "gameable@$v" version >/dev/null 2>&1; then echo "gameable@$v is on npm"; exit 0; fi
-          if npm stage list gameable 2>/dev/null | grep -qx "version: $v"; then echo "gameable@$v is already staged"; exit 0; fi
-          npm stage publish -w packages/gameable --provenance --access public
+        # tools/release/publish.mjs: every public package, the ones a
+        # package depends on first, each built and packed once. A version already on npm or
+        # already staged is skipped, so a re-run stages only what is missing.
+        run: node tools/release/publish.mjs --stage --registry https://registry.npmjs.org/
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Stage create-gameable on npm, to be approved on npmjs.com
-        if: steps.version.outputs.publish == 'true'
-        run: |
-          # Each package on its own: a re-run stages only what is neither on npm
-          # nor already waiting for approval.
-          v="${{ steps.version.outputs.version }}"
-          if npm view "create-gameable@$v" version >/dev/null 2>&1; then echo "create-gameable@$v is on npm"; exit 0; fi
-          if npm stage list create-gameable 2>/dev/null | grep -qx "version: $v"; then echo "create-gameable@$v is already staged"; exit 0; fi
-          npm stage publish -w packages/create-gameable --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Keep the publish outcomes
+        if: always() && steps.version.outputs.publish == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: publish-outcomes
+          path: |
+            .release/publish/manifest.json
+            .release/publish/outcomes.json
+          if-no-files-found: ignore
 
       - name: Tag and release
-        if: steps.version.outputs.publish == 'true'
-        run: gh release view "v${{ steps.version.outputs.version }}" >/dev/null 2>&1 || gh release create "v${{ steps.version.outputs.version }}" --target "${{ github.event.workflow_run.head_sha || github.sha }}" --generate-notes --notes "Staged on npm, installable once an owner approves it."
+        # On retry every package may already be staged even if the tag was never created.
+        if: steps.version.outputs.version != '' && steps.version.outputs.version != '0.0.0'
+        run: gh release view "v${{ steps.version.outputs.version }}" >/dev/null 2>&1 || gh release create "v${{ steps.version.outputs.version }}" --target "${{ github.event.workflow_run.head_sha || github.sha }}" --generate-notes --notes "The npm packages are staged or already available. Staged packages become installable after approval."
         env:
           GH_TOKEN: ${{ github.token }}

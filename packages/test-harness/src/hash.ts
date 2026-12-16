@@ -144,7 +144,7 @@ export function stableJson(value: unknown): string {
 }
 
 /**
- * Hash a whole `frame-output`: transforms, commands, local commands, camera and HUD.
+ * Hash a whole `frame-output`: transforms, commands, local commands, camera, HUD and UI.
  *
  * Local commands fold in only when there are some, so a single-player frame
  * hashes exactly as it did before `local-commands` existed.
@@ -166,5 +166,6 @@ export function hashFrameOutput(out: FrameOutput): number {
   if (out.localCommands.length > 0) h = hashU32(h, hashCommands(out.localCommands));
   h = hashString(h, stableJson(out.camera));
   h = hashString(h, out.hud ?? '');
+  h = hashString(h, out.ui ?? '');
   return h;
 }

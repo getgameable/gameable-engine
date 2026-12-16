@@ -108,6 +108,7 @@ export function holdingW(): MutableInputSnapshot {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 1, spawn: 0 },
     focused: true,
   };
   writeKeyBit(snapshot.down, keyIndex('KeyW'), true);

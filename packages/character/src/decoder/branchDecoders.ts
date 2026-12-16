@@ -1,8 +1,7 @@
 // One branch's decoder chain: rig -> trunk -> `code` -> geom -> `geom_uv`, and
 // `code` + plücker -> appr -> `color_uv`.
 //
-// Replaces aos-threejs-poc/src/ogs/graph/nodes/{OGSAvatar,OGSDecoder}.ts and
-// graph/nodes/decoderFactories.ts @ cdd63b10. Those were graph NODES with declared
+// The avatar and decoders used to be graph NODES with declared
 // ports, because a blueprint editor could rewire them at runtime; a game engine has
 // no such editor, so what is left is the chain itself — which is the only shape any
 // bundle ever ran.

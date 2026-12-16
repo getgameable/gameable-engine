@@ -20,7 +20,10 @@ const Shot = prefab({ name: 'shot', body: { shape: 'sphere', kind: 'dynamic', di
  * @param keep The most alive at once; the oldest-ish goes first, out of order.
  * @returns A game that fires and retires projectiles every tick.
  */
-function gunGame(perTick: number, keep: number): { definition: ReturnType<typeof defineGame>; fired: { n: number } } {
+function gunGame(
+  perTick: number,
+  keep: number,
+): { definition: ReturnType<typeof defineGame>; fired: { n: number } } {
   const alive: number[] = [];
   const fired = { n: 0 };
   const definition = defineGame({
@@ -108,3 +111,33 @@ describe('createEngineRoomGame: body ids', () => {
     expect(warn.mock.calls.filter((c) => String(c[0]).includes('maxBodies'))).toHaveLength(1);
   }, 60_000);
 });
+
+it('passes the settings XY plane through the room factory to Jolt', async () => {
+  const settings = { physics: { plane: 'xy' as const } };
+  game = await createEngineRoomGame({
+    definition: defineGame({}),
+    physicsOptions: settings.physics,
+    prepareWorld(world) {
+      world.addBody({
+        id: 1,
+        kind: 'dynamic',
+        shape: 'box',
+        dims: [0.5, 0.5, 0.5],
+        position: [0, 5, 2],
+        rotation: [0, 0, 0, 1],
+        mass: 1,
+        layer: 1,
+        mask: 0xffff,
+        friction: 0.5,
+        restitution: 0,
+      });
+      world.applyImpulse(1, [2, 0, 3]);
+    },
+  });
+  for (let i = 0; i < 120; i += 1) game.tick((i + 2) * MS);
+  const pose = new Float32Array(7);
+  game.engine.modules.get('physics').readBodyPose(1, pose, 0);
+  expect(Math.abs(pose[2] - 2)).toBeLessThan(1e-4);
+  expect(pose[0]).toBeGreaterThan(0.1);
+  expect(pose[1]).toBeLessThan(5);
+}, 60_000);

@@ -24,7 +24,7 @@ const makeSend = (): SendCmd => ({ to: undefined, name: '', payload: '', reliabl
 const makeSetPlayerHud = (): SetPlayerHudCmd => ({ player: 0, hud: '' });
 
 /** @returns A fully shaped `set-player-entity` payload. */
-const makeSetPlayerEntity = (): SetPlayerEntityCmd => ({ player: 0, entity: 0 });
+const makeSetPlayerEntity = (): SetPlayerEntityCmd => ({ player: 0, entity: 0, spawn: undefined });
 
 /** @returns A fully shaped `save-player-data` payload. */
 const makeSavePlayer = (): SavePlayerDataCmd => ({ player: 0, data: '' });
@@ -92,11 +92,13 @@ export class NetCommandBuffer extends CommandBuffer {
    *
    * @param player The player id.
    * @param entity The entity, or 0 for none.
+   * @param spawn The camera reset generation.
    */
-  setPlayerEntity(player: number, entity: number): void {
+  setPlayerEntity(player: number, entity: number, spawn?: number): void {
     const c = this.take<SetPlayerEntityCmd>('set-player-entity', makeSetPlayerEntity);
     c.player = player;
     c.entity = entity;
+    c.spawn = spawn;
   }
 
   /**

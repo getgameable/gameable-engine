@@ -4,6 +4,7 @@
  */
 import { ServerError } from '@colyseus/core';
 
+import { WorkerAuthorityError } from './WorkerAuthorityError.js';
 import type { RoomCodes } from './codes.js';
 
 /** What the registry reads from a live room. */
@@ -62,7 +63,9 @@ export class RoomRegistry {
     private readonly charge?: CreateCharge,
   ) {
     if (!Number.isInteger(maxRooms) || maxRooms < 1)
-      throw new Error(`RoomRegistry: maxRooms must be a whole number from 1, not ${String(maxRooms)}`);
+      throw new Error(
+        `RoomRegistry: maxRooms must be a whole number from 1, not ${String(maxRooms)}`,
+      );
   }
 
   /** @returns Live rooms, those still being built included. */
@@ -118,6 +121,7 @@ export class RoomRegistry {
 
   /** @param failure Something thrown that may mean Jolt is gone for this process. */
   noteFailure(failure: unknown): void {
+    if (failure instanceof WorkerAuthorityError) return;
     const message = failure instanceof Error ? failure.message : String(failure);
     if (this.brokenBy === null && POISONED.test(message)) this.brokenBy = message;
   }

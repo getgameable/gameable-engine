@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gameable Engine — a motion set by numbers</title>
+    <style>
+      /* Gameable tokens — see STYLE.md. */
+      :root {
+        --canvas: #141519;
+        --s1: #1c1d22;
+        --border: #2e2f36;
+        --text: #f2f2f4;
+        --muted: #9a9ba3;
+        --mint: #74ecc6;
+        --pink: #ff7ab8;
+        --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--canvas);
+        color: var(--text);
+        font: 500 14px/1.5 var(--font);
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p {
+        color: var(--muted);
+        margin: 0 0 16px;
+      }
+      table {
+        border-collapse: collapse;
+        background: var(--s1);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        padding: 8px 14px;
+        text-align: right;
+        font: 500 13px/1.4 var(--mono);
+        border-bottom: 1px solid var(--border);
+      }
+      th {
+        color: var(--muted);
+        font-family: var(--font);
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        color: var(--mint);
+      }
+      .error {
+        color: var(--pink);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>A motion set by numbers</h1>
+    <p id="what">Reading the set…</p>
+    <div id="out"></div>
+    <script type="module" src="/src/motionBench.ts"></script>
+  </body>
+</html>

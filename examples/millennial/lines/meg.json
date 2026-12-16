@@ -1,0 +1,251 @@
+{
+ "character": "Meg",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.meg.window",
+   "text": "Nine seventeen, Granny. Write it down.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.front",
+   "text": "Interesting. You are arriving.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.front_admit",
+   "text": "It happens every week. Desk. Now.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.chair",
+   "text": "Interesting. Your chair has been here all morning. You have not.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.suit",
+   "text": "It's the same suit. You're on my list. Desk.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.customers",
+   "text": "Customers at ten. Try to be here for those as well.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.race",
+   "text": "Right. Let's see whose chair is warm.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.spill",
+   "text": "Nigel. Why is the floor alphabetical?",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.argue",
+   "text": "Is this about black again?",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.here",
+   "text": "You're here.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.where",
+   "text": "Where were you at nine?",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.chair_all",
+   "text": "Interesting. Your chair has been here all morning.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.not",
+   "text": "You have not.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.check_samples",
+   "text": "Then I'll see samples on that counter by lunch.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.check_betsy",
+   "text": "Betsy. Fine. I'll ask her.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.check_front",
+   "text": "Did you. Granny keeps a log. I'll read it.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.meg.check_admit",
+   "text": "Honesty. Unsettling. Noted.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.meg.log",
+   "text": "Granny's log. Nine eighteen. Saskia: not here.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.meg.log2",
+   "text": "Nine twenty. Still not here. Underlined.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.meg.log_admit",
+   "text": "Thank you. That's going on the list.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.meg.log_blame",
+   "text": "Her pen is a precision instrument.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s3.meg.door",
+   "text": "Forty minutes. Not forty-one.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.no_samples",
+   "text": "I looked at the counter. No samples.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.interesting",
+   "text": "Interesting.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.ask_betsy",
+   "text": "Betsy. Was Saskia helping you this morning?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.where_lunch",
+   "text": "An hour and ten minutes. Where?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.no_call",
+   "text": "Granny logs every call. There wasn't one.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.meg.covered",
+   "text": "I'm told you were out on business. Hm.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s4.meg.festival",
+   "text": "Why does this corridor smell like a music festival?",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.meg.stay",
+   "text": "Saskia. Come here. No. Stay there.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s6.meg.approved",
+   "text": "Approved. Done.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.go",
+   "text": "Fine. Go. I didn't say that. Nobody heard that.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.no",
+   "text": "With your week? No. Five o'clock.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.notdone",
+   "text": "It isn't finished. You know where your desk is.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.explain",
+   "text": "Nigel. Sit down. No. Explain.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.where",
+   "text": "Where are you going?",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.box",
+   "text": "Then take this box with you. And come straight back.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.meg.walked",
+   "text": "You were about to walk out at four without a word.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "w.meg.formal",
+   "text": "Saskia. A word. This is a formal warning.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "w.meg.pen",
+   "text": "One more thing and it goes to Boss Man. In writing. In pen.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.boss",
+   "text": "Boss Man. Saskia. Now.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.save",
+   "text": "Hm. Fine. Don't make me count again.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_arrival",
+   "text": "You were late, and you lied about it.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_samples",
+   "text": "There were no samples. There were never going to be samples.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_box",
+   "text": "Betsy's box never left her boot.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_lunch",
+   "text": "An hour and ten minutes at lunch. And no call.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_smell",
+   "text": "The corridor smelled like a festival. It was you.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_walkout",
+   "text": "And you tried to walk out at four without a word.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.meg.ev_promise",
+   "text": "And the banners man was promised today.",
+   "scene": "Warning or confrontation (any time)"
+  }
+ ]
+}

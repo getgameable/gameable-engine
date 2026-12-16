@@ -3,7 +3,8 @@
  * boundary, and the fixture `tests/boundary/` builds and runs.
  *
  * It spawns a capsule-bodied player and three enemies, walks the player with
- * WASD, hitscans on left mouse button, refreshes the HUD every 30 frames, and,
+ * WASD, hitscans on left mouse button, refreshes the HUD every 30 frames,
+ * says what the host told it of a thing in pieces and of a cutscene, and,
  * as a room's authority, answers a player's `ping` message with a `pong` and
  * that player's own HUD.
  * Nothing here is special-cased for tests: it is exactly the code a game
@@ -16,6 +17,7 @@ import {
   Player,
   Transform,
   prefab,
+  things,
   type GameContext,
   type PlayerHandle,
 } from 'gameable';
@@ -176,6 +178,29 @@ function updateHud(ctx: GameContext): void {
   ctx.hud.set(hudModel);
 }
 
+/**
+ * Say what the host told the game about a thing in pieces (how many of its pieces are out,
+ * by the game's own list) and about a cutscene's end. Silent in a tick with no such event.
+ *
+ * @param ctx The frame context.
+ * @returns Nothing.
+ */
+function hearHost(ctx: GameContext): void {
+  const events = ctx.events;
+  for (let i = 0; i < events.length; i += 1) {
+    const event = events[i];
+    if (event.tag === 'cutscene-event') {
+      console.log(`tiny-game heard a cutscene ${event.val.kind}`);
+    } else if (event.tag === 'world-event') {
+      const { kind, thing } = event.val;
+      if (kind !== 'broken' && kind !== 'mended') continue;
+      let out = 0;
+      for (const one of things.all) if (one.pieceOf === thing && one.away !== true) out += 1;
+      console.log(`tiny-game heard ${kind} for thing ${String(thing)}: ${String(out)} pieces out`);
+    }
+  }
+}
+
 /** Reused HUD model, so the 30-frame refresh does not allocate one. */
 const hudModel: Record<string, number> = { health: 0, frame: 0, enemies: 0, grounded: 0 };
 
@@ -224,5 +249,5 @@ export default defineGame({
     }
     console.log(`tiny-game ready with ${String(enemies.length)} enemies`);
   },
-  systems: [movePlayer, shoot, updateHud, { on: 'authority', run: answerPings }],
+  systems: [movePlayer, shoot, updateHud, hearHost, { on: 'authority', run: answerPings }],
 });

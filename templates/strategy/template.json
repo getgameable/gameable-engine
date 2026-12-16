@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "strategy",
+  "title": "Party strategy",
+  "description": "Party command scaffold with selection, formations, enemy squads and optional initiative turns.",
+  "genres": ["strategy", "tactics", "party"],
+  "camera": ["fixed"],
+  "input": ["keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "turnBased": {
+        "type": "boolean"
+      }
+    }
+  },
+  "keywords": [
+    "party",
+    "top-down",
+    "units",
+    "selection",
+    "formation",
+    "orders",
+    "initiative",
+    "turn based",
+    "real time"
+  ],
+  "examplePrompts": ["Command four personal characters against an enemy squad."],
+  "limits": [
+    "Single arena; melee attacks only.",
+    "Portraits use initials; custom portraits require host UI changes.",
+    "Turn mode allows movement and one melee action per initiative turn."
+  ],
+  "notSupported": [
+    "Multiplayer",
+    "Spells, inventory and campaign progression",
+    "Generic player parity with the custom host page"
+  ],
+  "exclude": ["public/characters"]
+}

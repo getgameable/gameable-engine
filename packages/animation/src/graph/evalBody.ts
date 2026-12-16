@@ -1,9 +1,8 @@
-// Ported from aos-threejs-poc/packages/avataros-character-runtime/src/evalBody.js @ cdd63b10
 /**
  * evalBody — evaluate a body blueprint graph into clip weights.
  *
- * Produces `{ weights, loop, speed }`, all keyed by clip name. The POC returned
- * plain objects; Maps are used here so a clip name can be any string (a clip
+ * Produces `{ weights, loop, speed }`, all keyed by clip name. They used to be
+ * plain objects; they are Maps now so a clip name can be any string (a clip
  * called `constructor` used to be a real bug) and so the accumulators can be
  * reused across frames without `delete`.
  *

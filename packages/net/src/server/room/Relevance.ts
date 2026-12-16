@@ -64,7 +64,8 @@ export class Relevance {
     private readonly world: WorldRecord,
     cullDistance: number | undefined,
   ) {
-    this.limit2 = cullDistance === undefined ? Number.POSITIVE_INFINITY : cullDistance * cullDistance;
+    this.limit2 =
+      cullDistance === undefined ? Number.POSITIVE_INFINITY : cullDistance * cullDistance;
   }
 
   /**

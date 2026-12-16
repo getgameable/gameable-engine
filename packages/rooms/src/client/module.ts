@@ -31,6 +31,8 @@ export interface RoomsMultiplayerOptions extends MultiplayerClientOptions {
   url?: string;
   /** The game's name in the server's catalog. Default `'game'`. */
   game?: string;
+  /** Exact stored game version, pinned by the page. */
+  version?: string;
   /** Make a fresh room ("new room"). Default true when the page's `?room=` is `new`. */
   newRoom?: boolean;
   /** With `newRoom`: a room joined by its code only, left out of public listings. */
@@ -102,6 +104,7 @@ export function multiplayer(options: RoomsMultiplayerOptions = {}): Promise<Load
   const connection = createColyseusConnection({
     url,
     game: options.game ?? 'game',
+    ...(options.version === undefined ? {} : { version: options.version }),
     create: newRoom,
     private: options.private === true,
     ...(options.storage === undefined ? {} : { storage: options.storage }),

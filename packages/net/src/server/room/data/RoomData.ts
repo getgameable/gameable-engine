@@ -12,6 +12,7 @@ import type { DataSink } from '@gameable/wasm-host/server';
 
 import type { ExchangeApply, PlayerStore } from '../../store/index.js';
 import { DocSlot, type SlotPorts } from './DocSlot.js';
+import { savePayload, withSavePayload, versionedTransfer } from './savePayload.js';
 
 /**
  * At most one write per document per this many ms.
@@ -35,7 +36,7 @@ const GAME_KEY = '#game';
  * ```ts
  * import { memoryStore, type RoomDataOptions } from 'gameable/net/server';
  *
- * const options: RoomDataOptions = { store: memoryStore(), game: 'steal' };
+ * const options: RoomDataOptions = { store: memoryStore(), game: 'test-game' };
  * ```
  */
 export interface RoomDataOptions {
@@ -78,7 +79,7 @@ function parse(json: string | null): unknown {
  * ```ts
  * import { memoryStore, RoomData } from 'gameable/net/server';
  *
- * const data = new RoomData({ store: memoryStore(), game: 'steal', push: (e) => adapter.events.push(e) });
+ * const data = new RoomData({ store: memoryStore(), game: 'test-game', push: (e) => adapter.events.push(e) });
  * const envelope = await data.join(0, 'u1'); // '{"doc":{...},"savedAt":...,"now":...}'
  * data.savePlayer(0, '{"coins":11}');
  * await data.leave(0); // written
@@ -195,8 +196,23 @@ export class RoomData implements DataSink {
     // The documents the store wrote, handed back so the guest adopts them as they are.
     let written: { a: string; b: string } | null = null;
     const apply: ExchangeApply = (docA, docB) => {
-      const out = applyTransfer(parse(docA), parse(docB), parse(give), parse(take));
-      written = out === null ? null : { a: JSON.stringify(out.a), b: JSON.stringify(out.b) };
+      const originalA = parse(docA);
+      const originalB = parse(docB);
+      const giving = parse(give);
+      const versioned = versionedTransfer(giving);
+      const out = applyTransfer(
+        versioned ? savePayload(originalA) : originalA,
+        versioned ? savePayload(originalB) : originalB,
+        versioned ? giving.payload : giving,
+        parse(take),
+      );
+      written =
+        out === null
+          ? null
+          : {
+              a: JSON.stringify(versioned ? withSavePayload(originalA, out.a) : out.a),
+              b: JSON.stringify(versioned ? withSavePayload(originalB, out.b) : out.b),
+            };
       return written;
     };
     const flushed = Promise.all([a.flush(), b.flush()]);

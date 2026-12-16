@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "empty",
+  "title": "Empty level",
+  "description": "Start with a third-person hero on a checker floor under a blue sky. Bring your own place (a splat and its collision), characters, props and rules.",
+  "genres": ["sandbox", "custom"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "empty",
+    "empty level",
+    "blank",
+    "blank level",
+    "from scratch",
+    "nothing",
+    "own world",
+    "own place",
+    "import",
+    "splat",
+    "collision",
+    "glb",
+    "canvas"
+  ],
+  "examplePrompts": ["Start from an empty level with just my hero so I can bring in my own world."],
+  "limits": [
+    "Movement starts once there is collision beneath PlayerStart.",
+    "Starts in single-player mode."
+  ],
+  "notSupported": ["Room play with VITE_WORLD requires world collision on the authority."]
+}

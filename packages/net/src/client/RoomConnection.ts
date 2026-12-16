@@ -43,6 +43,8 @@ export type ConnectionState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 
 export interface JoinRequest {
   /** The display name; the server may cut it. */
   name: string;
+  /** The player's public character URL. */
+  look?: string;
   /** A room code; absent joins the connection's default room. */
   room?: string;
 }
@@ -118,7 +120,7 @@ export interface RoomConnection {
    * copies first.
    */
   sendInput(bytes: Uint8Array): void;
-  /** Send one client text frame (`msg` or `ping`; never `hello`). Dropped unless `open`. */
+  /** Send one client text frame (`look`, `msg` or `ping`; never `hello`). Dropped unless `open`. */
   sendText(text: string): void;
   /**
    * Drop the link now and resume this seat, as after a lost link: the state

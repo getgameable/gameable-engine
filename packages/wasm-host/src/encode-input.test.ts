@@ -253,3 +253,68 @@ describe('quantizeInput', () => {
     expect(encoder.encode({ ...args, players: undefined }).players).toHaveLength(0);
   });
 });
+
+it('copies controls into pooled encoder records, preserves absence and matches f32 ABI rounding', () => {
+  const encoder = createInputEncoder();
+  const control = { yaw: 0.1, pitch: -0.2, moveX: 16384 / 32767, moveY: -1, spawn: 65535 };
+  const state = { ...snapshot(), control };
+  const remote = {
+    keys: { down: state.down, pressed: state.pressed, released: state.released },
+    mods: state.mods,
+    mouse: state.mouse,
+    gamepads: [],
+    focused: true,
+    control,
+  };
+  const args = {
+    frame: 0,
+    dt: 1 / 60,
+    elapsed: 0,
+    inputState: state,
+    bodies: new Float32Array(0),
+    bodyCount: 0,
+    players: [{ player: 1, seq: 27, input: remote }],
+  };
+  const frame = encoder.encode(args);
+  const owned = frame.players[0].input.control;
+  expect(owned).toEqual(control);
+  expect(owned).not.toBe(control);
+  quantizeInput(frame);
+  expect(owned).toEqual({
+    yaw: Math.fround(0.1),
+    pitch: Math.fround(-0.2),
+    moveX: Math.fround(16384 / 32767),
+    moveY: -1,
+    spawn: 65535,
+  });
+  expect(control.moveX).toBe(16384 / 32767);
+  expect(frame.players[0].seq).toBe(27);
+  const next = encoder.encode({
+    ...args,
+    inputState: snapshot(),
+    players: [{ player: 1, seq: 28, input: { ...remote, control: undefined } }],
+  });
+  expect(next.players[0].input.control).toBeUndefined();
+  expect(owned).toEqual({ yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 });
+  expect(next.input.control).toBeUndefined();
+  const again = encoder.encode(args);
+  expect(again.players[0].input.control).toBe(owned);
+  expect(owned).toEqual(control);
+});
+
+it('aliases the post-step vehicle lane and clears it when the source omits telemetry', () => {
+  const encoder = createInputEncoder();
+  const args = {
+    frame: 0,
+    dt: 1 / 60,
+    elapsed: 0,
+    inputState: snapshot(),
+    bodies: new Float32Array(0),
+    bodyCount: 0,
+  };
+  const vehicles = new Float32Array([1, 22]);
+  const input = encoder.encode({ ...args, vehicles });
+  expect(input.vehicles).toBe(vehicles);
+  expect(encoder.encode({ ...args, vehicles })).toBe(input);
+  expect(encoder.encode(args).vehicles).toHaveLength(0);
+});

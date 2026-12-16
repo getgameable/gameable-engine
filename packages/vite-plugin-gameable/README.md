@@ -65,7 +65,11 @@ if (import.meta.env.GAMEABLE_MODE === 'wasm') {
 - `options.three` / `options.source` — set either to `false` to opt out of
   the alias or the `gameable-source` resolve condition (`development` is the
   old name of `source`).
+- `options.runtime` — installs the engine failure runtime before game code in every page. Default `true`; set `false` to disable injection.
+- `options.check` — `'error'` (default), `'warn'` or `'off'`: `gameable check` on production builds.
 - `options.exclude` — extra packages kept out of the dependency pre-bundle.
+- Dev, direct mode: a broken edit to a game source keeps the game running (`GAMEABLE_RELOAD_KEPT_OLD_CODE`).
+- `options.rootPaths` — `'error'` on `--base ./` builds (else `'warn'`), or `'off'`: a leading-`/` address fails.
 - `resolveGameableMode(options, env)` / `resolveGameableConfig(options, env)` — the pure
   functions behind the plugin, so the behaviour is testable without a server.
 - `ALWAYS_EXCLUDED`, `NEVER_INLINED` — the built-in lists.

@@ -427,6 +427,24 @@ describe('pointer lock', () => {
     element.remove();
   });
 
+  it('takes a look turn from a headset as locked mouse movement for one step', () => {
+    const input = capture();
+    input.beginFrame();
+    input.consume();
+    expect(input.state.mouse.locked).toBe(false);
+    input.look(-120, 0);
+    input.beginFrame();
+    input.consume();
+    expect(input.state.mouse.locked).toBe(true);
+    expect(input.state.mouse.dx).toBe(-120);
+    input.endFrame();
+    // The next frame is the real state again: not locked, no delta.
+    input.beginFrame();
+    input.consume();
+    expect(input.state.mouse.locked).toBe(false);
+    expect(input.state.mouse.dx).toBe(0);
+  });
+
   it('requests the lock on mousedown when asked to', () => {
     const element = document.createElement('canvas');
     document.body.append(element);
@@ -676,5 +694,96 @@ describe('allocation', () => {
     expect(input.state.mouse).toBe(before.mouse);
     expect(input.state.gamepads[0]).toBe(before.pad);
     expect(input.state.gamepads[0].axes).toBe(before.axes);
+  });
+});
+
+describe('suspend and resume', () => {
+  it('drops what is held, ignores events and lock requests while suspended, then takes input again', () => {
+    const element = document.createElement('canvas');
+    document.body.append(element);
+    const lock = vi.fn((): void => undefined);
+    Object.defineProperty(element, 'requestPointerLock', { configurable: true, value: lock });
+    const input = createInputCapture(element, { pointerLock: true, focused: true });
+    open.push(input);
+
+    key('keydown', 'KeyW');
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, keyIndex('W'))).toBe(true);
+    expect(input.suspended).toBe(false);
+
+    input.suspend();
+    expect(input.suspended).toBe(true);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, keyIndex('W'))).toBe(false);
+
+    // Nothing gets in: a key, a click (and the click's lock request), the context menu.
+    key('keydown', 'KeyA');
+    element.dispatchEvent(
+      new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
+    );
+    input.requestPointerLock();
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    element.dispatchEvent(menu);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, keyIndex('A'))).toBe(false);
+    expect(lock).not.toHaveBeenCalled();
+    expect(menu.defaultPrevented).toBe(false);
+
+    input.resume();
+    expect(input.suspended).toBe(false);
+    key('keydown', 'KeyA');
+    const menuAgain = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    element.dispatchEvent(menuAgain);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, keyIndex('A'))).toBe(true);
+    expect(menuAgain.defaultPrevented).toBe(true);
+    input.requestPointerLock();
+    expect(lock).toHaveBeenCalledTimes(1);
+    element.remove();
+  });
+});
+
+describe('press', () => {
+  it('presses a key from the page with its edges, drops a repeat, and takes nothing while suspended', () => {
+    const input = capture();
+    const space = keyIndex('Space');
+    input.press(space, true);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, space)).toBe(true);
+    expect(wasPressed(input.state, space)).toBe(true);
+    input.endFrame();
+    // (held on: no second edge)
+    input.press(space, true);
+    input.beginFrame();
+    input.consume();
+    expect(wasPressed(input.state, space)).toBe(false);
+    expect(isDown(input.state, space)).toBe(true);
+    input.endFrame();
+    input.press(space, false);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, space)).toBe(false);
+    expect(wasReleased(input.state, space)).toBe(true);
+    input.endFrame();
+    // (a tap inside one step: pressed and released both seen)
+    input.press(space, true);
+    input.press(space, false);
+    input.beginFrame();
+    input.consume();
+    expect(wasPressed(input.state, space)).toBe(true);
+    expect(wasReleased(input.state, space)).toBe(true);
+    input.endFrame();
+    input.suspend();
+    input.press(space, true);
+    input.beginFrame();
+    input.consume();
+    expect(isDown(input.state, space)).toBe(false);
+    input.endFrame();
+    input.press(-1, true);
   });
 });

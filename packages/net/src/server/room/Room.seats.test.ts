@@ -95,6 +95,7 @@ describe('seats from features.multiplayer.maxPlayers', () => {
   it('refuses a wasm guest without maxPlayers instead of defaulting the seats', async () => {
     const guest = {
       guestModuleUrl: 'data:text/javascript,',
+      getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
       getCoreModule: (): Promise<WebAssembly.Module> => Promise.reject(new Error('unused')),
     };
     await expect(createEngineRoomGame({ guest, manifest: MANIFEST })).rejects.toThrow(

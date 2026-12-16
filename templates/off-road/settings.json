@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "name": "Off-road time trial",
+  "features": {
+    "characters": true
+  },
+  "world": {
+    "gravity": -9.81,
+    "maxEntities": 512
+  },
+  "physics": {
+    "gravity": [0, -9.81, 0]
+  },
+  "maxPlayers": 1,
+  "sendHz": 20,
+  "input": {
+    "touch": "sticks"
+  },
+  "ui": {
+    "theme": {
+      "shell": "gameable",
+      "gameplay": "gameable"
+    },
+    "hint": {
+      "text": "W/S or up/down: throttle, reverse and brake \u00b7 A/D or left/right: steer \u00b7 Space: handbrake \u00b7 Control: brake \u00b7 R: recover / retry \u00b7 Gamepad: left stick drive/brake, B recover / retry \u00b7 Touch: left stick drive/brake, Reset button \u00b7 Complete gates 1\u20133 then START"
+    }
+  }
+}

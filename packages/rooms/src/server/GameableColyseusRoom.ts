@@ -5,6 +5,7 @@
 import type { Identities, RoomGame } from '@gameable/net/server';
 import { type AuthContext, type Client, Room, ServerError } from '@colyseus/core';
 
+import { WorkerRoomGame } from './host/WorkerRoomGame.js';
 import { IDENTITY_TYPE, IDLE_CLOSE_CODE, INPUT_TYPE, TEXT_TYPE } from '../channels.js';
 import type { GameableCreateOptions, GameableRoomOptions } from './GameableRoomEntry.js';
 import { createAosSerializer } from './GameableSerializer.js';
@@ -20,7 +21,10 @@ import type { SeatMap } from './SeatMap.js';
 import { SeatQuota } from './SeatQuota.js';
 
 const TICK_MS = 1000 / 60;
-const MAX_MESSAGES_PER_SECOND = 200; // every client frame, Colyseus's own included; over it 4002, no hold
+// Allow 600 delayed INPUTs + 120 refill + 140 default text frames (40 +
+// 100 refusals before close), with 140 for protocol/headroom. Channel budgets
+// enforce sustained rates; this backstop counts every frame and closes with 4002.
+const MAX_MESSAGES_PER_SECOND = 1000;
 const CREATE_RESERVATION_SECONDS = 5; // a creator who never connects frees the room and slot in 5 s
 const JOIN_RESERVATION_SECONDS = 15; // later joiners: Colyseus's default
 
@@ -43,11 +47,14 @@ const JOIN_RESERVATION_SECONDS = 15; // later joiners: Colyseus's default
  * ```
  */
 export class GameableColyseusRoom extends Room {
+  /** Storage version pinned when this room opens; undefined for catalog rooms. */
+  version: string | undefined;
   private parts: RoomParts | null = null;
   private readonly listing = new RoomListing(this);
   private readonly failure = new RoomCrash(this, () => this.parts?.replication ?? null);
   private readonly lifecycle = new RoomLifecycle(() => this.parts, this.failure, this.listing);
   private reconnectSeconds = 30;
+  private staleMs = 3_000;
   private ending = false;
   private quota = new SeatQuota(undefined);
   private idle: IdleSeats | null = null;
@@ -75,18 +82,29 @@ export class GameableColyseusRoom extends Room {
 
   async onCreate(options: GameableRoomOptions & GameableCreateOptions): Promise<void> {
     this.listing.claim(options);
-    const parts = await buildRoomParts(options.entry, this.clients).catch((error: unknown) => {
-      this.listing.release(error);
-      throw error;
-    });
+    const { entry, parts } = await (async () => {
+      try {
+        const entry =
+          options.openBundle === undefined
+            ? options.entry
+            : await options.openBundle(this.roomName, String(options.version));
+        if (entry === undefined) throw new Error('room has no game entry');
+        if (options.openBundle !== undefined) this.version = String(options.version);
+        return { entry, parts: await buildRoomParts(entry, this.clients) };
+      } catch (error) {
+        this.listing.release(error);
+        throw error;
+      }
+    })();
     this.parts = parts;
     this.identities = options.identities ?? null;
     parts.replication.room = this.roomId;
-    this.maxClients = options.entry.maxPlayers;
+    this.maxClients = entry.maxPlayers;
     this.maxMessagesPerSecond = MAX_MESSAGES_PER_SECOND;
-    this.reconnectSeconds = options.entry.reconnectSeconds ?? 30;
+    this.reconnectSeconds = entry.reconnectSeconds ?? 30;
+    this.staleMs = entry.staleMs ?? 3_000;
     this.quota = new SeatQuota(options.limits);
-    this.idle = new IdleSeats((options.entry.idleSeconds ?? 120) * 1000, (sessionId) => {
+    this.idle = new IdleSeats((entry.idleSeconds ?? 120) * 1000, (sessionId) => {
       this.clients.get(sessionId)?.leave(IDLE_CLOSE_CODE);
     });
     this.seatReservationTimeout = CREATE_RESERVATION_SECONDS;
@@ -133,11 +151,20 @@ export class GameableColyseusRoom extends Room {
     return auth;
   }
 
-  onJoin(client: Client, options?: Record<string, unknown>): void {
+  async onJoin(client: Client, options?: Record<string, unknown>): Promise<void> {
     this.seatReservationTimeout = JOIN_RESERVATION_SECONDS;
     this.quota.take(client.sessionId, options); // 429 past the address's seats; onLeave follows
     const auth = client.auth as SeatAuth | undefined;
-    this.lifecycle.join(client.sessionId, auth?.name ?? options?.name, auth?.identity ?? null);
+    this.lifecycle.join(
+      client.sessionId,
+      auth?.name ?? options?.name,
+      auth?.identity ?? null,
+      auth === undefined ? options?.look : auth.look,
+    );
+    if (this.game instanceof WorkerRoomGame) {
+      const seat = this.seats.get(client.sessionId);
+      if (seat) await this.game.seatReady(seat.player.id);
+    }
     // Queued by Colyseus until the join is acked: the page has it right after its welcome.
     if (typeof auth?.minted === 'string') client.send(IDENTITY_TYPE, auth.minted);
   }
@@ -147,8 +174,12 @@ export class GameableColyseusRoom extends Room {
       this.allowReconnection(client, this.reconnectSeconds).catch(() => undefined); // expiry: onLeave
   }
 
-  onReconnect(client: Client): void {
+  async onReconnect(client: Client): Promise<void> {
     this.lifecycle.resume(client.sessionId);
+    if (this.game instanceof WorkerRoomGame) {
+      const seat = this.seats.get(client.sessionId);
+      if (seat) await this.game.seatReady(seat.player.id);
+    }
   }
 
   onLeave(client: Client, code?: number): void {
@@ -157,28 +188,43 @@ export class GameableColyseusRoom extends Room {
   }
 
   /**
-   * Colyseus's version force-closes a CONNECTED client whose token is
-   * presented again (4002, which `RoomSeating` would read as `flood`) and
-   * hands its seat over. A second tab with a copied token, or a stolen one,
-   * would free a live player's seat. Here only a held seat resumes.
+   * Only a held or stale seat resumes. Colyseus's default kicks a connected
+   * holder with 4002 (`flood`); use the idle close code for a dead link instead.
+   * A recently heard holder still refuses a copied or stolen token.
    *
    * @param token The reconnection token presented.
-   * @returns The held seat's session, or '' (refused: the matchmaker answers 524).
+   * @returns The seat's session, or '' (refused: the matchmaker answers 524).
    */
   override checkReconnectionToken(token: string): string {
-    if (this.clients.some((c) => c.reconnectionToken === token)) return '';
+    const client = this.clients.find((c) => c.reconnectionToken === token);
+    if (client !== undefined) {
+      if (!this.holdsSeat(token)) return '';
+      // Removes the old socket and calls onDrop/allowReconnection synchronously,
+      // without waiting for a lost TCP close handshake or marking abuse.
+      this.kickClient(client.sessionId, IDLE_CLOSE_CODE);
+      return client.sessionId;
+    }
     return super.checkReconnectionToken(token);
   }
 
   /**
    * Asked by the request gate before it meters a `reconnect`. No side effect:
-   * a connected client's token is refused here (see `checkReconnectionToken`).
+   * a connected holder qualifies only after `staleMs` without an inbound frame.
    *
    * @param token A reconnection token.
-   * @returns True when it names a seat this room holds for a reconnect.
+   * @returns True when it names a held or stale seat eligible to reconnect.
    */
   holdsSeat(token: string): boolean {
-    const sessionId: string | undefined = this.checkReconnectionToken(token);
+    const client = this.clients.find((c) => c.reconnectionToken === token);
+    if (client !== undefined) {
+      const seat = this.parts?.seats.get(client.sessionId);
+      return (
+        seat !== undefined &&
+        seat.dropped === null &&
+        performance.now() - seat.lastFrameAt >= this.staleMs
+      );
+    }
+    const sessionId = super.checkReconnectionToken(token);
     return typeof sessionId === 'string' && sessionId !== '';
   }
 

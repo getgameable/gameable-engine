@@ -1,17 +1,10 @@
 # Vendored OpenRigLogic
 
-`riglogic.wasm` and its emscripten glue `riglogic.js` are copied VERBATIM from
-`aos-threejs-poc/src/lib/orl/` @ `cdd63b10`.
+`riglogic.wasm` and its emscripten glue `riglogic.js` are vendored build output.
 
-Provenance, from that repository's `CLAUDE.md` ("The exact MetaHuman rig (ORL)"):
-
-> `src/lib/orl/riglogic.wasm` is the one static artifact and it is
-> identity-INDEPENDENT code, built from the embind surface in the aosTools
-> submodule (`aosTools/orl_wasm/`) — build tooling for a vendored library, the
-> same category as `aosTools/texavatars/`, so this repo carries the built wasm and
-> not the recipe. That build needs only Docker: OpenRigLogic is Epic's
-> MIT-licensed release and `build.sh` fetches it pinned by SHA, reproducing the
-> shipped binary byte for byte.
+`riglogic.wasm` is identity-independent code: OpenRigLogic, Epic's MIT-licensed
+release, fetched pinned by SHA and compiled with an embind surface. The build is
+reproducible byte for byte; this repository carries the built wasm, not the recipe.
 
 Two consequences that are load-bearing here:
 
@@ -26,5 +19,5 @@ Two consequences that are load-bearing here:
   hold one across calls.
 
 `.gitattributes` sends `**/*.wasm` to Git LFS; the `.js` glue is ordinary text and
-is tracked in git proper. Do not edit either file — change the aosTools build and
+is tracked in git proper. Do not edit either file — rebuild and
 re-copy.

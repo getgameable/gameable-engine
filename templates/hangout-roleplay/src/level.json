@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "GameMode",
+      "name": "commonsMode",
+      "position": [0, 0, 0],
+      "props": {
+        "respawnDelay": -1,
+        "playerStateClass": "ResidentState"
+      }
+    },
+    {
+      "class": "NavigationBounds",
+      "name": "townNav",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [12, 4, 12],
+        "build": "flat"
+      }
+    },
+    {
+      "class": "TriggerBox",
+      "name": "house",
+      "position": [-6, 1, 0],
+      "props": {
+        "halfExtents": [2.5, 3, 2.5]
+      }
+    },
+    {
+      "class": "TriggerBox",
+      "name": "shop",
+      "position": [6, 1, 0],
+      "props": {
+        "halfExtents": [2.5, 3, 2.5]
+      }
+    },
+    {
+      "class": "TriggerBox",
+      "name": "pier",
+      "position": [0, 1, -8],
+      "props": {
+        "halfExtents": [2.5, 3, 2.5]
+      }
+    },
+    {
+      "class": "CommonsStation",
+      "name": "board",
+      "position": [0, 1, 0],
+      "props": {
+        "command": "board",
+        "prompt": "E: choose a job",
+        "facingDegrees": 180,
+        "range": 1.7
+      }
+    },
+    {
+      "class": "CommonsStation",
+      "name": "wardrobe",
+      "position": [-6, 1, 0],
+      "props": {
+        "command": "wardrobe",
+        "prompt": "E: change outfit",
+        "facingDegrees": 180,
+        "range": 1.7
+      }
+    },
+    {
+      "class": "CommonsStation",
+      "name": "merchant",
+      "position": [6, 1, 0],
+      "props": {
+        "command": "sell",
+        "prompt": "E: sell fish",
+        "facingDegrees": 180,
+        "range": 1.7
+      }
+    },
+    {
+      "class": "CommonsStation",
+      "name": "stall",
+      "position": [8, 1, 1],
+      "props": {
+        "command": "work",
+        "prompt": "E: cook a meal",
+        "facingDegrees": 180,
+        "range": 1.7
+      }
+    }
+  ]
+}

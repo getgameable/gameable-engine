@@ -1,0 +1,33 @@
+{
+  "packages": {
+    "@gameable/core": "0.2.0",
+    "@gameable/sdk": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
+    "@gameable/assets": "0.2.0",
+    "@gameable/input": "0.2.0",
+    "@gameable/audio": "0.2.0",
+    "@gameable/physics-jolt": "0.2.0",
+    "@gameable/splat": "0.2.0",
+    "@gameable/game-host": "0.2.0",
+    "@gameable/net": "0.2.0",
+    "@gameable/rooms": "0.2.0",
+    "@gameable/character": "0.2.0",
+    "@gameable/animation": "0.2.0",
+    "@gameable/conversation": "0.2.0",
+    "@gameable/voice": "0.2.0",
+    "@gameable/bundle": "0.2.0",
+    "@gameable/presentation": "0.2.0",
+    "@gameable/xr": "0.2.0",
+    "@gameable/vfx": "0.2.0",
+    "@gameable/screens": "0.2.0",
+    "@gameable/world": "0.2.0",
+    "@gameable/cli": "0.2.0",
+    "@gameable/vite-plugin-gameable": "0.2.0",
+    "@gameable/test-harness": "0.2.0",
+    "create-gameable": "0.2.0",
+    "gameable": "0.2.0",
+    "@gameable/assets-placeholder": "0.2.0",
+    "@gameable/assets-aosrig": "0.2.0",
+    "@gameable/assets-aam": "0.2.0"
+  }
+}

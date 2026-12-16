@@ -16,16 +16,32 @@ import type { EngineRoomGame } from './EngineRoomGame.js';
 
 const MS = 1000 / 60;
 /** The placeholder arena's collision mesh, as a file URL. */
-const ARENA = new URL('../../../../assets-placeholder/assets/arena.collider.bin', import.meta.url).href;
+const ARENA = new URL('../../../../assets-placeholder/assets/arena.collider.bin', import.meta.url)
+  .href;
 
 /** A manifest whose arena declares the mesh collider, as `assets.json` does. */
 const MANIFEST = {
   version: 1,
   baseUrl: '',
   assets: [
-    { id: 'env.arena', type: 'splat', src: 'arena.spz', collider: { shape: 'mesh', src: ARENA, layer: 'static' } },
-    { id: 'crate', type: 'gltf', src: 'c.glb', collider: { shape: 'box', halfExtents: [1, 1, 1], offset: [20, 1, 0] } },
-    { id: 'ghost', type: 'gltf', src: 'g.glb', collider: { shape: 'sphere', radius: 1, layer: 'trigger' } },
+    {
+      id: 'env.arena',
+      type: 'splat',
+      src: 'arena.spz',
+      collider: { shape: 'mesh', src: ARENA, layer: 'static' },
+    },
+    {
+      id: 'crate',
+      type: 'gltf',
+      src: 'c.glb',
+      collider: { shape: 'box', halfExtents: [1, 1, 1], offset: [20, 1, 0] },
+    },
+    {
+      id: 'ghost',
+      type: 'gltf',
+      src: 'g.glb',
+      collider: { shape: 'sphere', radius: 1, layer: 'trigger' },
+    },
   ],
 };
 
@@ -79,7 +95,9 @@ afterEach(async () => {
  * @returns The joined player's entity height, from its welcome snapshot.
  */
 function heightOf(room: EngineRoomGame): number {
-  const snapshot = JSON.parse(room.snapshotFor(0)) as { entities: { entity: number; position: number[] }[] };
+  const snapshot = JSON.parse(room.snapshotFor(0)) as {
+    entities: { entity: number; position: number[] }[];
+  };
   const me = snapshot.entities.find((e) => e.entity === room.entityOf(0));
   if (me === undefined) throw new Error('the player has no entity');
   return me.position[1] ?? Number.NaN;
@@ -87,7 +105,12 @@ function heightOf(room: EngineRoomGame): number {
 
 describe('createEngineRoomGame: level colliders from the manifest', () => {
   it("a player's character stands on the arena: two seconds in, it has not fallen through", async () => {
-    game = await createEngineRoomGame({ definition: game0, manifest: MANIFEST, readAsset, seed: 7 });
+    game = await createEngineRoomGame({
+      definition: game0,
+      manifest: MANIFEST,
+      readAsset,
+      seed: 7,
+    });
     game.join(0, 'A', null);
     for (let i = 0; i < 120; i += 1) game.tick(i * MS);
     const y = heightOf(game);
@@ -143,7 +166,9 @@ describe('createEngineRoomGame: level colliders from the manifest', () => {
   it('a manifest collider that cannot be read fails the build, naming the asset', async () => {
     const broken = {
       ...MANIFEST,
-      assets: [{ ...MANIFEST.assets[0], collider: { shape: 'mesh', src: 'file:///nowhere/x.bin' } }],
+      assets: [
+        { ...MANIFEST.assets[0], collider: { shape: 'mesh', src: 'file:///nowhere/x.bin' } },
+      ],
     };
     await expect(
       createEngineRoomGame({ definition: game0, manifest: broken, readAsset }),

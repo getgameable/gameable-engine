@@ -4,7 +4,7 @@
  * The two sandboxes share the SDK runtime on purpose; the only difference is
  * which realm it runs in and how values cross. This test drives the same 300
  * scripted frames through both and compares `hashFrameOutput` frame by frame,
- * which covers transforms, commands, camera and HUD.
+ * which covers transforms, commands, camera, HUD and UI.
  *
  * The tape also carries the 0.2.0 lanes — two room players with their own
  * input (unrounded mouse floats included) and the `player-joined` / `message`
@@ -38,6 +38,8 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
   let wasmTags: string[][] = [];
   let directHud: { frame: number; json: string }[] = [];
   let wasmHud: { frame: number; json: string }[] = [];
+  let directUi: { frame: number; json: string }[] = [];
+  let wasmUi: { frame: number; json: string }[] = [];
 
   /**
    * Run the scripted tape through one sandbox.
@@ -49,7 +51,12 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
   function run(
     sandbox: Sandbox,
     harness: typeof import('@gameable/test-harness'),
-  ): { hashes: number[]; tags: string[][]; hud: { frame: number; json: string }[] } {
+  ): {
+    hashes: number[];
+    tags: string[][];
+    hud: { frame: number; json: string }[];
+    ui: { frame: number; json: string }[];
+  } {
     // Built per run, so neither mode sees the other's rounding.
     const one = harness.createInputState();
     const two = harness.createInputState();
@@ -78,6 +85,17 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
                 { tag: 'player-joined' as const, val: { player: 2, name: 'bo', data: undefined } },
                 { tag: 'message' as const, val: { player: 1, name: 'vote', payload: '{"for":2}' } },
                 { tag: 'message' as const, val: { player: 2, name: 'ping', payload: '{}' } },
+                {
+                  tag: 'ui' as const,
+                  val: {
+                    kind: 'click' as const,
+                    id: 'play',
+                    target: '',
+                    value: '',
+                    x: 12.5,
+                    y: 34.5,
+                  },
+                },
               ]
             : [];
         return {
@@ -96,7 +114,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
         };
       },
     });
-    return { hashes: result.hashes, tags: result.commandTags, hud: result.hud };
+    return { hashes: result.hashes, tags: result.commandTags, hud: result.hud, ui: result.ui };
   }
 
   beforeAll(async () => {
@@ -109,6 +127,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
     directHashes = d.hashes;
     directTags = d.tags;
     directHud = d.hud;
+    directUi = d.ui;
 
     const wasmHost = await createBoundaryHost();
     const wasm = await createWasmSandbox(wasmHost);
@@ -117,6 +136,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
     wasmHashes = w.hashes;
     wasmTags = w.tags;
     wasmHud = w.hud;
+    wasmUi = w.ui;
 
     expect(direct.dead).toBe(false);
     expect(wasm.dead).toBe(false);
@@ -132,6 +152,10 @@ describe.skipIf(!BOUNDARY_ENABLED)('direct / wasm parity', () => {
       // One ping every 50 frames from frame 3: 3, 53, ..., 253.
       expect(answered).toHaveLength(6);
     }
+  });
+
+  it('emits the same UI payloads', () => {
+    expect(wasmUi).toEqual(directUi);
   });
 
   it('emits the same HUD payloads', () => {

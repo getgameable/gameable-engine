@@ -21,6 +21,13 @@ const f = Math.fround;
  * @param state The input to normalise.
  */
 function quantizeInputState(state: InputState): void {
+  const control = state.control;
+  if (control != null) {
+    control.yaw = f(control.yaw);
+    control.pitch = f(control.pitch);
+    control.moveX = f(control.moveX);
+    control.moveY = f(control.moveY);
+  }
   const m = state.mouse;
   m.x = f(m.x);
   m.y = f(m.y);
@@ -65,9 +72,21 @@ export function quantizeInput(input: HostFrameInput): HostFrameInput {
   for (let i = 0; i < players.length; i += 1) quantizeInputState(players[i].input);
 
   for (const event of input.events) {
-    // `resized` is the only host event carrying an `f32`; width and height are
-    // `u32` and everything else in the variant is integers, ids and booleans.
+    // `resized` and `world-event` are the host events carrying an `f32`; everything
+    // else in the variant is integers, ids and booleans.
     if (event.tag === 'resized') event.val.devicePixelRatio = f(event.val.devicePixelRatio);
+    else if (event.tag === 'world-event') {
+      // A made world's knock or move: a point, a turn and a strength.
+      const { position: p, rotation: r } = event.val;
+      p.x = f(p.x);
+      p.y = f(p.y);
+      p.z = f(p.z);
+      r.x = f(r.x);
+      r.y = f(r.y);
+      r.z = f(r.z);
+      r.w = f(r.w);
+      event.val.strength = f(event.val.strength);
+    }
   }
 
   for (const c of input.contacts) {

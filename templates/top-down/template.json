@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "top-down",
+  "title": "Top-down shooter",
+  "description": "Move, aim and shoot chasing enemies in a compact arena.",
+  "genres": ["shooter", "arena"],
+  "camera": ["fixed"],
+  "input": ["keyboard-mouse"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": [],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "world.maxEntities": {
+        "type": "number",
+        "min": 16,
+        "max": 4096,
+        "integer": true
+      }
+    }
+  },
+  "keywords": ["top-down", "shooter", "zombies", "arena"],
+  "examplePrompts": ["Make a top-down zombie shooter."],
+  "limits": [
+    "Single-player starter; 16 enemies and 24 pooled bullets.",
+    "Arrow keys aim; Space fires."
+  ],
+  "notSupported": ["Built-in multiplayer combat"]
+}

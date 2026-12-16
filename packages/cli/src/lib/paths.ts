@@ -104,7 +104,22 @@ export function findRepoRoot(startDir: string): string | undefined {
   let dir = absPosix(startDir);
   for (;;) {
     const manifest = `${dir}/package.json`;
-    if (existsSync(manifest) && existsSync(`${dir}/wit`)) {
+    let candidate: boolean;
+    try {
+      candidate = existsSync(manifest) && existsSync(`${dir}/wit`);
+    } catch (error) {
+      // A restricted build may reach its filesystem boundary before the root.
+      // Stop discovery there instead of requiring read access to all ancestors.
+      if (
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'ERR_ACCESS_DENIED'
+      )
+        return undefined;
+      throw error;
+    }
+    if (candidate) {
       try {
         const json = JSON.parse(readFileSync(manifest, 'utf8')) as { workspaces?: unknown };
         const workspaces = json.workspaces;

@@ -7,7 +7,8 @@
  */
 import { gzipSync } from 'node:zlib';
 
-import { describe, expect, it } from 'vitest';
+import { AmbientLight } from 'three/webgpu';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createSplatObject,
@@ -218,6 +219,21 @@ it('opts into relighting through the normal factory and preserves the unlit defa
   asset.geometry.dispose();
 });
 
+it('takes the fork for a linear splat lit by host lights alone', async () => {
+  const { AnimatedGaussianSplat } = await import('./three-fork/AnimatedGaussianSplat.js');
+  const asset = await parseSplat(splatRow(0, 0, 0).buffer as ArrayBuffer, 'fixture.splat');
+  const lit = createSplatObject(asset, {
+    colorSpace: 'linear',
+    environmentLighting: {
+      radianceSH: Array.from({ length: 9 }, () => [0, 0, 0] as const),
+      ambientLights: [new AmbientLight(0xffffff, 1)],
+    },
+  });
+  expect(lit).toBeInstanceOf(AnimatedGaussianSplat);
+  lit.dispose();
+  asset.geometry.dispose();
+});
+
 it("draws a splat as sRGB by default, and as three's own GaussianSplat when told 'linear'", async () => {
   const { AnimatedGaussianSplat } = await import('./three-fork/AnimatedGaussianSplat.js');
   const plainAsset = await parseSplat(splatRow(0, 0, 0).buffer as ArrayBuffer, 'fixture.splat');
@@ -234,4 +250,58 @@ it("draws a splat as sRGB by default, and as three's own GaussianSplat when told
   place.dispose();
   plainAsset.geometry.dispose();
   placeAsset.geometry.dispose();
+});
+
+it("draws a photographed place in its own colours when told 'srgb', and three's own GaussianSplat when told 'linear'", async () => {
+  const { AnimatedGaussianSplat } = await import('./three-fork/AnimatedGaussianSplat.js');
+  const plainAsset = await parseSplat(splatRow(0, 0, 0).buffer as ArrayBuffer, 'fixture.splat');
+  const plain = createSplatObject(plainAsset, { colorSpace: 'linear' });
+  expect(plain).not.toBeInstanceOf(AnimatedGaussianSplat);
+  const placeAsset = await parseSplat(splatRow(0, 0, 0).buffer as ArrayBuffer, 'place.splat');
+  const place = createSplatObject(placeAsset, { colorSpace: 'srgb' });
+  expect(place).toBeInstanceOf(AnimatedGaussianSplat);
+  expect((place as InstanceType<typeof AnimatedGaussianSplat>).colorSpace).toBe('srgb');
+  expect(placeAsset.geometry.userData.colorSpace).toBe('srgb');
+  // a place the engine's splat layer takes adds up in the file's space; one it leaves in the scene in linear light
+  const fork = place as InstanceType<typeof AnimatedGaussianSplat>;
+  expect(fork.blendSpace).toBe('pass');
+  fork.setBlendSpace('file');
+  expect(fork.blendSpace).toBe('file');
+  expect(fork.material.mrtNode).not.toBeNull();
+  fork.setBlendSpace('linear');
+  expect(fork.material.mrtNode).toBeNull();
+  expect(() => {
+    fork.setBlendSpace('stored' as unknown as 'file');
+  }).toThrow(RangeError);
+  plain.dispose();
+  place.dispose();
+  plainAsset.geometry.dispose();
+  placeAsset.geometry.dispose();
+});
+
+it('tells a SOG and a streaming place apart by extension, file name and content', () => {
+  expect(sniffSplatFormat('/places/room.sog', new Uint8Array(8))).toBe('sog');
+  expect(sniffSplatFormat('/places/street.ssog', new Uint8Array(8))).toBe('ssog');
+  expect(sniffSplatFormat('/places/room/meta.json', new Uint8Array(8))).toBe('sog');
+  expect(sniffSplatFormat('/places/street/lod-meta.json', new Uint8Array(8))).toBe('ssog');
+  const text = (s: string): Uint8Array => new TextEncoder().encode(s);
+  expect(sniffSplatFormat('/places/a.json', text('{ "means": { "shape": [1, 1] } }'))).toBe('sog');
+  expect(sniffSplatFormat('/places/b.json', text('{ "lodLevels": 3, "filenames": [] }'))).toBe(
+    'ssog',
+  );
+});
+
+it('loads a root-absolute splat from the published game folder', async () => {
+  vi.stubGlobal('document', { baseURI: 'https://cdn.example/games/g1/0.0.9/site/index.html' });
+  const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(spzFile(1))));
+  try {
+    const asset = await loadSplat('/x.spz', { fetch });
+    expect(fetch).toHaveBeenCalledWith('https://cdn.example/games/g1/0.0.9/site/x.spz', {
+      signal: undefined,
+    });
+    expect(asset.geometry.getAttribute('position').count).toBe(1);
+    asset.geometry.dispose();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

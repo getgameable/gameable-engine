@@ -168,8 +168,15 @@ export const Health = makeStore(HEALTH_SPEC, maxEntities) as unknown as HealthSt
 export const Player: Record<string, never> = {};
 /** Tag: a hostile entity. */
 export const Enemy: Record<string, never> = {};
-/** Tag: something the player can pick up. */
+/** Tag: something the player can pick up. The actor is exported separately as {@link PickupActor}. */
 export const Pickup: Record<string, never> = {};
+
+/**
+ * Tag identifying actor roots.
+ *
+ * @example addComponent(ctx.world, entity, Actor);
+ */
+export const Actor: Record<string, never> = {};
 
 /** Every built-in component, in the fixed order `snapshot` serialises them. */
 export const BUILTIN_COMPONENTS = [
@@ -182,6 +189,7 @@ export const BUILTIN_COMPONENTS = [
   Player,
   Enemy,
   Pickup,
+  Actor,
 ] as const;
 
 /** Names matching `BUILTIN_COMPONENTS`, used in snapshot headers. */
@@ -195,6 +203,7 @@ export const BUILTIN_COMPONENT_NAMES = [
   'Player',
   'Enemy',
   'Pickup',
+  'Actor',
 ] as const;
 
 const STORES = [

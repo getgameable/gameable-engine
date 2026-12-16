@@ -1,0 +1,200 @@
+/* Race candy palette: this kit deliberately uses the requested display style. */
+[data-gameable-theme='raceCandy'] {
+  --race-pink: #ff4fa3;
+  --race-purple: #7c5cff;
+  --race-yellow: #ffd23f;
+  --race-teal: #2ee6c8;
+  --race-sky: #4fc3ff;
+  --race-white: #fff;
+  --race-ink: #322050;
+}
+[data-gameable-theme='raceCandy'] {
+  .gm-match-hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    color: var(--race-white);
+    font:
+      18px/1.35 'Titan One',
+      sans-serif;
+    text-shadow:
+      2px 2px 0 var(--race-ink),
+      -1px -1px 0 var(--race-ink);
+    z-index: 22;
+  }
+  .gm-match-panel {
+    position: absolute;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--race-purple);
+    border: 4px solid var(--race-white);
+    border-radius: 32px;
+    padding: 20px 32px;
+    max-height: 65vh;
+    overflow: auto;
+    min-width: 280px;
+    max-width: none;
+    text-align: center;
+  }
+  .gm-match-panel > div,
+  .gm-match-rows > div,
+  .gm-match-controls > div {
+    margin-bottom: 5px;
+  }
+  /* The rows and controls wrappers lay their children out as if they were the panel's own. */
+  .gm-match-rows,
+  .gm-match-controls {
+    display: contents;
+  }
+  .gm-match-controls [hidden] {
+    display: none;
+  }
+  .gm-match-panel.racing {
+    inset: 24px 24px auto;
+    transform: none;
+    display: flex;
+    justify-content: space-between;
+    background: transparent;
+    border: 0;
+    padding-right: 240px;
+    min-width: 0;
+  }
+  .gm-match-panel.countdown {
+    display: none;
+  }
+  .gm-match-panel.results {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .gm-match-hud .gm-cta {
+    pointer-events: auto;
+    border: 4px solid var(--race-white);
+    border-radius: 999px;
+    padding: 18px 48px;
+    background: var(--race-pink);
+    color: var(--race-white);
+    font: inherit;
+    font-size: 28px;
+    cursor: pointer;
+    text-shadow: inherit;
+  }
+  .gm-control-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .gm-match-controls button:not(.gm-cta) {
+    position: static;
+    margin: 10px;
+    pointer-events: auto;
+    font: 600 13px/1.4 var(--font);
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--s2);
+    color: var(--text);
+    text-shadow: none;
+    cursor: pointer;
+  }
+  .gm-match-hud button:focus-visible {
+    outline: 4px solid var(--race-yellow);
+  }
+  .gm-match-banner {
+    position: absolute;
+    top: 48%;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(64px, 7vw, 96px);
+    line-height: 1.1;
+    text-shadow:
+      4px 4px 0 var(--race-ink),
+      -2px -2px 0 var(--race-ink);
+  }
+  .gm-player-tag {
+    position: fixed;
+    left: 0;
+    top: 0;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--race-purple);
+    color: var(--race-white);
+    font:
+      18px 'Titan One',
+      sans-serif;
+    pointer-events: none;
+    z-index: 19;
+  }
+  .confetti {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    width: 12px;
+    height: 20px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .confetti {
+      display: none;
+    }
+  }
+  .gm-match-panel progress {
+    display: block;
+    width: 100%;
+    height: 24px;
+    accent-color: var(--race-yellow);
+    border-radius: 999px;
+  }
+  .gm-match-roster {
+    position: absolute;
+    top: 64px;
+    right: 0;
+    border-radius: 16px;
+    padding: 12px;
+    background: var(--race-purple);
+    text-align: right;
+  }
+  .gm-match-banner.gm-match-card {
+    left: 10%;
+    width: 80%;
+    box-sizing: border-box;
+    border-radius: 32px;
+    background: var(--race-purple);
+    border: 4px solid var(--race-white);
+    padding: 24px;
+  }
+  @media (max-width: 760px) {
+    .gm-match-panel.racing {
+      padding: 20px 154px 20px 0;
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  @media (width < 600px), (height < 500px) {
+    .gm-match-panel.lobby,
+    .gm-match-panel.loading {
+      top: calc(var(--race-badge-bottom, 0px) + 8px);
+      max-height: calc(100dvh - var(--race-badge-bottom, 0px) - 24px);
+      max-width: calc(100vw - 32px);
+      min-width: min(280px, calc(100vw - 32px));
+      box-sizing: border-box;
+      overflow-wrap: anywhere;
+      pointer-events: auto;
+    }
+  }
+  .gm-match-hud p {
+    color: inherit;
+    font: inherit;
+  }
+  .gm-match-panel.loading + .gm-match-banner {
+    font: 800 22px/1.5 var(--font);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-gameable-theme='raceCandy'] * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

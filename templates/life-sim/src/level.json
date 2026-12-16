@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "calendar",
+      "class": "LifeMode",
+      "position": [0, 0, 0]
+    },
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [0, 1.15, 7]
+    },
+    {
+      "name": "navigation",
+      "class": "NavigationBounds",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [12, 3, 12],
+        "cellSize": 1
+      }
+    },
+    {
+      "name": "garden",
+      "class": "TargetPoint",
+      "position": [-5, 1.15, 0]
+    },
+    {
+      "name": "market",
+      "class": "TargetPoint",
+      "position": [5, 1.15, 0]
+    },
+    {
+      "name": "square",
+      "class": "TargetPoint",
+      "position": [0, 1.15, -5]
+    },
+    {
+      "name": "arden",
+      "class": "Neighbour",
+      "position": [-3, 1.15, 3],
+      "props": {
+        "neighbour": 0,
+        "character": "char.guide",
+        "prompt": "E: talk to Arden"
+      }
+    },
+    {
+      "name": "brook",
+      "class": "Neighbour",
+      "position": [-1, 1.15, 3],
+      "props": {
+        "neighbour": 1,
+        "character": "char.guide",
+        "prompt": "E: talk to Brook"
+      }
+    },
+    {
+      "name": "cleo",
+      "class": "Neighbour",
+      "position": [1, 1.15, 3],
+      "props": {
+        "neighbour": 2,
+        "character": "char.guide",
+        "prompt": "E: talk to Cleo"
+      }
+    },
+    {
+      "name": "dev",
+      "class": "Neighbour",
+      "position": [3, 1.15, 3],
+      "props": {
+        "neighbour": 3,
+        "character": "char.guide",
+        "prompt": "E: talk to Dev"
+      }
+    },
+    {
+      "name": "arden.ai",
+      "class": "AIController",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "arden",
+        "moveSpeed": 1.6
+      }
+    },
+    {
+      "name": "brook.ai",
+      "class": "AIController",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "brook",
+        "moveSpeed": 1.6
+      }
+    },
+    {
+      "name": "cleo.ai",
+      "class": "AIController",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "cleo",
+        "moveSpeed": 1.6
+      }
+    },
+    {
+      "name": "dev.ai",
+      "class": "AIController",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "dev",
+        "moveSpeed": 1.6
+      }
+    },
+    {
+      "name": "kitchen",
+      "class": "Place",
+      "position": [-3, 0, 6],
+      "props": {
+        "activity": "eat",
+        "prompt": "E: eat",
+        "range": 2.5
+      }
+    },
+    {
+      "name": "job",
+      "class": "Place",
+      "position": [4, 0, 6],
+      "props": {
+        "activity": "work",
+        "prompt": "E: work for 4 coins",
+        "range": 2.5
+      }
+    },
+    {
+      "name": "bench",
+      "class": "Place",
+      "position": [0, 0, 3],
+      "props": {
+        "activity": "sit",
+        "prompt": "E: sit",
+        "range": 2.5
+      }
+    },
+    {
+      "name": "home",
+      "class": "Place",
+      "position": [-6, 0, 6],
+      "props": {
+        "activity": "sleep",
+        "prompt": "E: sleep",
+        "range": 2.5
+      }
+    },
+    {
+      "name": "kitchenSign",
+      "class": "WorldText",
+      "position": [-3, 1.7, 6],
+      "props": {
+        "text": "Kitchen"
+      }
+    },
+    {
+      "name": "jobSign",
+      "class": "WorldText",
+      "position": [4, 1.7, 6],
+      "props": {
+        "text": "Market work"
+      }
+    },
+    {
+      "name": "benchSign",
+      "class": "WorldText",
+      "position": [0, 1.7, 3],
+      "props": {
+        "text": "Village bench"
+      }
+    },
+    {
+      "name": "homeSign",
+      "class": "WorldText",
+      "position": [-6, 1.7, 6],
+      "props": {
+        "text": "Home"
+      }
+    }
+  ]
+}

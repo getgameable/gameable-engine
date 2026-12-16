@@ -103,7 +103,7 @@ export interface SMTransition {
 /**
  * Everything the graph evaluator needs from the outside world.
  *
- * The POC read all of this from module singletons (`animVariables`,
+ * All of this used to be read from module singletons (`animVariables`,
  * `smRuntime`, `debugState`) and from `Date.now()`. Injecting it is what makes
  * the evaluator testable, lets two characters share one graph, and keeps the
  * clock consistent with the rest of the package.

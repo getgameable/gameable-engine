@@ -4,9 +4,13 @@
  */
 import { assetId } from '../assets';
 import { audio } from '../audio';
+import { music } from '../music';
+import { vfx } from '../vfx';
 import { camera } from '../camera';
 import { character } from '../character';
 import { hud } from '../hud';
+import { levels } from '../actors/levels';
+import { ui } from '../ui/ui';
 import { input } from '../input';
 import { physics } from '../physics';
 import { despawn, spawn } from '../prefab';
@@ -48,10 +52,31 @@ export function createGameContext(
     physics,
     camera,
     hud,
+    levels,
+    pause: {
+      push(reason) {
+        if (!rt.pauseReasons.includes(reason)) rt.pauseReasons.push(reason);
+        rt.commands.pausePush(reason);
+      },
+      pop(reason) {
+        const i = rt.pauseReasons.indexOf(reason);
+        if (i >= 0) rt.pauseReasons.splice(i, 1);
+        rt.commands.pausePop(reason);
+      },
+      reasons() {
+        return rt.pauseReasons;
+      },
+    },
+    ui,
     audio,
+    music,
+    vfx,
     character,
     get contacts() {
       return rt.contacts;
+    },
+    get started() {
+      return rt.started;
     },
     get events() {
       return rt.events;

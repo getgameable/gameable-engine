@@ -1,9 +1,14 @@
 /**
  * `engineGame` — a real game, run by `createEngineRoomGame`, as a catalog game.
  */
-import { createEngineRoomGame, type EngineRoomGameOptions, type WasmGuest } from '@gameable/net/server';
+import {
+  createEngineRoomGame,
+  type EngineRoomGameOptions,
+  type WasmGuest,
+} from '@gameable/net/server';
 import { DEFAULT_ROOM_SEATS, type GameDefinition, roomSeats, roomSendHz } from '@gameable/sdk';
 
+import { createWorkerRoomGame } from './WorkerRoomGame.js';
 import type { SeatBudgets } from '../SeatMap.js';
 import type { CatalogGame } from './RoomCatalog.js';
 
@@ -18,8 +23,10 @@ import type { CatalogGame } from './RoomCatalog.js';
  * const options: EngineGameOptions = { definition: game, manifest: './assets.json', seed: 7 };
  * ```
  */
-export interface EngineGameOptions
-  extends Omit<EngineRoomGameOptions, 'definition' | 'guest' | 'maxPlayers' | 'seed'> {
+export interface EngineGameOptions extends Omit<
+  EngineRoomGameOptions,
+  'definition' | 'guest' | 'maxPlayers' | 'seed'
+> {
   /**
    * The game's `defineGame` result: its `features.multiplayer` sets the seats
    * and the send rate. For a wasm game only its `features` are read, so a
@@ -39,6 +46,8 @@ export interface EngineGameOptions
   readonly guest?: WasmGuest;
   /** Rows frames per second to each player. Default: the game's `features.multiplayer.sendHz`, else 20. */
   readonly sendHz?: number;
+  /** Main-thread watchdog deadline per guest frame, in ms. Default 3000. */
+  readonly guestFrameMs?: number;
   /** Seconds a dropped seat is held. Default: the server's `leaveAfterMs`. */
   readonly reconnectSeconds?: number;
   /** Each seat's text and input budgets. */
@@ -60,7 +69,7 @@ export interface EngineGameOptions
  * ```ts
  * import { createRoomServer, engineGame } from 'gameable/rooms/server';
  * import game from './game.js';
- * import { guest } from './guest.js'; // the game built to wasm: { guestModuleUrl, getCoreModule }
+ * import { guest } from './guest.js'; // the game built to wasm: { guestModuleUrl, getCoreBytes, getCoreModule }
  *
  * const server = createRoomServer({
  *   port: 8790,
@@ -70,7 +79,8 @@ export interface EngineGameOptions
  * ```
  */
 export function engineGame(options: EngineGameOptions): CatalogGame {
-  const { definition, guest, sendHz, reconnectSeconds, budgets, seed, ...engine } = options;
+  const { definition, guest, sendHz, reconnectSeconds, budgets, seed, guestFrameMs, ...engine } =
+    options;
   return {
     maxPlayers: roomSeats(definition) ?? DEFAULT_ROOM_SEATS,
     direct: guest === undefined,
@@ -80,8 +90,11 @@ export function engineGame(options: EngineGameOptions): CatalogGame {
     create: ({ maxPlayers }) => {
       const roll = typeof seed === 'function' ? seed() : seed;
       const room = roll === undefined ? engine : { ...engine, seed: roll };
-      return createEngineRoomGame(
-        guest === undefined ? { ...room, definition, maxPlayers } : { ...room, guest, maxPlayers },
+      if (guest === undefined) return createEngineRoomGame({ ...room, definition, maxPlayers });
+      return createWorkerRoomGame(
+        { ...room, guest, maxPlayers },
+        sendHz ?? roomSendHz(definition),
+        guestFrameMs,
       );
     },
   };

@@ -105,6 +105,11 @@ interface AttributeDataLike {
   readonly byteLength?: number;
 }
 
+/** What `backend.get(attribute)` is, written: three's own record of an attribute (`DataMap`, one object each). */
+interface AttributeRecordLike {
+  buffer?: GPUBuffer;
+}
+
 /** The slice of `WebGPUBackend` / `WebGLBackend` this file uses. */
 interface BackendLike {
   readonly isWebGLBackend?: boolean;
@@ -371,6 +376,55 @@ export function acquireSplatGPUBuffers(renderer: WebGPURenderer, splat: object):
 }
 
 /**
+ * {@link acquireSplatGPUBuffers} for a splat whose every slot the GPU clears before it is drawn (`AnimatedSplat`'s build
+ * clears them all with `clearBuffer`): each of the four buffers three has not made yet is made on the card empty, with
+ * the size and the use three gives it (`WebGPUAttributeUtils.createAttribute`, `WebGPUBackend.createStorageAttribute`),
+ * and put on three's own record of the attribute, so three keeps it as its own and never makes one. Three makes a
+ * buffer mapped and copies the page's array into it: zeros here, about 36-42 ms of the page's thread for a
+ * 1.1-1.3 M-gaussian character. An attribute three would pad (an `itemSize` of 3, or a stride that is
+ * not whole words), or a backend with no record to write, is left to three, as before.
+ *
+ * @param renderer An initialised `WebGPURenderer`.
+ * @param splat A `GaussianSplat` or `AnimatedGaussianSplat` whose slots the caller clears on the GPU.
+ * @returns The four buffers, as {@link acquireSplatGPUBuffers} returns them.
+ * @throws {Error} When the backend is WebGL, the renderer is not initialised, or three's internals moved.
+ */
+export function acquireClearedSplatGPUBuffers(
+  renderer: WebGPURenderer,
+  splat: object,
+): SplatGPUBuffers {
+  const device = getGPUDevice(renderer);
+  const backend = (renderer as unknown as RendererLike).backend;
+  if (backend?.get !== undefined) {
+    const attributes = splatStorageAttributes(splat) as unknown as Record<string, unknown>;
+    for (const key of KEYS) {
+      const attribute = attributes[key] as {
+        readonly array?: unknown;
+        readonly itemSize?: number;
+        readonly name?: string;
+      };
+      const array = attribute.array;
+      // (only what three would lay out as it is: four floats or one word a gaussian)
+      if (!(array instanceof Float32Array || array instanceof Uint32Array)) continue;
+      if (attribute.itemSize !== 4 && attribute.itemSize !== 1) continue;
+      const record: AttributeRecordLike | undefined = backend.get(attribute);
+      if (record === undefined || record.buffer !== undefined) continue;
+      const bytes = array.byteLength;
+      record.buffer = device.createBuffer({
+        label: attribute.name ?? '',
+        size: bytes + ((4 - (bytes % 4)) % 4),
+        usage:
+          GPUBufferUsage.STORAGE |
+          GPUBufferUsage.VERTEX |
+          GPUBufferUsage.COPY_SRC |
+          GPUBufferUsage.COPY_DST,
+      });
+    }
+  }
+  return acquireSplatGPUBuffers(renderer, splat);
+}
+
+/**
  * Materialise one `StorageBufferAttribute` as a real `GPUBuffer` and hand it back.
  *
  * For a producer that writes a buffer from its own compute pass which a three material then
@@ -533,8 +587,13 @@ export function clearStorageAttributeRange(
  * allocated after the first `start`.
  */
 export interface StorageReadback {
-  /** The attribute's contents as of the last `start` whose `poll` returned true. */
+  /**
+   * The attribute's contents as of the last `start` whose `poll` returned true (made on first
+   * read: an owner that lands every read-back in arrays of its own never makes it).
+   */
   readonly data: Float32Array;
+  /** Floats in a read-back (`data`'s length, and `poll`'s `into`'s). */
+  readonly length: number;
   /** True between a successful `start` and the `poll` that lands it. */
   readonly pending: boolean;
   /**
@@ -547,9 +606,11 @@ export interface StorageReadback {
   /**
    * Land the copy in flight if the GPU is done with it. Never waits.
    *
-   * @returns True exactly once per `start`, when `data` has just been refreshed.
+   * @param into Where to land it instead of `data` (as long as `data`): an owner that hands the
+   *   centres on (to a worker) lands each read-back in an array of its own.
+   * @returns True exactly once per `start`, when `data` (or `into`) has just been refreshed.
    */
-  poll(): boolean;
+  poll(into?: Float32Array): boolean;
   /**
    * Delete the staging buffer and any fence. Idempotent.
    *
@@ -604,13 +665,18 @@ export function createStorageReadback(
 
   const gl = backend.gl;
   const owner = backend;
-  const data = new Float32Array(array.length);
+  const length = array.length;
+  let own: Float32Array | null = null;
+  const data = (): Float32Array => (own ??= new Float32Array(length));
   let staging: WebGLBuffer | null = null;
   let sync: WebGLSync | null = null;
   let disposed = false;
 
   return {
-    data,
+    get data() {
+      return data();
+    },
+    length,
     get pending() {
       return sync !== null;
     },
@@ -625,11 +691,11 @@ export function createStorageReadback(
         // readback, never used it here (every cycle warned that it was discarded, and each
         // read cost the same ~2 ms at 250k either way), and floods the console until WebGL
         // stops reporting errors. A COPY usage is outside that tracking.
-        gl.bufferData(gl.COPY_WRITE_BUFFER, data.byteLength, gl.DYNAMIC_COPY);
+        gl.bufferData(gl.COPY_WRITE_BUFFER, length * 4, gl.DYNAMIC_COPY);
       }
       gl.bindBuffer(gl.COPY_READ_BUFFER, source);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, staging);
-      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, data.byteLength);
+      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, 0, 0, length * 4);
       gl.bindBuffer(gl.COPY_READ_BUFFER, null);
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
       sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
@@ -637,15 +703,17 @@ export function createStorageReadback(
       gl.flush();
       return sync !== null;
     },
-    poll() {
+    poll(into) {
       if (sync === null || staging === null) return false;
+      if (into !== undefined && into.length !== length)
+        throw new RangeError('@gameable/splat: a readback lands in an array of its own length');
       const status = gl.clientWaitSync(sync, 0, 0);
       if (status === gl.TIMEOUT_EXPIRED) return false;
       gl.deleteSync(sync);
       sync = null;
       if (status === gl.WAIT_FAILED) return false;
       gl.bindBuffer(gl.COPY_READ_BUFFER, staging);
-      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, data);
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, into ?? data());
       gl.bindBuffer(gl.COPY_READ_BUFFER, null);
       return true;
     },
@@ -658,4 +726,57 @@ export function createStorageReadback(
       staging = null;
     },
   };
+}
+
+/**
+ * Drop the CPU copy of storage attributes the GPU already holds, and say how many bytes that freed.
+ *
+ * three keeps every `StorageBufferAttribute`'s `array` after uploading it. A dynamic splat's arrays
+ * are zeros the owner never reads again (it writes the GPU buffers directly), and for a streaming
+ * place of millions of gaussians they are hundreds of megabytes of page memory. An attribute the
+ * backend has a `GPUBuffer` for gets an empty array of the same type in place of its copy; three only
+ * reads `array` again when the attribute's `version` changes (`needsUpdate`), which a dynamic
+ * splat never asks for. Its memory accounting (`renderer.info.memory`) kept the size at creation.
+ * An attribute not yet on the GPU (the sort's buffers before the first sort) is left alone: call
+ * again after a frame. On the WebGL fallback nothing is released (its transform feedback, PBO
+ * textures and readback read the arrays).
+ *
+ * @param renderer An initialised `WebGPURenderer` on the WebGPU backend.
+ * @param attributes The attributes, e.g. `splat.storageAttributes()`.
+ * @returns Bytes released, and how many attributes are still waiting for their GPU buffer.
+ *
+ * @example
+ * ```ts
+ * const { bytes, waiting } = releaseStorageCopies(renderer, sink.splat.storageAttributes());
+ * if (waiting > 0) requestAnimationFrame(() => releaseStorageCopies(renderer, sink.splat.storageAttributes()));
+ * ```
+ */
+export function releaseStorageCopies(
+  renderer: WebGPURenderer,
+  attributes: Iterable<object>,
+): { bytes: number; waiting: number } {
+  const backend = (renderer as unknown as RendererLike).backend;
+  if (
+    backend === undefined ||
+    backend.isWebGLBackend === true ||
+    typeof backend.get !== 'function'
+  ) {
+    return { bytes: 0, waiting: 0 };
+  }
+  let bytes = 0;
+  let waiting = 0;
+  for (const attribute of attributes) {
+    const holder = attribute as {
+      array?: { byteLength: number; constructor: new (n: number) => unknown };
+    };
+    const array = holder.array;
+    if (array === undefined || array.byteLength === 0) continue;
+    if (peek(backend, attribute)?.buffer === undefined) {
+      waiting += 1;
+      continue;
+    }
+    bytes += array.byteLength;
+    holder.array = new array.constructor(0) as typeof array;
+  }
+  return { bytes, waiting };
 }

@@ -5,7 +5,7 @@
  * Handing them this one makes AAM-hosted assets load with no other change to a
  * game: entries whose URL is under the deployment get the `X-API-Key` header
  * and the retry policy, and every other entry — a public CDN, a `blob:` URL, a
- * file from the game's own `/assets/` directory — goes through untouched.
+ * file from the game's own `assets/` directory — goes through untouched.
  *
  * That split is the whole point. A single fetch wrapper that attached the key
  * to everything would post the credential to any third-party host that happened
@@ -33,7 +33,7 @@ export interface AamResolver {
  *
  * const client = createAamClient({ baseUrl: 'https://aam.example', apiKey: key });
  * const resolver = createAamResolver(client);
- * const manifest = await loadManifest('/assets/assets.json', { fetch: resolver.fetch });
+ * const manifest = await loadManifest('assets/assets.json', { fetch: resolver.fetch });
  * console.log(manifest.assets.length);
  * ```
  */

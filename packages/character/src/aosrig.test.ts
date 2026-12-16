@@ -2,7 +2,7 @@
 // bundles it (every gameable/three app) would get both wasm files in its build.
 // Walks the static imports from src/aosrig.ts.
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,8 +33,11 @@ function reach(entry: string): { files: Set<string>; bare: Set<string> } {
       ...[...text.matchAll(sideEffect)].map((m) => m[1]),
     ];
     for (const spec of specs) {
-      if (spec.startsWith('.')) todo.push(resolve(dirname(file), spec.replace(/\.js$/, '.ts')));
-      else bare.add(spec);
+      if (spec.startsWith('.')) {
+        // (a vendored file names its neighbour without an extension)
+        const path = resolve(dirname(file), spec.replace(/\.js$/, '.ts'));
+        todo.push(existsSync(path) ? path : `${path}.ts`);
+      } else bare.add(spec);
     }
   }
   return { files, bare };

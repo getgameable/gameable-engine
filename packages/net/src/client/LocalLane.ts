@@ -26,6 +26,7 @@ export class LocalLane {
       mods: snapshot.mods,
       mouse: snapshot.mouse,
       gamepads: NO_GAMEPADS,
+      control: snapshot.control,
       focused: true,
     };
     this.lane = { player: 0, seq: 0, input: this.input };
@@ -46,6 +47,7 @@ export class LocalLane {
     keys.pressed = snapshot.pressed;
     keys.released = snapshot.released;
     const input = this.input;
+    input.control = snapshot.control;
     input.mods = snapshot.mods;
     input.mouse = snapshot.mouse;
     input.gamepads = snapshot.gamepads ?? NO_GAMEPADS;

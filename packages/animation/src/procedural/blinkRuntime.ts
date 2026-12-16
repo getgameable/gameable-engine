@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/src/lib/blinkRuntime.js @ cdd63b10
 /**
  * blinkRuntime — procedural blink controller.
  *
@@ -6,13 +5,13 @@
  * `EyeBlinkRight` = 7) after the face clips have been blended, so a clip that
  * already holds the eyes half-closed is added to rather than replaced.
  *
- * Two changes from the POC. The module singleton is gone — it made two
+ * Two changes from the earlier version. The module singleton is gone — it made two
  * characters in one scene share one blink phase, and it made the scheduler
  * un-resettable between tests — so this is a factory. And `performance.now()`
  * is injected as `now()`, which is what makes the envelope deterministic under
  * a fake clock.
  *
- * Defaults match Unreal's DynamicBlinkSM timing.
+ * Defaults set the blink-state timing.
  */
 import { ARKIT_EYE_BLINK_LEFT, ARKIT_EYE_BLINK_RIGHT } from '../face/arkitNames';
 import { type Clock, defaultClock } from '../clock';
@@ -31,7 +30,7 @@ export interface BlinkConfig {
   openMs: number;
 }
 
-/** The Unreal DynamicBlinkSM timings the POC shipped with. */
+/** The default blink-state timings. */
 export const BLINK_DEFAULTS: Readonly<BlinkConfig> = Object.freeze({
   minInterval: 2.0,
   maxInterval: 6.0,
@@ -117,8 +116,8 @@ export function createBlinkRuntime(options: BlinkRuntimeOptions = {}): BlinkRunt
   }
 
   // `blinking` is a flag rather than a `blinkStart === 0` sentinel: an injected
-  // clock legitimately starts at 0, and the POC's sentinel made the first blink
-  // of a run silently never fire under one.
+  // clock legitimately starts at 0, and the sentinel used to make the first
+  // blink of a run silently never fire under one.
   let blinking = false;
   let blinkStart = 0;
   let nextBlinkAt = now() + randomDelay();

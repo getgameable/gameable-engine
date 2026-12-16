@@ -35,6 +35,8 @@ export type {
   PerPlayerOutput,
   PlayerInput,
   ServerAdapterOptions,
+  RiderDoor,
+  ThingDoor,
   VisualSnapshot,
   WarnSink,
   WorldSnapshot,

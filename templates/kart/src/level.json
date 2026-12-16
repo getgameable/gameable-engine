@@ -1,0 +1,179 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "BlockingVolume",
+      "position": [0, -0.5, 0],
+      "props": {
+        "halfExtents": [55, 0.5, 55]
+      }
+    },
+    {
+      "class": "CheckpointVolume",
+      "name": "gate0",
+      "position": [30.0, 1, 0.0],
+      "yaw": 0,
+      "scale": [9, 3, 1],
+      "props": {
+        "mode": "lap",
+        "raceId": "mint",
+        "order": 0
+      }
+    },
+    {
+      "class": "CheckpointVolume",
+      "name": "gate1",
+      "position": [0.0, 1, 30.0],
+      "yaw": -90,
+      "scale": [9, 3, 1],
+      "props": {
+        "mode": "lap",
+        "raceId": "mint",
+        "order": 1
+      }
+    },
+    {
+      "class": "CheckpointVolume",
+      "name": "gate2",
+      "position": [-30.0, 1, 0.0],
+      "yaw": -180,
+      "scale": [9, 3, 1],
+      "props": {
+        "mode": "lap",
+        "raceId": "mint",
+        "order": 2
+      }
+    },
+    {
+      "class": "CheckpointVolume",
+      "name": "gate3",
+      "position": [-0.0, 1, -30.0],
+      "yaw": -270,
+      "scale": [9, 3, 1],
+      "props": {
+        "mode": "lap",
+        "raceId": "mint",
+        "order": 3
+      }
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line0",
+      "position": [30.0, 0.8, 0.0]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line1",
+      "position": [27.716, 0.8, 11.481]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line2",
+      "position": [21.213, 0.8, 21.213]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line3",
+      "position": [11.481, 0.8, 27.716]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line4",
+      "position": [0.0, 0.8, 30.0]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line5",
+      "position": [-11.481, 0.8, 27.716]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line6",
+      "position": [-21.213, 0.8, 21.213]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line7",
+      "position": [-27.716, 0.8, 11.481]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line8",
+      "position": [-30.0, 0.8, 0.0]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line9",
+      "position": [-27.716, 0.8, -11.481]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line10",
+      "position": [-21.213, 0.8, -21.213]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line11",
+      "position": [-11.481, 0.8, -27.716]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line12",
+      "position": [-0.0, 0.8, -30.0]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line13",
+      "position": [11.481, 0.8, -27.716]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line14",
+      "position": [21.213, 0.8, -21.213]
+    },
+    {
+      "class": "TargetPoint",
+      "name": "line15",
+      "position": [27.716, 0.8, -11.481]
+    },
+    {
+      "class": "VehicleGripVolume",
+      "name": "infield",
+      "position": [0, 1, 0],
+      "props": {
+        "radius": 22,
+        "duration": 1000000000,
+        "gripScale": 0.35,
+        "recovery": 0.3
+      }
+    },
+    {
+      "class": "MintItemBox",
+      "name": "box2",
+      "position": [21.213, 1, 21.213]
+    },
+    {
+      "class": "MintItemBox",
+      "name": "box6",
+      "position": [-21.213, 1, 21.213]
+    },
+    {
+      "class": "MintItemBox",
+      "name": "box10",
+      "position": [-21.213, 1, -21.213]
+    },
+    {
+      "class": "MintItemBox",
+      "name": "box14",
+      "position": [21.213, 1, -21.213]
+    },
+    {
+      "class": "TriggerBox",
+      "name": "boost-pad",
+      "position": [30, 1, 12],
+      "props": {
+        "halfExtents": [4, 2, 2.5]
+      }
+    }
+  ]
+}

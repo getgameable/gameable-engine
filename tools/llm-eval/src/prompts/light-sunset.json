@@ -1,0 +1,21 @@
+{
+  "id": "light-sunset",
+  "title": "Third person: a late sunset with long shadows",
+  "template": "third-person",
+  "prompt": "Make the scene feel like a late sunset: a low, warm sun throwing long shadows across the ground.",
+  "expectedFiles": ["src/game.ts"],
+  "lookAfter": true,
+  "checks": [
+    {
+      "file": "*",
+      "pattern": "['\"]?style['\"]?\\s*:\\s*['\"]golden-hour['\"]|elevation['\"]?\\s*:\\s*(1?[0-9])(\\.\\d+)?\\b",
+      "note": "the golden-hour style, or a sun under 20 degrees up"
+    },
+    {
+      "file": "*",
+      "pattern": "(new\\s+|['\"]class['\"]?\\s*:\\s*['\"])(PointLight|DirectionalLight|AmbientLight|HemisphereLight)\\b",
+      "mode": "absent",
+      "note": "no lights in code or as level actors: the page lights the game from the block"
+    }
+  ]
+}

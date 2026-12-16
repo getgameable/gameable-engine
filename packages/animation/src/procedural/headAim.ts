@@ -1,8 +1,7 @@
-// Ported from aos-threejs-poc/src/lib/headAim.js @ cdd63b10
 /**
  * headAim — pure yaw math for the head look-at.
  *
- * Extracted from the POC's headFollowRuntime so the "clamp head yaw relative to
+ * Extracted from the earlier headFollowRuntime so the "clamp head yaw relative to
  * the body" decision is unit-testable without three or a render loop. No
  * imports.
  *

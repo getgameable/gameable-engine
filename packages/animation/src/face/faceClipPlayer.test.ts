@@ -1,4 +1,3 @@
-// Ported from the FaceClipPlayer blending core of aos-threejs-poc @ cdd63b10
 import { describe, expect, it } from 'vitest';
 
 import { ARKIT_COUNT } from './arkitNames';

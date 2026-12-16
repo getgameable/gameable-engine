@@ -63,12 +63,12 @@ export const sky: EngineModule = {
 Modules run sorted by `order` (default `0`), then by registration order.
 `init` runs in that order, `dispose` in reverse. Rough convention:
 
-| `order` | Who                                       |
-| ------- | ----------------------------------------- |
-| `-100`  | input                                     |
-| `-50`   | gameplay, the wasm sandbox                |
-| `0`     | physics                                   |
-| `200`   | rendering helpers, splats, overlays       |
+| `order` | Who                                 |
+| ------- | ----------------------------------- |
+| `-100`  | input                               |
+| `-50`   | gameplay, the wasm sandbox          |
+| `0`     | physics                             |
+| `200`   | rendering helpers, splats, overlays |
 
 Gameplay runs **before** physics on purpose, so that the commands a guest tick
 emits are simulated by the step that follows rather than the next one. See

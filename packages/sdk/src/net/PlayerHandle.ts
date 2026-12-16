@@ -7,9 +7,10 @@
  */
 import { createCameraFacade, makeCameraState, resetCameraState } from '../camera';
 import { createHudFacade } from '../hud';
-import { createInputFacade } from '../input';
+import { createInputFacade, lookGain } from '../input';
 import { clearLanes, makeLanes } from '../inputLanes';
 import { requireRuntime, type HudState, type LookState } from '../state';
+import type { CameraState } from '../types';
 import type { NetCommandBuffer } from './NetCommandBuffer';
 
 /**
@@ -61,6 +62,8 @@ export class PlayerHandle {
 
   /** The input sequence number this step consumed. */
   seq = 0;
+  /** The current authoritative camera reset generation (u16). */
+  spawn = 0;
   /** In this step's `frame-input.players`. Internal. */
   present = false;
 
@@ -112,7 +115,9 @@ export class PlayerHandle {
    * swap. On the authority it queues a `set-player-entity`, so the room
    * follows the player there (relevancy) and their client learns which
    * entity is theirs. Despawning the entity later leaves the player with
-   * none until the next `possess`.
+   * none until the next `possess`. A different nonzero entity advances the
+   * camera reset generation; possessing the same entity keeps the look. Use
+   * `resetView()` when a same-entity respawn should also reset the camera.
    *
    * @param entity The entity, or 0 to control none.
    *
@@ -123,8 +128,33 @@ export class PlayerHandle {
    * ```
    */
   possess(entity: number): void {
+    if (this.entityValue === entity) return;
     this.entityValue = entity;
-    requireRuntime().commands.setPlayerEntity(this.id, entity);
+    if (entity !== 0 && requireRuntime().net.role !== 'client') this.resetView();
+    else requireRuntime().commands.setPlayerEntity(this.id, entity, this.spawn);
+  }
+
+  /**
+   * Request an authoritative camera reset, including for a respawn that reuses the same entity.
+   * Client-role calls do nothing; the page resets when it observes the generation.
+   * The page acknowledges the new generation before its look is accepted.
+   *
+   * @example
+   * ```ts
+   * ctx.players.get(id)?.resetView();
+   * ```
+   */
+  resetView(): void {
+    if (requireRuntime().net.role === 'client') return;
+    this.spawn = (this.spawn + 1) & 0xffff;
+    this.resetLook();
+    requireRuntime().commands.setPlayerEntity(this.id, this.entityValue, this.spawn);
+  }
+
+  /** Apply the game's initial look without changing the generation. */
+  private resetLook(): void {
+    this.lookState.yaw = 0;
+    this.lookState.pitch = requireRuntime().initialPitch;
   }
 
   /**
@@ -241,8 +271,18 @@ export class PlayerHandle {
    * @param name The display name.
    * @param entity The player's entity in the restored world, or 0.
    * @param data The saved document, already parsed.
+   * @param camera Saved presentation, absent in older snapshots.
    */
-  restoreSeat(connected: boolean, name: string, entity: number, data: unknown): void {
+  restoreSeat(
+    connected: boolean,
+    name: string,
+    entity: number,
+    data: unknown,
+    camera?: CameraState,
+  ): void {
+    resetCameraState(this.cameraState);
+    if (camera) Object.assign(this.cameraState, camera);
+    this.spawn = 0;
     this.connectedValue = connected;
     this.nameValue = name;
     this.entityValue = entity;
@@ -252,30 +292,41 @@ export class PlayerHandle {
   }
 
   /**
-   * Integrate this step's mouse movement into the look angles, as the
-   * built-in accumulator does for the local player. Allocates nothing.
+   * Apply received absolute look in the room, or integrate pointer movement
+   * on the page and for inputs without control. Allocates nothing.
    */
   integrateLook(): void {
-    const mouse = this.lanes.mouse;
-    if (!mouse.locked) return;
     const look = this.lookState;
-    look.yaw -= mouse.dx * look.sensitivity;
-    look.pitch -= mouse.dy * look.sensitivity;
+    const role = requireRuntime().net.role;
+    if (this.lanes.hasControl && role !== 'client') {
+      if (this.lanes.control.spawn !== this.spawn) return;
+      look.yaw = this.lanes.control.yaw;
+      look.pitch = this.lanes.control.pitch;
+    } else {
+      if (this.lanes.hasControl && role === 'client' && this.lanes.control.spawn !== this.spawn) {
+        this.spawn = this.lanes.control.spawn;
+        this.resetLook();
+      }
+      const mouse = this.lanes.mouse;
+      const gain = lookGain(this.lanes);
+      if (gain === 0) return;
+      look.yaw -= mouse.dx * look.sensitivity * gain;
+      look.pitch -= mouse.dy * look.sensitivity * gain;
+    }
     const limit = Math.PI / 2 - 0.001;
     if (look.pitch > limit) look.pitch = limit;
     else if (look.pitch < -limit) look.pitch = -limit;
   }
 
   /**
-   * A new occupant inherits nothing: no HUD seen, default camera, level look,
+   * A seat starts with no HUD seen and default camera presentation,
    * and no input unless theirs already arrived this step.
    */
   private freshSeat(): void {
     this.hudState.last = null;
     this.cameraBuffer = null;
     resetCameraState(this.cameraState);
-    this.lookState.yaw = 0;
-    this.lookState.pitch = 0;
+
     if (!this.present) clearLanes(this.lanes);
   }
 
@@ -288,6 +339,15 @@ export class PlayerHandle {
   setEntity(entity: number): void {
     if (entity === 0) this.entityValue = 0;
     else this.possess(entity);
+  }
+
+  /**
+   * Borrow camera state for snapshot serialization without queuing a presentation command.
+   *
+   * @example const view = player.snapshotCamera();
+   */
+  snapshotCamera(): CameraState {
+    return this.cameraState;
   }
 
   /** Queue this player's camera once per command buffer per tick. */

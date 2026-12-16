@@ -13,11 +13,18 @@ import {
 } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type Animator, createAnimator, HEAD_AIM_DEFAULTS } from './Animator';
+import {
+  type Animator,
+  type AnimatorMotionExtras,
+  createAnimator,
+  HEAD_AIM_DEFAULTS,
+} from './Animator';
 import { ARKIT_COUNT } from './face/arkitNames';
+import { createBlinkRuntime } from './procedural/blinkRuntime';
 import { buildIndexFor } from './graph/evalCore';
 import { edgeList, nodeList, type BodyGraph } from './graph/types';
 import type { LocomotionIndex } from './locomotion';
+import type { MotionLayer } from './motion/motionLayer';
 import type { CharacterState } from './state/characterState';
 
 /** A synthetic rig: Armature -> pelvis -> spine_01 -> head, bound to a skinned mesh. */
@@ -667,6 +674,207 @@ describe('createAnimator', () => {
     expect(growth).toBeLessThan(1024 * 1024);
   }, 60_000);
 
+  it('takes its motion layer late, with the layers that run around it, in order; and gives them back whole', () => {
+    const { animator } = makeAnimator();
+    const calls: string[] = [];
+    // a motion layer that only says when it is called
+    const layer = {
+      on: true,
+      gate: 1,
+      engaged: false,
+      look: new Float32Array(4),
+      contacts: new Float32Array(2),
+      velocity: new Float32Array(3),
+      speed: 0,
+      restore: () => calls.push('motion.restore'),
+      update: () => calls.push('motion.update'),
+      reset: () => calls.push('motion.reset'),
+    } as unknown as MotionLayer;
+    const extras = (name: string): AnimatorMotionExtras => ({
+      before: () => calls.push(`${name}.before`),
+      after: () => calls.push(`${name}.after`),
+      last: () => calls.push(`${name}.last`),
+      restoreLast: () => calls.push(`${name}.restoreLast`),
+      restoreAfter: () => calls.push(`${name}.restoreAfter`),
+    });
+    // none yet: the character stands and idles
+    animator.update(1 / 60);
+    expect(animator.motion).toBeNull();
+    expect(calls).toEqual([]);
+    // the layer arrives with what runs around it
+    animator.setMotion(layer, extras('a'));
+    expect(animator.motion).toBe(layer);
+    animator.update(1 / 60);
+    expect(calls).toEqual([
+      'a.restoreLast',
+      'a.restoreAfter',
+      'motion.restore',
+      'a.before',
+      'motion.update',
+      'a.after',
+      'a.last',
+    ]);
+    // the same layer, other layers around it: the old ones' writing comes off, nothing is forgotten
+    calls.length = 0;
+    animator.setMotion(layer, extras('b'));
+    expect(calls).toEqual(['a.restoreLast', 'a.restoreAfter', 'motion.restore']);
+    calls.length = 0;
+    animator.update(1 / 60);
+    expect(calls.filter((call) => call.startsWith('a.'))).toEqual([]);
+    expect(calls).toContain('b.before');
+    // with none around it: the old ones' writing comes off; asked again, nothing happens
+    calls.length = 0;
+    animator.setMotion(layer);
+    expect(calls).toEqual(['b.restoreLast', 'b.restoreAfter', 'motion.restore']);
+    calls.length = 0;
+    animator.setMotion(layer);
+    expect(calls).toEqual([]);
+    // taken away: the writing off, the layer forgets; nothing of either runs after
+    calls.length = 0;
+    animator.setMotion(layer, extras('c'));
+    calls.length = 0;
+    animator.setMotion(null, extras('d'));
+    expect(calls).toEqual(['c.restoreLast', 'c.restoreAfter', 'motion.restore', 'motion.reset']);
+    calls.length = 0;
+    animator.update(1 / 60);
+    expect(calls).toEqual([]);
+    animator.dispose();
+  });
+
+  describe("under a motion layer, the walk blend's own clip says `loop` only when the mixer's pose is the one drawn", () => {
+    /** What a run of the animator heard and drew. */
+    interface Run {
+      /** Every clip end told, as `name:kind@time`, with the frame it was told on. */
+      said: { frame: number; what: string }[];
+      /** Everything in the order it happened: the layer's calls and the ends told. */
+      calls: string[];
+      /** The spine's turn at every frame: the pose the mixer made. */
+      pose: number[];
+    }
+
+    /**
+     * Walk the test animator for two and a half seconds at its walk clip's own speed (the
+     * clip is a second long: it comes round twice), under a motion layer that writes nothing
+     * and says what it is told to.
+     *
+     * @param has Per frame, what the layer says once it has run: `'take'` (a take's pose is
+     *   written on the body), `'waiting'` (engaged, no frame of a take playing yet), `'mixer'`
+     *   (the body is the mixer's); or null for an animator with no layer at all.
+     * @param clips Clips the game names itself, beside the speed it asks.
+     * @returns What was heard and drawn.
+     */
+    function walked(
+      has: ((frame: number) => 'take' | 'waiting' | 'mixer') | null,
+      clips?: CharacterState['clips'],
+    ): Run {
+      const { animator } = makeAnimator();
+      animator.addClip('wave', spineClip('wave', 0.2));
+      animator.addClip('bow', spineClip('bow', 0.1), { loop: false });
+      const run: Run = { said: [], calls: [], pose: [] };
+      let frame = 0;
+      animator.onClipEnd((name, kind, time) => {
+        const what = `${name}:${kind}@${time.toFixed(4)}`;
+        run.said.push({ frame, what });
+        run.calls.push(what);
+      });
+      if (has !== null) {
+        const layer = {
+          on: true,
+          gate: 1,
+          engaged: false,
+          cursor: -1,
+          look: new Float32Array(4),
+          contacts: new Float32Array(2),
+          velocity: new Float32Array(3),
+          speed: 0,
+          restore: () => undefined,
+          update: () => {
+            const now = has(frame);
+            layer.engaged = now !== 'mixer';
+            layer.cursor = now === 'take' ? 12.5 : -1;
+            run.calls.push('motion.update');
+          },
+          reset: () => undefined,
+        };
+        animator.setMotion(layer as unknown as MotionLayer, {
+          before: () => run.calls.push('before'),
+          after: () => run.calls.push('after'),
+        });
+      }
+      animator.setState(state({ velocity: [0, 0, 2], ...(clips ? { clips } : {}) }));
+      for (frame = 0; frame < 150; frame += 1) {
+        animator.update(1 / 60);
+        run.pose.push(spineYaw(animator));
+      }
+      animator.dispose();
+      return run;
+    }
+
+    const names = (run: Run): string[] => run.said.map((each) => each.what.replace(/@.*$/, ''));
+
+    it('no layer, or a layer that leaves the body to the mixer: the walk clip says `loop` each time it comes round, the same clip at the same time', () => {
+      const none = walked(null);
+      expect(names(none)).toEqual(['walk:loop', 'walk:loop']);
+      const atRest = walked(() => 'mixer');
+      expect(atRest.said).toEqual(none.said);
+      expect(atRest.pose).toEqual(none.pose);
+      // (engaged, and still standing on the mixer's pose: a body waiting for its marked turn)
+      const waiting = walked(() => 'waiting');
+      expect(waiting.said).toEqual(none.said);
+    });
+
+    it('a take has the body: the clip goes round underneath and nothing is said; the pose the mixer makes is the same', () => {
+      const none = walked(null);
+      const taken = walked(() => 'take');
+      expect(taken.said).toEqual([]);
+      expect(taken.pose).toEqual(none.pose);
+    });
+
+    it('is decided by the frame the clip comes round on: said on the very frame a take lets go, not said on the very frame a take takes the body', () => {
+      const none = walked(null);
+      const [first, second] = none.said;
+      // the take lets go on the frame of the first `loop`: both are of a clip that is drawn
+      const letsGo = walked((frame) => (frame < first.frame ? 'take' : 'mixer'));
+      expect(letsGo.said).toEqual(none.said);
+      // the take takes the body on the frame of the second: the first was drawn, the second not
+      const takes = walked((frame) => (frame < second.frame ? 'mixer' : 'take'));
+      expect(takes.said).toEqual([first]);
+    });
+
+    it('a held `loop` is told once the layer has run, inside the same update; one that is not held is told where it always was', () => {
+      const atRest = walked(() => 'mixer');
+      const at = atRest.calls.findIndex((call) => call.startsWith('walk:loop'));
+      expect(atRest.calls.slice(at - 2, at + 2)).toEqual([
+        'before',
+        'motion.update',
+        atRest.calls[at],
+        'after',
+      ]);
+      // a clip the game named: told at once (before the layers run), under a take too
+      const waved = walked(() => 'take', [{ name: 'wave', weight: 1 }]);
+      expect(names(waved)).toEqual(['wave:loop', 'wave:loop']);
+      const told = waved.calls.findIndex((call) => call.startsWith('wave:loop'));
+      expect(waved.calls.slice(told, told + 4)).toEqual([
+        waved.calls[told],
+        'before',
+        'motion.update',
+        'after',
+      ]);
+      // (and it is what an animator with no layer says of it, to the time)
+      expect(waved.said).toEqual(walked(null, [{ name: 'wave', weight: 1 }]).said);
+    });
+
+    it("a clip the game names keeps its `ended` under a take, and the blend's clip beside it stays silent", () => {
+      // the bow at half weight: the walk clip fills the other half, unseen under the take
+      const bowed = walked(() => 'take', [{ name: 'bow', weight: 0.5 }]);
+      expect(names(bowed)).toEqual(['bow:ended']);
+      const plain = walked(null, [{ name: 'bow', weight: 0.5 }]);
+      expect(names(plain).filter((each) => each === 'bow:ended')).toEqual(['bow:ended']);
+      expect(names(plain).filter((each) => each === 'walk:loop').length).toBeGreaterThan(0);
+      expect(bowed.pose).toEqual(plain.pose);
+    });
+  });
+
   it('disposes without throwing and stops everything', () => {
     const { animator } = makeAnimator();
     animator.setState(state({ velocity: [2, 0, 0] }));
@@ -702,10 +910,162 @@ it('holds an explicit one-shot at its last pose and restarts after release', () 
   expect(bones[0].quaternion.y).toBeCloseTo(Math.sin(0.5));
   animator.update(0.3);
   expect(bones[0].quaternion.y).toBeCloseTo(Math.sin(0.5));
+  // Released: the clip fades out over the animator's fade (0.4 s by default)
+  // and is stopped once it is gone, so the next request starts it over.
   state.clips = [];
-  animator.update(0.01);
+  animator.update(0.5);
   state.clips = [{ name: 'jump', weight: 1 }];
   animator.update(0.05);
   expect(bones[0].quaternion.y).toBeCloseTo(Math.sin(0.125));
   animator.dispose();
+});
+
+describe('native expression blinks', () => {
+  // A bundle-space map with a rest offset and a blink corrective. Mouth and gaze
+  // channels are deliberately present to catch accidental face-clip composition.
+  const map = (arkit: Float32Array, out: Float32Array): void => {
+    out.fill(0.125);
+    out[0] += 2 * arkit[0] + arkit[0] * arkit[7];
+    out[1] -= 3 * arkit[7];
+    out[2] += 4 * arkit[17];
+    out[3] += arkit[1];
+  };
+
+  function setup(blink?: false): {
+    animator: Animator;
+    setTime: (t: number) => void;
+  } {
+    let time = 0;
+    const animator = createAnimator({
+      root: makeRig().root,
+      clock: () => time,
+      expressionSpace: { kind: 'gnm', dim: 6, map },
+      blink: blink === false ? false : { minInterval: 0.5, maxInterval: 0.5 },
+      random: () => 0,
+    });
+    return {
+      animator,
+      setTime: (t) => {
+        time = t;
+      },
+    };
+  }
+
+  it('adds only the mapped blink delta to native speech at the peak', () => {
+    const { animator, setTime } = setup();
+    const guest = Float32Array.of(-0.5, 0.25, 1, -1, 0.75, -0.25);
+    const before = guest.slice();
+    const clip = new Float32Array(ARKIT_COUNT).fill(0.75);
+    animator.addFaceClip('talk', {
+      fps: 1,
+      frames: [{ timeCode: 0, blendshapeWeights: clip }],
+    });
+    animator.setState(state({ expression: guest, clips: [{ name: 'talk', weight: 1 }] }));
+    setTime(500);
+    animator.update(0); // begin blink
+    setTime(580);
+    animator.update(0); // fully closed
+    expect(animator.expression).toEqual(Float32Array.of(2.5, -2.75, 1, -1, 0.75, -0.25));
+    expect(guest).toEqual(before);
+    animator.dispose();
+  });
+
+  it.each([false, undefined] as const)(
+    'leaves native bytes unchanged with zero blink (disabled: %s)',
+    (disabled) => {
+      const { animator } = setup(disabled);
+      const guest = Float32Array.of(-0, -0.25, 0.75, 1, -1, 0);
+      animator.setState(state({ expression: guest }));
+      animator.update(0);
+      expect(new Uint8Array(animator.expression.buffer)).toEqual(new Uint8Array(guest.buffer));
+      animator.dispose();
+    },
+  );
+
+  it('keeps ARKit and no-guest composition identical to the existing blink path', () => {
+    const guest = new Float32Array(ARKIT_COUNT);
+    guest[0] = 0.75;
+    guest[7] = 0.25;
+    guest[17] = 0.5;
+    for (const input of [undefined, guest]) {
+      const { animator, setTime } = setup();
+      let time = 0;
+      const reference = createBlinkRuntime({
+        now: () => time,
+        random: () => 0,
+        config: { minInterval: 0.5, maxInterval: 0.5 },
+      });
+      animator.setState(state({ expression: input }));
+      for (time of [0, 500, 540, 580, 620, 670, 720, 1220, 1300]) {
+        setTime(time);
+        animator.update(0);
+        const arkit = input?.slice() ?? new Float32Array(ARKIT_COUNT);
+        reference.applyToArkit(arkit);
+        const expected = new Float32Array(6);
+        map(arkit, expected);
+        expect(new Uint8Array(animator.expression.buffer)).toEqual(new Uint8Array(expected.buffer));
+      }
+      animator.dispose();
+    }
+  });
+
+  it('lays no blink over a frame that carries the eyes, native or ARKit, and keeps the phase', () => {
+    // a take's frames carry their own blinks: at the random blink's peak they come out as given
+    const base = Float32Array.of(0.125, 0.125, 0.125, 0.125, 0.125, 0.125);
+    const free = setup();
+    const native = setup();
+    const arkit = setup();
+    const take = Float32Array.of(-0.5, 0.25, 1, -1, 0.75, -0.25);
+    const arkitTake = new Float32Array(ARKIT_COUNT);
+    arkitTake[17] = 0.5;
+    const arkitPlain = new Float32Array(6);
+    map(arkitTake, arkitPlain);
+    free.animator.setState(state({ expression: base }));
+    native.animator.setState(state({ expression: take, expressionEyes: true }));
+    arkit.animator.setState(state({ expression: arkitTake, expressionEyes: true }));
+    for (const time of [0, 500, 540, 580, 620, 670]) {
+      for (const run of [free, native, arkit]) {
+        run.setTime(time);
+        run.animator.update(0);
+      }
+      expect(native.animator.expression).toEqual(take);
+      expect(arkit.animator.expression).toEqual(arkitPlain);
+    }
+    // the random blink was running all along (at its peak on the free face) ...
+    expect(free.animator.expression[0]).not.toBe(base[0]);
+    // ... and when the frames let go it is where the free face's is
+    for (const run of [native, arkit]) run.animator.setState(state({ expression: base }));
+    for (const time of [700, 720, 1220, 1260, 1300]) {
+      for (const run of [free, native, arkit]) {
+        run.setTime(time);
+        run.animator.update(0);
+      }
+      expect(native.animator.expression).toEqual(free.animator.expression);
+      expect(arkit.animator.expression).toEqual(free.animator.expression);
+    }
+    for (const run of [free, native, arkit]) run.animator.dispose();
+  });
+
+  it('keeps blink phase identical through native, ARKit and no-guest frames', () => {
+    const native = setup();
+    const arkit = setup();
+    const mixed = setup();
+    const base = Float32Array.of(0.125, 0.125, 0.125, 0.125, 0.125, 0.125);
+    native.animator.setState(state({ expression: base }));
+    arkit.animator.setState(state());
+    for (const [i, time] of [0, 500, 540, 580, 620, 670, 720, 1220, 1260, 1300].entries()) {
+      mixed.animator.setState(
+        state({
+          expression: i % 3 === 0 ? base : i % 3 === 1 ? new Float32Array(ARKIT_COUNT) : undefined,
+        }),
+      );
+      for (const run of [native, arkit, mixed]) {
+        run.setTime(time);
+        run.animator.update(0);
+      }
+      expect(native.animator.expression).toEqual(arkit.animator.expression);
+      expect(mixed.animator.expression).toEqual(arkit.animator.expression);
+    }
+    for (const run of [native, arkit, mixed]) run.animator.dispose();
+  });
 });

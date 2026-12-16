@@ -116,6 +116,7 @@ export function world(options: { cullDistance?: number } = {}): {
       commands,
       camera: CAMERA,
       hud: undefined,
+      ui: undefined,
     };
     applyOutput(adapter, out);
     replicator.collect();
@@ -134,4 +135,3 @@ export function rowsOf(rows: RowSource): [number, number][] {
 }
 
 export const tags = (commands: readonly Command[]): string[] => commands.map((c) => c.tag);
-

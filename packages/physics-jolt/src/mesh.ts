@@ -15,6 +15,11 @@ export interface ConvexHullOptions {
   hullTolerance?: number;
   /** Maximum convex radius used to round the hull off. */
   maxConvexRadius?: number;
+  /**
+   * Move the shape's centre of mass by this much, metres, in the shape's own frame: a
+   * vehicle's weight sits low, well under the middle of its outline.
+   */
+  centreOfMassOffset?: readonly [number, number, number];
 }
 
 /**
@@ -106,6 +111,46 @@ export function meshShapeFromGeometry(
 }
 
 /**
+ * Copy a cooked mesh's triangles into an origin-relative buffer for debug drawing.
+ *
+ * @param jolt The initialised Jolt module.
+ * @param shape The cooked mesh shape.
+ * @returns Three packed XYZ vertices per triangle.
+ *
+ * @example
+ * ```ts
+ * const positions = readCookedMeshTriangles(jolt, shape);
+ * console.log(positions.length / 9);
+ * ```
+ */
+export function readCookedMeshTriangles(jolt: JoltModule, shape: JoltShape): Float32Array {
+  const rotation = new jolt.Quat(0, 0, 0, 1);
+  const scale = new jolt.Vec3(1, 1, 1);
+  try {
+    // The iterator takes a centre-of-mass pose. Placing the COM at its local
+    // offset produces vertices relative to the body origin used by readBodyPose.
+    const triangles = new jolt.ShapeGetTriangles(
+      shape,
+      jolt.AABox.prototype.sBiggest(),
+      shape.GetCenterOfMass(),
+      rotation,
+      scale,
+    );
+    try {
+      // The binding returns the WASM byte address of tightly packed Float3s.
+      const address = triangles.GetVerticesData() as number;
+      const first = address / Float32Array.BYTES_PER_ELEMENT;
+      return jolt.HEAPF32.slice(first, first + triangles.GetNumTriangles() * 9);
+    } finally {
+      jolt.destroy(triangles);
+    }
+  } finally {
+    jolt.destroy(scale);
+    jolt.destroy(rotation);
+  }
+}
+
+/**
  * Wrap a point cloud in its convex hull.
  *
  * Unlike a mesh shape a convex hull can back a dynamic body, so this is the
@@ -149,6 +194,10 @@ export function convexHullFromPoints(
   }
 
   const settings = new jolt.ConvexHullShapeSettings();
+  // The settings are counted: a wrapper that takes them (the lowered centre of mass below)
+  // holds a count of its own and frees them when it lets go. One count is taken here so that
+  // they are freed once, by the release at the end, whoever else held them meanwhile.
+  settings.AddRef();
   try {
     const list = settings.mPoints;
     list.clear();
@@ -161,9 +210,81 @@ export function convexHullFromPoints(
     jolt.destroy(v);
     if (options.hullTolerance !== undefined) settings.mHullTolerance = options.hullTolerance;
     if (options.maxConvexRadius !== undefined) settings.mMaxConvexRadius = options.maxConvexRadius;
+    const offset = options.centreOfMassOffset;
+    if (offset !== undefined) {
+      const by = new jolt.Vec3(offset[0], offset[1], offset[2]);
+      const lowered = new jolt.OffsetCenterOfMassShapeSettings(by, settings);
+      jolt.destroy(by);
+      lowered.AddRef();
+      try {
+        return createShape(lowered, 'convex hull');
+      } finally {
+        lowered.Release();
+      }
+    }
     return createShape(settings, 'convex hull');
   } finally {
-    jolt.destroy(settings);
+    settings.Release();
+  }
+}
+
+/**
+ * Several convex shapes as one shape: a table's four legs and its top, not the block round them.
+ *
+ * Each set of points is wrapped in its own convex hull and the hulls are held together as
+ * one static compound, in the frame the points are given in. Like a single hull it can back a
+ * dynamic body, and what is open between the hulls stays open: a thing can pass under the
+ * top and between the legs. A set too small or too flat to make a hull is left out.
+ *
+ * The returned shape carries one reference owned by you; see
+ * {@link meshShapeFromGeometry}.
+ *
+ * @param jolt The initialised Jolt module.
+ * @param hulls One array of point positions for each hull, stride 3 (x, y, z), in metres.
+ * @param options Hull build tuning, used for every hull (the centre-of-mass offset is not).
+ * @returns A shape with a reference count of one: the one hull itself when only one could be built.
+ * @throws {Error} When no hull could be built.
+ *
+ * @example
+ * ```ts
+ * import { compoundShapeFromHulls, loadJolt } from 'gameable/physics';
+ *
+ * const jolt = await loadJolt();
+ * const box = (x: number): Float32Array =>
+ *   new Float32Array([0, 1].flatMap((a) => [0, 1].flatMap((b) => [0, 1].flatMap((c) => [x + a, b, c]))));
+ * const twoLegs = compoundShapeFromHulls(jolt, [box(-2), box(2)]);
+ * twoLegs.Release();
+ * ```
+ */
+export function compoundShapeFromHulls(
+  jolt: JoltModule,
+  hulls: readonly Float32Array[],
+  options: Omit<ConvexHullOptions, 'centreOfMassOffset'> = {},
+): JoltShape {
+  const built: JoltShape[] = [];
+  for (const points of hulls) {
+    try {
+      built.push(convexHullFromPoints(jolt, points, options));
+    } catch {
+      // Too few points, or all in one plane: this one is left out.
+    }
+  }
+  if (built.length === 0)
+    throw new Error('could not build a compound shape: no hull could be built');
+  if (built.length === 1) return built[0];
+  const settings = new jolt.StaticCompoundShapeSettings();
+  settings.AddRef();
+  const at = new jolt.Vec3(0, 0, 0);
+  const turn = new jolt.Quat(0, 0, 0, 1);
+  try {
+    for (const shape of built) settings.AddShapeShape(at, turn, shape, 0);
+    return createShape(settings, 'compound');
+  } finally {
+    jolt.destroy(at);
+    jolt.destroy(turn);
+    settings.Release();
+    // The compound holds its own count of each hull.
+    for (const shape of built) shape.Release();
   }
 }
 

@@ -2,7 +2,7 @@
 // and the defaults a legacy bundle falls through to.
 //
 // The fixture is a VERBATIM copy of a shipped bundle's `scene.json`
-// (aos-threejs-poc/public/assets/ogs/myra/scene.json @ cdd63b10), because every default
+// (the `myra` bundle), because every default
 // in the parser exists to keep such a bundle rendering exactly as it did — and a
 // hand-written fixture would drift towards whatever the parser happens to do.
 
@@ -146,7 +146,7 @@ describe('scene.json', () => {
 
 describe('singleRegionScene', () => {
   it('adapts a schema_version 1 bundle to a one-branch FUSED scene', () => {
-    const adapted = singleRegionScene({ uvRes: 256, rigDim: 60, subject: 'isaac' });
+    const adapted = singleRegionScene({ uvRes: 256, rigDim: 60, subject: 'alex' });
     const manifest = parseSceneManifest(adapted);
     expect(manifest.order).toEqual(['head']);
     expect(manifest.branches.head.fused).toBe(true);

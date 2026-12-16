@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gameable.avataros.dev/schemas/prefab.schema.json",
+  "$id": "https://engine.gameable.com/schemas/prefab.schema.json",
   "title": "Gameable Engine prefab",
   "description": "Minimal declarative entity template. A prefab is component data only; behaviour lives in systems.",
   "type": "object",

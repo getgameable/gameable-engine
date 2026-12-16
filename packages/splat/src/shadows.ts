@@ -3,8 +3,9 @@
  * place's shadow on the character, and a soft contact shadow under the feet, from a key light
  * nobody places.
  *
- * - **The light** is read once at load, in this order: a light the game sets; the place's own
- *   panorama; the place's own gaussians seen from where the character stands; the light baked into the character's
+ * - **The light** is read once at load, in this order: a light the game sets; the place's light
+ *   probe (a baked grid of spherical harmonics); the place's own panorama; the place's own
+ *   gaussians seen from where the character stands; the light baked into the character's
  *   colours; a default from above and in front. A later, better answer (a place that loads
  *   after the character) turns the light smoothly over a second; it never flickers.
  * - **The casters** are each character's rig mesh, drawn from their own small scene into the key
@@ -25,21 +26,26 @@
  *   the maps from the last draw stay valid and the receivers keep reading them.
  */
 import {
+  Box3,
+  type BufferGeometry,
   DepthTexture,
   DetachedBindMode,
   DoubleSide,
   FloatType,
   Float32BufferAttribute,
   FrontSide,
+  Frustum,
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
   OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   RedFormat,
   RenderTarget,
   Scene,
   SkinnedMesh,
+  Sphere,
   type Skeleton,
   UnsignedByteType,
   UnsignedShortType,
@@ -56,15 +62,21 @@ import {
   anglesFromDirection,
   clampElevation,
   estimateKeyLightFromPanorama,
+  estimateKeyLightFromSH,
   panoramaFromGaussians,
   type KeyLightEstimate,
   type Panorama,
 } from './keyLight.js';
+import { createPlaceLightProbes, type LightProbeGridData } from './lightProbeGrid.js';
+import { shadowSourceTiles, type SplatShadowSource } from './shadowSources.js';
+import { CasterTooLargeError, casterGeometryFromGaussians } from './splatCaster.js';
 import {
   AnimatedGaussianSplat,
+  SHADOW_SOURCE_TILES,
   createShadowReceiver,
   shadowFactorAt,
   type SplatShadowParams,
+  type SplatShadowSourceReceiver,
 } from './three-fork/AnimatedGaussianSplat.js';
 
 /** How much shadow to draw. */
@@ -106,6 +118,12 @@ function binomialTaps(side: number, step: number): number[] {
       taps.push((x - half) * step, (y - half) * step, (row[x] * row[y]) / (sum * sum));
   return taps;
 }
+
+/** The shadow sources' filter when more than two atlas tiles are live: the 'simple' level's. */
+const SMALL_TAPS = binomialTaps(3, 2);
+
+/** The widest half-angle a spot's depth map covers, radians (about 85°). */
+const SPOT_WIDEST = 1.48;
 
 const PRESETS: Readonly<Record<ShadowQuality, ShadowQualityPreset>> = {
   off: { mapSize: 0, taps: [], contact: false, characterMap: false },
@@ -171,7 +189,14 @@ export function parseShadowQuality(
 }
 
 /** Which source decided the key light's direction. */
-export type KeyLightRoute = 'game' | 'panorama' | 'place gaussians' | 'character' | 'default';
+export type KeyLightRoute =
+  | 'game'
+  | 'shadow source'
+  | 'light probe'
+  | 'panorama'
+  | 'place gaussians'
+  | 'character'
+  | 'default';
 
 /** What the shadows are doing, for a debug readout. */
 export interface ShadowInfo {
@@ -203,6 +228,12 @@ export interface ShadowInfo {
   readonly rendered: boolean;
   /** How many times the depth maps have been drawn since the start. */
   readonly renders: number;
+  /** Placed shadow sources shading the places (see {@link ShadowPlace.sources}). */
+  readonly shadowSources: number;
+  /** Tiles of the shadow sources' atlas in use: 1 a spot or sun, 6 a point, at most 16. */
+  readonly sourceTiles: number;
+  /** Meshes given to `addCaster`. */
+  readonly casters: number;
   /** Every source that answered, in the order they are preferred, with its answer. */
   readonly sources: readonly {
     readonly route: KeyLightRoute;
@@ -236,11 +267,26 @@ export interface ShadowPlace {
   readonly collider?: Object3D | null;
   /** Its own 360° picture, directions in world space (pass `yaw` to align it). */
   readonly panorama?: Panorama | null;
+  /** A baked light-probe grid, positions and light in world space. */
+  readonly lightProbes?: LightProbeGridData | null;
+  /**
+   * Read every source this place has, not only the first, and list them in `info.sources` (for
+   * a readout; the place's own gaussians cost a tenth of a second more at load). Defaults to false.
+   */
+  readonly compareRoutes?: boolean;
   /**
    * How far toward the light, in metres from the characters, the collider still casts. Only its
    * faces that face the light cast, so a room's own shell never shades the room. Defaults to 8.
    */
   readonly colliderReach?: number;
+  /**
+   * Placed shadow sources (spots, suns, points), in the splat's own space: a `.shadows.json` the
+   * bake editor wrote (`shadowSourcesOf(splat)` when it came through `assets.json`). When given,
+   * they shade this place instead of the key light read from the scene: what stands in it
+   * (characters' rig meshes, meshes given to `addCaster`) darkens it as if blocking each source.
+   * They add no light. At most sixteen depth-map tiles over every place (a point takes six).
+   */
+  readonly sources?: readonly SplatShadowSource[];
 }
 
 /** Options for {@link createSplatShadows}. */
@@ -249,6 +295,13 @@ export interface SplatShadowsOptions {
   readonly quality?: ShadowQuality | 'auto';
   /** A see-through ground under the characters when no place receives. Defaults to true. */
   readonly ground?: boolean;
+  /**
+   * Read a place's shadow at each corner of its points' squares instead of once a point (fork
+   * edit 38): softer on a place whose points are centimetres across, where one value a point
+   * makes a shadow of blobs, but fainter too. In test; defaults to false, the
+   * shadow as shipped.
+   */
+  readonly placeSpread?: boolean;
   /** Seconds a later, better light takes to turn in. Defaults to 1. */
   readonly turnSeconds?: number;
   /**
@@ -260,7 +313,22 @@ export interface SplatShadowsOptions {
   readonly characterBias?: number;
   /** The same for the place's gaussians and the see-through ground. Defaults to 0.03. */
   readonly placeBias?: number;
+  /**
+   * What a shadow's strength is a share of, on the gaussians. `'light'` (the default): their linear light, as in a
+   * lit scene. `'file'`: their files' own sRGB colours, as the studio's stage darkens them, for a scene drawn with
+   * `renderer.splatBlend: 'studio'`; the same strength then reads darker on screen (a strength of 0.45 leaves 55 % of
+   * the colour on screen, not 76 %). The see-through ground is a lit surface and stays in light.
+   */
+  readonly strengthOf?: 'light' | 'file';
 }
+
+/**
+ * The strength in linear light that darkens an sRGB colour by a share of its own numbers.
+ *
+ * @param strength The share taken from the sRGB colour, 0 to 1.
+ * @returns The share to take from its linear light.
+ */
+const strengthInLight = (strength: number): number => 1 - (1 - strength) ** 2.2;
 
 /** Where a character stands, as {@link clusterShadowCasters} needs it. */
 export interface ShadowCasterSpot {
@@ -271,6 +339,12 @@ export interface ShadowCasterSpot {
   /** Metres around the origin its shadow covers. */
   readonly radius: number;
 }
+
+/** A splat whose stand-in mesh would have more triangles than this does not cast: it is a place. */
+const MAX_SPLAT_CASTER_TRIANGLES = 1_000_000;
+
+/** Metres past a character's radius it can still reach, for culling it from a tile. */
+const CULL_MARGIN = 1.5;
 
 /** Light cameras (atlas tiles) the depth map is split into at most. */
 const MAX_TILES = 4;
@@ -434,7 +508,7 @@ export interface SplatShadows {
    * Add a place: its gaussians receive, its data suggests the light.
    *
    * @param splat The place's gaussians (the fork class).
-   * @param place Its collider or panorama.
+   * @param place Its collider, panorama or light probes.
    * @returns Nothing.
    */
   addPlace(splat: AnimatedGaussianSplat, place?: ShadowPlace): void;
@@ -452,6 +526,23 @@ export interface SplatShadows {
    * @returns Nothing.
    */
   setKeyLight(light: KeyLightEstimate | null): void;
+  /**
+   * Let meshes cast: every mesh under `object` (skinned or not, as it moves) is drawn into the
+   * depth maps, so it shades the places and, at the soft level, the characters. It is not
+   * changed; its own drawing is untouched. Instanced meshes are skipped. A splat casts through a
+   * mesh built once from its gaussians, and stops receiving these shadows itself.
+   *
+   * @param object A mesh, or a group of them (a prop, a door, a gltf scene).
+   * @returns Nothing.
+   */
+  addCaster(object: Object3D): void;
+  /**
+   * Stop a mesh casting.
+   *
+   * @param object What was given to `addCaster`.
+   * @returns Nothing.
+   */
+  removeCaster(object: Object3D): void;
   /**
    * Draw the depth maps. Call once a frame after the characters are posed, before the frame renders.
    * When nothing in them moved since the last draw, the maps are kept as they are (`info.rendered`
@@ -506,6 +597,8 @@ interface PlaceState {
   readonly collider: Object3D | null;
   /** The lights read from this place, best source first; null until a character stands in it. */
   estimates: { light: KeyLightEstimate; route: KeyLightRoute }[] | null;
+  /** The atlas tiles its own shadow sources fill this frame: the only ones it reads. */
+  readonly span: { first: number; count: number };
 }
 
 /**
@@ -535,6 +628,7 @@ export function createSplatShadows(
     (renderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend
       ?.isWebGPUBackend === true;
   const groundWanted = options.ground ?? true;
+  const placeSpread = options.placeSpread === true;
   const turnSeconds = Math.max(0, options.turnSeconds ?? 1);
   const characterBias = metresOption(options.characterBias, 0.12, 'characterBias');
   const placeBias = metresOption(options.placeBias, 0.03, 'placeBias');
@@ -601,8 +695,84 @@ export function createSplatShadows(
     tileCount: 1,
   };
   const characterParams: SplatShadowParams = { strength: 0.3, bias: 0, tileCount: 1 };
+  // What the gaussians read: the same numbers, the strengths turned when they are shares of the file's colours.
+  const onSplats = (params: SplatShadowParams): SplatShadowParams =>
+    options.strengthOf !== 'file'
+      ? params
+      : {
+          get strength() {
+            return strengthInLight(params.strength);
+          },
+          get contactStrength() {
+            return strengthInLight(params.contactStrength ?? 0);
+          },
+          get bias() {
+            return params.bias;
+          },
+          get tileCount() {
+            return params.tileCount;
+          },
+          get contactCount() {
+            return params.contactCount;
+          },
+          get contactRadius() {
+            return params.contactRadius;
+          },
+        };
+  const placeSplatParams = onSplats(placeParams);
+  const characterSplatParams = onSplats(characterParams);
 
   const contacts = Array.from({ length: MAX_CONTACTS }, () => new Vector4());
+
+  // Placed shadow sources (fork edit 43): one atlas of up to sixteen tiles, a light camera each,
+  // shared by every place that has sources. The arrays are the receivers' uniforms, read every render.
+  const sourceTiles = Array.from({ length: SHADOW_SOURCE_TILES }, () => new Matrix4());
+  const sourceParams = Array.from({ length: SHADOW_SOURCE_TILES }, () => new Vector4());
+  const sourceAt = Array.from({ length: SHADOW_SOURCE_TILES }, () => new Vector4());
+  const sourceCones = Array.from({ length: SHADOW_SOURCE_TILES }, () => new Vector4(0, 0, 1, -2));
+  const sourceLive = { count: 0, grid: 1 };
+  /** How each live tile's camera is placed, to aim it again while drawing. */
+  const sourceAims = Array.from({ length: SHADOW_SOURCE_TILES }, () => ({
+    perspective: true,
+    position: new Vector3(),
+    target: new Vector3(),
+    up: new Vector3(0, 1, 0),
+    fov: 90,
+    near: 0.05,
+    far: 10,
+    half: 1,
+  }));
+  let sourceCount = 0;
+  let sourceTarget: RenderTarget | null = null;
+  const sourcePerspective = new PerspectiveCamera(90, 1, 0.05, 10);
+  const sourceOrtho = new OrthographicCamera(-1, 1, 1, -1, 0.1, LIGHT_DISTANCE * 3);
+  if (coordinateSystem !== undefined) {
+    (sourcePerspective as unknown as { coordinateSystem: number }).coordinateSystem =
+      coordinateSystem;
+    (sourceOrtho as unknown as { coordinateSystem: number }).coordinateSystem = coordinateSystem;
+  }
+  sourcePerspective.layers.set(LAYER_FULL);
+  sourceOrtho.layers.set(LAYER_FULL);
+
+  /** Meshes given to `addCaster`, each with its depth-only stand-ins. */
+  const casters = new Map<
+    Object3D,
+    {
+      proxies: { source: Mesh; proxy: Mesh; shows: boolean }[];
+      skeletons: Skeleton[];
+      /** A splat's stand-in mesh, built here: the caster's own to dispose. */
+      built: BufferGeometry | null;
+    }
+  >();
+  const tileFrustum = new Frustum();
+  const tileProjection = new Matrix4();
+  const cullSphere = new Sphere();
+  const casterBox = new Box3();
+  const casterSphere = new Sphere();
+  /** Everything that casts, for a sun source's tile. */
+  const sunSphere = new Sphere();
+  const sourcePosition = new Vector3();
+  const sourceDirection = new Vector3();
 
   let targets: { full: RenderTarget; noHead: RenderTarget | null } | null = null;
   let ground: Mesh<PlaneGeometry, MeshBasicNodeMaterial> | null = null;
@@ -612,6 +782,7 @@ export function createSplatShadows(
     route: 'default',
   };
   let shown = false; // a shadow has been drawn: later changes turn in smoothly
+  let keyWanted = false; // this frame, whether the key light's full map is drawn
   let sources: ShadowInfo['sources'] = [];
   let updateMs = 0;
   const current = new Vector3(...DEFAULT_KEY_LIGHT.direction);
@@ -645,6 +816,8 @@ export function createSplatShadows(
     targets?.full.dispose();
     targets?.noHead?.dispose();
     targets = null;
+    sourceTarget?.dispose();
+    sourceTarget = null;
     if (preset.mapSize === 0) return;
     // A phone-sized map keeps 16-bit depth (2 MB at 1024); the desk keeps 32-bit floats.
     const depthType = quality === 'simple' ? UnsignedShortType : FloatType;
@@ -662,6 +835,39 @@ export function createSplatShadows(
       full: make(preset.mapSize),
       noHead: preset.characterMap ? make(Math.min(preset.mapSize, CHARACTER_MAP_MAX)) : null,
     };
+    sourceTarget = make(preset.mapSize);
+  }
+
+  /**
+   * Whether a place is shaded by placed shadow sources rather than the key light.
+   *
+   * @param state The place.
+   * @returns True when it has sources.
+   */
+  function authored(state: PlaceState): boolean {
+    return (state.place.sources?.length ?? 0) > 0;
+  }
+
+  /**
+   * The shadow sources' atlas as a place reads it (its own tiles only), or null when there is none.
+   *
+   * @param state The place.
+   * @returns The receiver's `sources`.
+   */
+  function sourceReceiver(state: PlaceState): SplatShadowSourceReceiver | null {
+    if (sourceTarget === null || sourceTarget.depthTexture === null) return null;
+    return {
+      map: sourceTarget.depthTexture,
+      size: preset.mapSize,
+      taps: preset.taps,
+      smallTaps: SMALL_TAPS,
+      tiles: sourceTiles,
+      params: sourceParams,
+      at: sourceAt,
+      cones: sourceCones,
+      live: sourceLive,
+      span: state.span,
+    };
   }
 
   /**
@@ -675,15 +881,31 @@ export function createSplatShadows(
     const full = targets?.full.depthTexture ?? null;
     const noHead = targets?.noHead?.depthTexture ?? null;
     for (const state of places.values()) {
-      if (quality === 'off') state.splat.setShadowReceiver(null);
-      else
+      // A splat that casts does not receive: its cubes sit just outside its surface, so it would
+      // shade itself.
+      if (quality === 'off' || casters.has(state.splat)) state.splat.setShadowReceiver(null);
+      else if (authored(state)) {
+        // Its sources shade it, not the key light; the contact shadow under the feet stays.
+        const sources = sourceReceiver(state);
+        const feet = preset.contact ? contacts : null;
+        if (sources === null && feet === null) state.splat.setShadowReceiver(null);
+        else
+          state.splat.setShadowReceiver({
+            map: null,
+            params: placeSplatParams,
+            contacts: feet,
+            spread: placeSpread,
+            sources,
+          });
+      } else
         state.splat.setShadowReceiver({
           map: full,
           tiles: tileMatrices,
           size,
           taps: preset.taps,
-          params: placeParams,
+          params: placeSplatParams,
           contacts: preset.contact ? contacts : null,
+          spread: placeSpread,
         });
     }
     for (const state of characters.values()) {
@@ -696,7 +918,7 @@ export function createSplatShadows(
           tiles: tileMatrices,
           size: Math.min(size, CHARACTER_MAP_MAX),
           taps: preset.taps,
-          params: characterParams,
+          params: characterSplatParams,
         });
     }
     rebuildGround();
@@ -781,8 +1003,9 @@ export function createSplatShadows(
   function choose(): void {
     const answers: { light: KeyLightEstimate; route: KeyLightRoute }[] = [];
     if (manual) answers.push({ light: manual, route: 'game' });
-    // A place decides by its first source (its panorama, else its gaussians).
-    const order: KeyLightRoute[] = ['panorama', 'place gaussians'];
+    // A place decides by its first source only (the one read without `compareRoutes`), so a
+    // readout that asks for every source never changes the light.
+    const order: KeyLightRoute[] = ['light probe', 'panorama', 'place gaussians'];
     const deciding = new Set<{ light: KeyLightEstimate; route: KeyLightRoute }>();
     for (const state of places.values()) if (state.estimates?.[0]) deciding.add(state.estimates[0]);
     for (const route of order)
@@ -819,6 +1042,16 @@ export function createSplatShadows(
       };
     chosen = next;
     target.set(...next.light.direction).normalize();
+    // Placed sources: the characters' own shadow follows the first sun or spot (unless the game set
+    // a light); the places take theirs from the sources' atlas.
+    const placed = manual ? null : firstAimedSource(scratch);
+    if (placed !== null) {
+      chosen = {
+        light: { ...next.light, shadowStrength: placed.strength },
+        route: 'shadow source',
+      };
+      target.copy(scratch);
+    }
     if (!shown) current.copy(target);
     // The strength follows the key-to-fill balance, held where a shadow still reads and never
     // blacks a place out; the character's own shadow is gentler (its capture has shading already).
@@ -826,6 +1059,320 @@ export function createSplatShadows(
     placeParams.strength = strength;
     characterParams.strength = strength * 0.6;
     placeParams.contactStrength = preset.mapSize === 0 ? 0.5 : 0.35;
+  }
+
+  /**
+   * The first sun or spot among the places' shadow sources: the way toward it, world space.
+   *
+   * @param out The direction toward the source, written.
+   * @returns Its strength, or null when no place has a sun or a spot.
+   */
+  function firstAimedSource(out: Vector3): { strength: number } | null {
+    for (const state of places.values()) {
+      for (const source of state.place.sources ?? []) {
+        if (source.type === 'point') continue;
+        state.splat.updateWorldMatrix(true, false);
+        out
+          .set(...source.direction)
+          .transformDirection(state.splat.matrixWorld)
+          .negate();
+        return { strength: source.strength };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Whether an object and every parent on its way up are visible.
+   *
+   * @param object The object.
+   * @returns False when it or any parent is hidden.
+   */
+  function shownWithParents(object: Object3D): boolean {
+    for (let node: Object3D | null = object; node; node = node.parent)
+      if (!node.visible) return false;
+    return true;
+  }
+
+  /**
+   * Show only what one tile's camera can see, so each tile draws only what can shade it. A plain
+   * caster goes by its geometry's sphere; a character by the sphere around where it stands (its
+   * rig moves, so its geometry's says nothing). A skinned caster has no such sphere and always draws.
+   *
+   * @param camera The tile's camera, aimed.
+   * @returns Whether anything shows.
+   */
+  function cullToTile(camera: PerspectiveCamera | OrthographicCamera): boolean {
+    tileProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    tileFrustum.setFromProjectionMatrix(
+      tileProjection,
+      camera.coordinateSystem,
+      camera.reversedDepth,
+    );
+    let any = false;
+    for (const state of characters.values()) {
+      cullSphere.center.set(state.spot.x, state.spot.floor + 0.9, state.spot.z);
+      cullSphere.radius = state.spot.radius + CULL_MARGIN;
+      const inside = tileFrustum.intersectsSphere(cullSphere);
+      for (const proxy of state.proxies) proxy.visible = inside;
+      any ||= inside;
+    }
+    for (const caster of casters.values()) {
+      for (const entry of caster.proxies) {
+        const { proxy } = entry;
+        let inside = entry.shows;
+        if (inside && (proxy as Partial<SkinnedMesh>).isSkinnedMesh !== true) {
+          if (proxy.geometry.boundingSphere === null) proxy.geometry.computeBoundingSphere();
+          const sphere = proxy.geometry.boundingSphere;
+          if (sphere !== null) {
+            cullSphere.copy(sphere).applyMatrix4(proxy.matrix);
+            inside = tileFrustum.intersectsSphere(cullSphere);
+          }
+        }
+        proxy.visible = inside;
+        any ||= inside;
+      }
+    }
+    return any;
+  }
+
+  /**
+   * Show again everything {@link cullToTile} hid.
+   *
+   * @returns Nothing.
+   */
+  function endTileCull(): void {
+    for (const state of characters.values()) for (const proxy of state.proxies) proxy.visible = true;
+    for (const caster of casters.values())
+      for (const entry of caster.proxies) entry.proxy.visible = entry.shows;
+  }
+
+  /**
+   * Keep every caster's stand-ins on it: where it is, and whether it shows.
+   *
+   * @returns Nothing.
+   */
+  function syncCasters(): void {
+    for (const [root, caster] of casters) {
+      root.updateWorldMatrix(true, true);
+      for (const entry of caster.proxies) {
+        const { source, proxy } = entry;
+        const shows = shownWithParents(source);
+        entry.shows = shows;
+        proxy.visible = shows;
+        // A skinned stand-in follows its bones (detached, with the bind matrix as its own).
+        if (!(proxy as Partial<SkinnedMesh>).isSkinnedMesh) {
+          proxy.matrix.copy(source.matrixWorld);
+          proxy.matrixWorldNeedsUpdate = true;
+        }
+      }
+    }
+  }
+
+  /**
+   * The sphere around everything that casts (characters and casters): what a sun's tile covers.
+   *
+   * @param out The sphere, written.
+   * @returns False when nothing casts.
+   */
+  function castersSphere(out: Sphere): boolean {
+    let first = true;
+    const grow = (centre: Vector3, radius: number): void => {
+      if (first) {
+        out.center.copy(centre);
+        out.radius = radius;
+        first = false;
+        return;
+      }
+      const d = centre.distanceTo(out.center);
+      if (d + radius <= out.radius) return;
+      if (d + out.radius <= radius) {
+        out.center.copy(centre);
+        out.radius = radius;
+        return;
+      }
+      const next = (d + radius + out.radius) / 2;
+      out.center.lerp(centre, (next - out.radius) / d);
+      out.radius = next;
+    };
+    for (const state of characters.values()) {
+      scratch.set(state.spot.x, state.spot.floor + 0.9, state.spot.z);
+      grow(scratch, state.spot.radius + 1);
+    }
+    for (const [root, caster] of casters) {
+      if (caster.built?.boundingSphere) {
+        // A splat's own geometry is one quad: its stand-in has the real extent.
+        root.updateWorldMatrix(true, false);
+        casterSphere.copy(caster.built.boundingSphere).applyMatrix4(root.matrixWorld);
+        grow(casterSphere.center, casterSphere.radius);
+        continue;
+      }
+      casterBox.setFromObject(root);
+      if (casterBox.isEmpty()) continue;
+      casterBox.getBoundingSphere(casterSphere);
+      grow(casterSphere.center, casterSphere.radius);
+    }
+    return !first;
+  }
+
+  /**
+   * Place the shadow sources' light cameras for this frame: a spot's along its cone, a point's six
+   * faces, a sun's over everything that casts. Fills the receivers' arrays.
+   *
+   * @returns Whether any tile is live.
+   */
+  function frameSources(): boolean {
+    let t = 0;
+    sourceCount = 0;
+    const size = preset.mapSize;
+    let needed = 0;
+    let hasSun = false;
+    for (const state of places.values()) {
+      // A hidden place shades nothing: its sources take no tile, and nothing is drawn for them.
+      if (!shownWithParents(state.splat)) continue;
+      for (const source of state.place.sources ?? []) {
+        needed += shadowSourceTiles(source);
+        hasSun ||= source.type === 'sun';
+      }
+    }
+    const grid = needed <= 1 ? 1 : needed <= 4 ? 2 : needed <= 9 ? 3 : 4;
+    const side = grid > 1 ? Math.floor(size / grid) - 2 : size;
+    const sphere = hasSun && castersSphere(sunSphere) ? sunSphere : null;
+    const position = sourcePosition;
+    const direction = sourceDirection;
+    for (const state of places.values()) {
+      // Each place reads only the tiles its own sources fill: one place's sun never shades another.
+      state.span.first = t;
+      state.span.count = 0;
+      const list = state.place.sources;
+      if (!list || list.length === 0 || !shownWithParents(state.splat)) continue;
+      state.splat.updateWorldMatrix(true, false);
+      const m = state.splat.matrixWorld;
+      const scale = m.getMaxScaleOnAxis();
+      for (const source of list) {
+        if (t + shadowSourceTiles(source) > SHADOW_SOURCE_TILES) break;
+        sourceCount += 1;
+        if (source.type === 'sun') {
+          if (sphere === null) continue;
+          // Toward the sun, framing everything that casts, snapped to whole texels.
+          direction.set(...source.direction).transformDirection(m);
+          const aim = sourceAims[t];
+          const half = sphere.radius;
+          const texel = (2 * half) / Math.max(1, side);
+          aim.perspective = false;
+          aim.half = half;
+          aim.near = 0.1;
+          aim.far = LIGHT_DISTANCE * 3;
+          aim.up.copy(Math.abs(direction.y) > 0.99 ? scratch.set(0, 0, 1) : worldUp);
+          right.crossVectors(aim.up, direction).normalize();
+          up.crossVectors(direction, right).normalize();
+          aim.target.copy(sphere.center);
+          const r = Math.round(aim.target.dot(right) / texel) * texel - aim.target.dot(right);
+          const u = Math.round(aim.target.dot(up) / texel) * texel - aim.target.dot(up);
+          aim.target.addScaledVector(right, r).addScaledVector(up, u);
+          aim.position.copy(aim.target).addScaledVector(direction, -LIGHT_DISTANCE);
+          aim.up.copy(up);
+          sourceParams[t].set(
+            source.strength,
+            Math.max(placeBias, texel * 1.5),
+            source.softness,
+            -1,
+          );
+          sourceAt[t].set(direction.x, direction.y, direction.z, 0);
+          sourceCones[t].set(0, 0, 1, -2);
+          t += 1;
+          continue;
+        }
+        position.set(...source.position).applyMatrix4(m);
+        const range = source.range * scale;
+        const near = Math.max(range / 500, 1e-3);
+        if (source.type === 'spot') {
+          direction.set(...source.direction).transformDirection(m);
+          const aim = sourceAims[t];
+          // The map's camera widens past the cone for the soft edge, up to the widest it covers; a
+          // cone wider than that is held to it, so it fades out before the map ends.
+          const cone = Math.min(SPOT_WIDEST, source.angle);
+          const halfAngle = Math.min(SPOT_WIDEST, cone * (1.1 + source.softness * 0.2));
+          aim.perspective = true;
+          aim.fov = (2 * halfAngle * 180) / Math.PI;
+          aim.near = near;
+          aim.far = range;
+          aim.position.copy(position);
+          aim.target.copy(position).add(direction);
+          aim.up.copy(Math.abs(direction.y) > 0.99 ? scratch.set(0, 0, 1) : worldUp);
+          const texel = (2 * Math.tan(halfAngle) * range * 0.5) / Math.max(1, side);
+          sourceParams[t].set(
+            source.strength,
+            Math.max(placeBias, texel * 1.5),
+            source.softness,
+            -1,
+          );
+          sourceAt[t].set(position.x, position.y, position.z, range);
+          sourceCones[t].set(direction.x, direction.y, direction.z, Math.cos(cone));
+          t += 1;
+          continue;
+        }
+        // A point: six faces a little wider than a quarter turn, each answering for its own axis.
+        const texel = (2 * Math.tan((46 * Math.PI) / 180) * range * 0.5) / Math.max(1, side);
+        for (let face = 0; face < 6; face += 1) {
+          const aim = sourceAims[t];
+          const axis = face >> 1;
+          const sign = face % 2 === 0 ? 1 : -1;
+          direction.set(axis === 0 ? sign : 0, axis === 1 ? sign : 0, axis === 2 ? sign : 0);
+          aim.perspective = true;
+          aim.fov = 92;
+          aim.near = near;
+          aim.far = range;
+          aim.position.copy(position);
+          aim.target.copy(position).add(direction);
+          aim.up.set(0, axis === 1 ? 0 : 1, axis === 1 ? 1 : 0);
+          sourceParams[t].set(
+            source.strength,
+            Math.max(placeBias, texel * 1.5),
+            source.softness,
+            face,
+          );
+          sourceAt[t].set(position.x, position.y, position.z, range);
+          sourceCones[t].set(0, 0, 1, -2);
+          t += 1;
+        }
+      }
+      state.span.count = t - state.span.first;
+    }
+    sourceLive.count = t;
+    sourceLive.grid = t <= 1 ? 1 : t <= 4 ? 2 : t <= 9 ? 3 : 4;
+    for (let k = 0; k < t; k += 1) {
+      const camera = aimSource(k);
+      sourceTiles[k].multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    }
+    return t > 0;
+  }
+
+  /**
+   * Point the shadow sources' camera at one tile.
+   *
+   * @param t The tile.
+   * @returns The camera, ready to draw.
+   */
+  function aimSource(t: number): PerspectiveCamera | OrthographicCamera {
+    const aim = sourceAims[t];
+    const camera = aim.perspective ? sourcePerspective : sourceOrtho;
+    if (aim.perspective) {
+      sourcePerspective.fov = aim.fov;
+    } else {
+      sourceOrtho.left = -aim.half;
+      sourceOrtho.right = aim.half;
+      sourceOrtho.top = aim.half;
+      sourceOrtho.bottom = -aim.half;
+    }
+    camera.near = aim.near;
+    camera.far = aim.far;
+    camera.updateProjectionMatrix();
+    camera.position.copy(aim.position);
+    camera.up.copy(aim.up);
+    camera.lookAt(aim.target);
+    camera.updateMatrixWorld(true);
+    return camera;
   }
 
   /**
@@ -837,9 +1384,10 @@ export function createSplatShadows(
    */
   function readPlace(state: PlaceState, at: Vector3): void {
     const { place, splat } = state;
+    const all = place.compareRoutes === true;
     const estimates: { light: KeyLightEstimate; route: KeyLightRoute }[] = [];
     const attempt = (route: KeyLightRoute, read: () => KeyLightEstimate | null): void => {
-      if (estimates.length > 0) return;
+      if (estimates.length > 0 && !all) return;
       try {
         const light = read();
         if (light) estimates.push({ light, route });
@@ -849,6 +1397,17 @@ export function createSplatShadows(
         );
       }
     };
+    if (place.lightProbes) {
+      const probes = place.lightProbes;
+      attempt('light probe', () => {
+        // Read where the place stands: the grid is in its own frame, the light turned with it.
+        splat.updateWorldMatrix(true, false);
+        const sh = new Float32Array(27);
+        return createPlaceLightProbes(probes).at(splat.matrixWorld.elements, at.x, at.y, at.z, sh)
+          ? estimateKeyLightFromSH(sh)
+          : null;
+      });
+    }
     if (place.panorama) {
       const panorama = place.panorama;
       attempt('panorama', () =>
@@ -881,7 +1440,10 @@ export function createSplatShadows(
    * @returns Whether anything casts this frame.
    */
   function frame(): boolean {
-    if (characters.size === 0) return false;
+    if (characters.size === 0) {
+      placeParams.contactCount = 0;
+      return false;
+    }
     // The characters' world matrices, bones included, as they will render this frame.
     centre.set(0, 0, 0);
     let floorY = Infinity;
@@ -1088,11 +1650,24 @@ export function createSplatShadows(
     seenLength = 0;
     note(version);
     note(tileCount);
+    note(keyWanted ? 1 : 0);
     note(colliderReach.value);
     for (let t = 0; t < tileCount; t += 1) noteMatrix(tileMatrices[t]);
     for (const state of characters.values())
       for (const skeleton of state.skeletons)
         for (const bone of skeleton.bones) noteMatrix(bone.matrixWorld);
+    // The shadow sources' cameras and the casters (synced just before).
+    note(sourceLive.count);
+    note(sourceLive.grid);
+    for (let t = 0; t < sourceLive.count; t += 1) noteMatrix(sourceTiles[t]);
+    for (const caster of casters.values()) {
+      for (const { proxy } of caster.proxies) {
+        note(proxy.visible ? 1 : 0);
+        noteMatrix(proxy.matrix);
+      }
+      for (const skeleton of caster.skeletons)
+        for (const bone of skeleton.bones) noteMatrix(bone.matrixWorld);
+    }
     for (const state of places.values()) {
       if (!state.collider) continue;
       state.collider.updateMatrixWorld();
@@ -1131,23 +1706,37 @@ export function createSplatShadows(
       read = true;
     }
     if (read) choose();
+    // A shadow source turns with its place: the characters' own shadow keeps to it, as the places'
+    // shadows do, with no easing.
+    if (chosen.route === 'shadow source' && firstAimedSource(scratch) !== null) {
+      target.copy(scratch);
+      current.copy(target);
+    }
     // Turn smoothly toward a later, better answer; snap on the first.
     if (!current.equals(target)) {
       const t = turnSeconds > 0 ? 1 - Math.exp(-Math.max(0, dt) / (turnSeconds / 3)) : 1;
       current.lerp(target, t).normalize();
       if (current.angleTo(target) < 1e-4) current.copy(target);
     }
-    if (!frame()) return;
+    const posed = frame();
+    syncCasters();
+    const sourced = places.size > 0 && frameSources();
+    if (!posed && !sourced) return;
     shown = true;
+    // The key light's full map shades a shown place without sources, or the see-through ground.
+    keyWanted = ground !== null;
+    for (const state of places.values())
+      if (!authored(state) && !casters.has(state.splat) && shownWithParents(state.splat))
+        keyWanted = true;
     if (targets === null || !changed()) return;
     const previous = renderer.getRenderTarget();
     const autoClear = renderer.autoClear;
     const far = lightCamera.far;
     for (const [map, layer] of [
-      [targets.full, LAYER_FULL],
+      [keyWanted ? targets.full : null, LAYER_FULL],
       [targets.noHead, LAYER_NO_HEAD],
     ] as const) {
-      if (!map) continue;
+      if (!map || !posed) continue;
       renderer.setRenderTarget(map);
       lightCamera.layers.set(layer);
       const size = map.width;
@@ -1161,14 +1750,91 @@ export function createSplatShadows(
           map.viewport.set((t % 2) * half + 1, Math.floor(t / 2) * half + 1, side, side);
           renderer.autoClear = t === 0;
         }
+        cullToTile(lightCamera);
         renderer.render(casterScene, lightCamera);
       }
       map.viewport.set(0, 0, size, size);
     }
+    if (sourced && sourceTarget !== null) {
+      // The shadow sources' atlas: a tile a camera, in a grid with a one-texel gutter each side.
+      const map = sourceTarget;
+      const size = map.width;
+      const grid = sourceLive.grid;
+      const cell = Math.floor(size / grid);
+      const side = grid > 1 ? cell - 2 : size;
+      renderer.setRenderTarget(map);
+      for (let t = 0; t < sourceLive.count; t += 1) {
+        const camera = aimSource(t);
+        // The first tile clears the whole atlas, so it draws even empty; an empty one after it
+        // has nothing to add.
+        if (!cullToTile(camera) && t > 0) continue;
+        if (grid > 1)
+          map.viewport.set((t % grid) * cell + 1, Math.floor(t / grid) * cell + 1, side, side);
+        renderer.autoClear = t === 0;
+        renderer.render(casterScene, camera);
+      }
+      map.viewport.set(0, 0, size, size);
+    }
+    endTileCull();
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(previous);
     rendered = true;
     renders += 1;
+  }
+
+  /**
+   * Let a splat cast, through a mesh built once from its gaussians.
+   *
+   * @param splat The splat.
+   * @returns Nothing.
+   */
+  function addSplatCaster(splat: AnimatedGaussianSplat): void {
+    const position = splat.splatGeometry?.getAttribute('position');
+    const color = splat.splatGeometry?.getAttribute('color');
+    const name = splat.name === '' ? 'a splat' : `"${splat.name}"`;
+    if (!position || !color) {
+      console.warn(`gameable: ${name} casts no shadow: its gaussians cannot be read here`);
+      return;
+    }
+    let built: BufferGeometry | null;
+    try {
+      // The limit is checked before the mesh is allocated, so a place is refused cheaply.
+      built = casterGeometryFromGaussians(
+        {
+          positions: position.array,
+          colors: color.array,
+          colorScale: color.array instanceof Float32Array ? 1 : 1 / 255,
+        },
+        { maxTriangles: MAX_SPLAT_CASTER_TRIANGLES },
+      );
+    } catch (error) {
+      if (!(error instanceof CasterTooLargeError)) throw error;
+      console.warn(
+        `gameable: ${name} casts no shadow: its stand-in mesh would have ${String(error.triangles)} ` +
+          `triangles, over ${String(error.max)}. Casting is for props, not places.`,
+      );
+      return;
+    }
+    if (built === null) {
+      console.warn(`gameable: ${name} casts no shadow: none of its gaussians is opaque enough`);
+      return;
+    }
+    splat.updateWorldMatrix(true, false);
+    const proxy = new Mesh(built, fullMaterial);
+    proxy.matrix.copy(splat.matrixWorld);
+    proxy.matrixAutoUpdate = false;
+    proxy.matrixWorldNeedsUpdate = true;
+    proxy.frustumCulled = false;
+    proxy.layers.set(LAYER_FULL);
+    proxy.layers.enable(LAYER_NO_HEAD);
+    casterScene.add(proxy);
+    casters.set(splat, {
+      proxies: [{ source: splat, proxy, shows: true }],
+      skeletons: [],
+      built,
+    });
+    // It stops receiving, and the maps have something new in them.
+    applyReceivers();
   }
 
   const shadows: SplatShadows = {
@@ -1194,6 +1860,9 @@ export function createSplatShadows(
         rendered,
         renders,
         sources,
+        shadowSources: sourceCount,
+        sourceTiles: sourceLive.count,
+        casters: casters.size,
       };
     },
 
@@ -1289,8 +1958,10 @@ export function createSplatShadows(
         collider.visible = true;
         casterScene.add(collider);
       }
-      places.set(splat, { splat, place, collider, estimates: null });
+      places.set(splat, { splat, place, collider, estimates: null, span: { first: 0, count: 0 } });
       applyReceivers();
+      // Its sources may aim the characters' own shadow.
+      if ((place.sources?.length ?? 0) > 0) choose();
     },
 
     removePlace(splat) {
@@ -1306,6 +1977,71 @@ export function createSplatShadows(
     setKeyLight(light) {
       manual = light;
       choose();
+    },
+
+    addCaster(object) {
+      if (disposed || casters.has(object)) return;
+      if ((object as { isGaussianSplat?: boolean }).isGaussianSplat === true) {
+        addSplatCaster(object as AnimatedGaussianSplat);
+        return;
+      }
+      const proxies: { source: Mesh; proxy: Mesh; shows: boolean }[] = [];
+      object.updateWorldMatrix(true, true);
+      object.traverse((node) => {
+        const mesh = node as Partial<Mesh> & { isInstancedMesh?: boolean };
+        if (mesh.isMesh !== true || mesh.isInstancedMesh === true) return;
+        if ((node as { isGaussianSplat?: boolean }).isGaussianSplat === true) {
+          // Its drawing geometry is one quad, which would cast a square. Only a splat added
+          // itself gets the stand-in mesh.
+          const label = node.name === '' ? 'a splat' : `"${node.name}"`;
+          console.warn(
+            `gameable: ${label} inside a group casts no shadow: call addCaster on the splat itself`,
+          );
+          return;
+        }
+        const source = node as Mesh;
+        let proxy: Mesh;
+        if ((source as Partial<SkinnedMesh>).isSkinnedMesh === true) {
+          // As a character's rig: the same skeleton, detached, the bind matrix as its own.
+          const skinned = source as SkinnedMesh;
+          const stand = new SkinnedMesh(skinned.geometry, fullMaterial);
+          stand.bind(skinned.skeleton, skinned.bindMatrix);
+          stand.bindMode = DetachedBindMode;
+          stand.matrix.copy(skinned.bindMatrix);
+          proxy = stand;
+        } else {
+          proxy = new Mesh(source.geometry, fullMaterial);
+          proxy.matrix.copy(source.matrixWorld);
+        }
+        proxy.matrixAutoUpdate = false;
+        proxy.matrixWorldNeedsUpdate = true;
+        // `cullToTile` decides, per tile; three's own test would need the same sphere again.
+        proxy.frustumCulled = false;
+        // Into the places' maps and, at the soft level, onto the characters.
+        proxy.layers.set(LAYER_FULL);
+        proxy.layers.enable(LAYER_NO_HEAD);
+        casterScene.add(proxy);
+        proxies.push({ source, proxy, shows: true });
+      });
+      const skeletons = [
+        ...new Set(
+          proxies
+            .map(({ proxy }) => (proxy as Partial<SkinnedMesh>).skeleton)
+            .filter((skeleton): skeleton is Skeleton => skeleton !== undefined),
+        ),
+      ];
+      casters.set(object, { proxies, skeletons, built: null });
+      version += 1;
+    },
+
+    removeCaster(object) {
+      const caster = casters.get(object);
+      if (!caster) return;
+      casters.delete(object);
+      for (const { proxy } of caster.proxies) proxy.removeFromParent();
+      caster.built?.dispose();
+      // A splat that stopped casting receives again.
+      applyReceivers();
     },
 
     update(dt) {
@@ -1329,12 +2065,19 @@ export function createSplatShadows(
         state.input.splat?.setShadowReceiver(null);
         for (const proxy of state.proxies) proxy.removeFromParent();
       }
+      for (const caster of casters.values()) {
+        for (const { proxy } of caster.proxies) proxy.removeFromParent();
+        caster.built?.dispose();
+      }
       places.clear();
       characters.clear();
+      casters.clear();
       disposed = true;
       targets?.full.dispose();
       targets?.noHead?.dispose();
       targets = null;
+      sourceTarget?.dispose();
+      sourceTarget = null;
       if (ground) {
         ground.removeFromParent();
         ground.geometry.dispose();

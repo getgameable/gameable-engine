@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/src/lib/GestureChannel.js @ cdd63b10
 /**
  * GestureChannel — one-shot body-gesture layer.
  *
@@ -23,7 +22,7 @@
  * the blend mode, loop style and clamp flag are set on the frame the gesture
  * reaches its action and the blend mode is restored when the envelope ends.
  *
- * Three POC couplings are gone: the module singleton (one gesture per
+ * Three old couplings are gone: the module singleton (one gesture per
  * character, not one per page), the `bodyClipLoader` JIT request (loading is
  * the caller's problem now — a clip is either registered or it is not), and the
  * `window.__DIRECT_PLAY__` probe, which is now the explicit

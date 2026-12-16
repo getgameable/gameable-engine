@@ -327,6 +327,28 @@ export class TransformStore {
   }
 
   /**
+   * Read the current scale into `out`.
+   *
+   * @param id Entity id.
+   * @param out A length-3 array to fill.
+   * @returns `out`.
+   */
+  getScale(id: number, out: Float32Array | number[]): Float32Array | number[] {
+    if (id < 0 || id >= this.#capacity) {
+      out[0] = 1;
+      out[1] = 1;
+      out[2] = 1;
+      return out;
+    }
+    const i = id * 3;
+    const s = this.#scale;
+    out[0] = s[i];
+    out[1] = s[i + 1];
+    out[2] = s[i + 2];
+    return out;
+  }
+
+  /**
    * Make the current transform the previous one, for every slot that changed.
    *
    * Call once per fixed step, **before** that step writes new values. Costs a

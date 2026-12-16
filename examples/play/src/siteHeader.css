@@ -1,0 +1,123 @@
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  height: 44px;
+  background: var(--s1);
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font: 600 13px var(--font);
+}
+#site-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  flex: 0 0 44px;
+}
+.site-header nav,
+.site-header-left,
+.site-header-actions,
+.site-header-account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.site-header nav {
+  height: 100%;
+  padding: 0 16px;
+  justify-content: space-between;
+}
+.site-header-left {
+  min-width: 0;
+}
+.site-header a {
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-header a:hover,
+.site-header a[aria-current='page'] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-header-brand {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.site-header-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.site-header-version {
+  flex-shrink: 0;
+  white-space: nowrap;
+  color: var(--muted);
+  font: 500 12px var(--font);
+  line-height: 1.5;
+}
+.site-header-account {
+  min-width: 270px;
+  justify-content: flex-end;
+}
+.site-header a.site-header-create {
+  background: var(--mint);
+  color: var(--onmint);
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 800;
+  box-shadow: var(--glow);
+}
+.site-header-menu {
+  display: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--s1);
+  color: var(--text);
+  padding: 6px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.site-header :focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+.site-header-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .site-header-menu {
+    display: block;
+  }
+  .site-header-actions {
+    display: none;
+    position: absolute;
+    top: 43px;
+    right: 0;
+    padding: 16px;
+    background: var(--s1);
+    border: 1px solid var(--border);
+    align-items: stretch;
+  }
+  .site-header-actions.is-open,
+  .site-header-account {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .site-header-account {
+    min-width: 0;
+  }
+  .site-header-account[data-state='checking'] {
+    min-height: 24px;
+  }
+}

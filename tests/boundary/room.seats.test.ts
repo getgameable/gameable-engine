@@ -43,6 +43,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('a two-seat wasm guest in a room', () => {
       guest: {
         guestModuleUrl: pathToFileURL(guestEntry).href,
         getCoreModule: async (path) => WebAssembly.compile(await readFile(`${guestDir}/${path}`)),
+        getCoreBytes: async (path) => new Uint8Array(await readFile(`${guestDir}/${path}`)),
       },
       manifest: MANIFEST,
       maxPlayers: seats,

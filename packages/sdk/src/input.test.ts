@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { defineGame } from './defineGame';
-import { input, MOUSE_BUTTONS } from './input';
+import { combineMove, createInputFacade, input, MOUSE_BUTTONS } from './input';
+import { makeLanes, copyInput } from './inputLanes';
+import type { KeyName } from './keycodes';
+import { TOUCH_PAD_INDEX } from './keycodes';
+import type { StickSide } from './input';
 import { KEY_COUNT, KEY_NAMES, keyIndex, keyIndex2, readKeyBit, writeKeyBit } from './keycodes';
 import { createGuest } from './runtime';
 import { createStubHost, hold, stubConfig, stubFrame, stubInput } from './testing';
@@ -104,8 +108,10 @@ describe('the input facade', () => {
     expect(seen.releasedA).toBe(true);
     // `Shift` covers both physical keys.
     expect(seen.shift).toBe(true);
-    expect(seen.axisX).toBe(1);
-    expect(seen.axisY).toBe(1);
+    const combinedX = 1 + (0.25 - 0.15) / 0.85;
+    const length = Math.hypot(combinedX, 1);
+    expect(seen.axisX).toBe(Math.fround(combinedX / length));
+    expect(seen.axisY).toBe(Math.fround(1 / length));
     expect(seen.mouseDown).toBe(true);
     expect(seen.mousePressed).toBe(true);
     expect(seen.dx).toBe(12.5);
@@ -135,5 +141,121 @@ describe('the input facade', () => {
     state.keys.down.fill(0);
     guest.tick(stubFrame(1, state));
     expect(observed).toBe(false);
+  });
+});
+
+describe('axis2 page control parity', () => {
+  const bindings: [KeyName, KeyName, KeyName, KeyName, number, number][] = [
+    ['A', 'D', 'S', 'W', 1, 1],
+    ['A', 'D', 'W', 'S', 1, -1],
+    ['D', 'A', 'S', 'W', -1, 1],
+    ['D', 'A', 'W', 'S', -1, -1],
+    ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 1, 1],
+    ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 1, -1],
+    ['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', -1, 1],
+    ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', -1, -1],
+    ['KeyA', 'KeyD', 's', 'w', 1, 1],
+  ];
+
+  it.each(bindings)(
+    'combines movement with signs for %s/%s/%s/%s with and without control',
+    (negX, posX, negY, posY, xSign, ySign) => {
+      const state = stubInput();
+      const lanes = makeLanes();
+      const facade = createInputFacade(() => lanes);
+      const movement = { x: 0, y: 0 };
+      // Cover duplicate keys, arrows cancelling WASD, diagonals, analog sticks,
+      // the radial deadzone, and first-connected physical pad selection.
+      for (const keys of [[], ['D', 'W'], ['W', 'ArrowUp'], ['W', 'ArrowDown']]) {
+        for (const axes of [
+          [0, 0],
+          [0.1, 0.1],
+          [0.5, -0.75],
+          [1, -1],
+        ]) {
+          state.keys.down.fill(0);
+          for (const key of keys) hold(state, key);
+          state.gamepads = [
+            { index: 0, connected: true, axes, buttons: 0, pressed: 0, released: 0 },
+            { index: 1, connected: true, axes: [-1, 1], buttons: 0, pressed: 0, released: 0 },
+            {
+              index: TOUCH_PAD_INDEX,
+              connected: true,
+              axes: [0.25, -0.5],
+              buttons: 0,
+              pressed: 0,
+              released: 0,
+            },
+          ];
+          combineMove(state, movement);
+          copyInput(lanes, state);
+          const local = { ...facade.axis2(negX, posX, negY, posY) };
+          expect(local.x).toBeCloseTo(movement.x * xSign);
+          expect(local.y).toBeCloseTo(movement.y * ySign);
+          lanes.hasControl = true;
+          lanes.control.moveX = movement.x;
+          lanes.control.moveY = movement.y;
+          expect(facade.axis2(negX, posX, negY, posY)).toEqual(local);
+        }
+      }
+    },
+  );
+
+  it('orients forward movement available only in control', () => {
+    const lanes = makeLanes();
+    lanes.hasControl = true;
+    lanes.control.moveY = 1;
+    const facade = createInputFacade(() => lanes);
+    expect(facade.axis2('A', 'D', 'W', 'S')).toEqual({ x: 0, y: -1 });
+    expect(facade.axis2('A', 'D', 'S', 'W')).toEqual({ x: 0, y: 1 });
+  });
+
+  it.each<[KeyName, KeyName, KeyName, KeyName, StickSide, number, number]>([
+    ['J', 'L', 'K', 'I', 'left', 0.25, 1],
+    ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'right', -0.5, 0.25],
+    ['A', 'D', 'W', 'S', 'none', 0, -1],
+    ['J', 'L', 'K', 'I', 'none', 0, 1],
+    ['A', 'L', 'S', 'W', 'left', 0.25, 1],
+  ])('preserves keys/touch for %s/%s/%s/%s with %s', (negX, posX, negY, posY, stick, x, y) => {
+    const state = stubInput();
+    hold(state, 'W');
+    hold(state, 'I');
+    state.gamepads = [
+      { index: 0, connected: true, axes: [1, -1, 1, 1], buttons: 0, pressed: 0, released: 0 },
+      {
+        index: TOUCH_PAD_INDEX,
+        connected: true,
+        axes: [0.25, -0.75, -0.5, -0.25],
+        buttons: 0,
+        pressed: 0,
+        released: 0,
+      },
+    ];
+    const lanes = makeLanes();
+    copyInput(lanes, state);
+    const facade = createInputFacade(() => lanes);
+    const pooled = facade.axis2(negX, posX, negY, posY, stick);
+    expect(pooled).toEqual({ x, y });
+    lanes.hasControl = true;
+    lanes.control.moveX = 1;
+    lanes.control.moveY = -1;
+    expect(facade.axis2(negX, posX, negY, posY, stick)).toBe(pooled);
+    expect(pooled).toEqual({ x, y });
+  });
+
+  it('does not read stale gamepad lanes and reuses movement scratch storage', () => {
+    const state = stubInput();
+    state.gamepads = [
+      { index: 0, connected: true, axes: [0, -1], buttons: 0, pressed: 0, released: 0 },
+    ];
+    const lanes = makeLanes();
+    copyInput(lanes, state);
+    const facade = createInputFacade(() => lanes);
+    const pooled = facade.axis2('A', 'D', 'S', 'W');
+    expect(pooled).toEqual({ x: 0, y: 1 });
+    state.gamepads = [];
+    copyInput(lanes, state);
+    expect(facade.axis2('A', 'D', 'S', 'W')).toBe(pooled);
+    expect(pooled).toEqual({ x: 0, y: 0 });
   });
 });

@@ -111,6 +111,8 @@ export async function createHeadlessEngine(
     backend: 'webgl',
     antialias: false,
     pixelRatioCap: 1,
+    // no renderer: no splats add up anywhere, which the splat layer's 'linear' mode also says
+    splatBlend: 'linear',
     debug: false,
     headless: true,
   };

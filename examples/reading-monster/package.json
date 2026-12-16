@@ -1,0 +1,18 @@
+{
+  "name": "@gameable/example-reading-monster",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reading Monster: a two-legged creature rigged by hand in the studio, exported with his drawn face, standing, walking and saying a line with his drawn mouth and eye.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

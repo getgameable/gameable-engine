@@ -76,9 +76,51 @@ describe('prefab and spawn', () => {
     expect(Object.keys(body.layer).length).toBe(16);
     expect(body.layer.enemy).toBe(true);
     expect(body.layer.player).toBe(false);
-    expect(Object.keys(body.flags).length).toBe(6);
+    expect(Object.keys(body.flags).length).toBe(8);
+    expect(body.flags.queryOnly).toBe(false);
+    expect(body.flags.physicsOnly).toBe(false);
     expect(body.flags.reportContacts).toBe(true);
     expect(body.flags.ccd).toBe(false);
+  });
+
+  it('names the model a fitted body is built from, and nothing for an ordinary body', () => {
+    const House = prefab({
+      asset: 'thing.house',
+      body: { shape: 'box', dims: [1, 1, 1], kind: 'fixed', fit: true },
+    });
+    const Gate = prefab({
+      asset: 'thing.gate',
+      body: { shape: 'convex-hull', kind: 'fixed', fit: 'thing.gate-collision' },
+    });
+    const Crate = prefab({ asset: 'thing.crate', body: { shape: 'box', kind: 'dynamic' } });
+    const game = defineGame({
+      spawns: [
+        { prefab: House, position: [0, 0, 0] },
+        { prefab: Gate, position: [4, 0, 0] },
+        { prefab: Crate, position: [8, 0, 0] },
+      ],
+    });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+    const out = guest.tick(stubFrame(0));
+    const spawns = out.commands.filter((c) => c.tag === 'spawn').map((c) => c.val);
+    const bodies = out.commands.filter((c) => c.tag === 'add-body').map((c) => c.val);
+    expect(bodies[0].shape.asset).toBe(spawns[0].asset);
+    expect(bodies[1].shape.asset).toBeGreaterThan(0);
+    expect(bodies[1].shape.asset).not.toBe(spawns[1].asset);
+    expect(bodies[2].shape.asset).toBeUndefined();
+  });
+
+  it('refuses a fit it cannot build', () => {
+    expect(() =>
+      prefab({ asset: 'thing.ball', body: { shape: 'sphere', kind: 'fixed', fit: true } }),
+    ).toThrow(/needs shape/);
+    expect(() => prefab({ body: { shape: 'box', kind: 'fixed', fit: true } })).toThrow(
+      /needs the prefab to have an asset/,
+    );
+    expect(() =>
+      prefab({ asset: 'thing.rock', body: { shape: 'mesh', kind: 'dynamic', fit: true } }),
+    ).toThrow(/needs kind 'fixed'/);
   });
 
   it('writes the built-in components', () => {

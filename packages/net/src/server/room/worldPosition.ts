@@ -24,7 +24,11 @@ const MAX_DEPTH = 32;
  * const at = worldPosition(adapter.world, seat, new Float32Array(3));
  * ```
  */
-export function worldPosition(world: WorldRecord, record: EntityRecord, out: Float32Array): Float32Array {
+export function worldPosition(
+  world: WorldRecord,
+  record: EntityRecord,
+  out: Float32Array,
+): Float32Array {
   let x = record.position[0];
   let y = record.position[1];
   let z = record.position[2];

@@ -505,7 +505,7 @@ impl Guest for Component {
                 None
             };
 
-            FrameOutput { transforms, commands, local_commands: Vec::new(), camera, hud }
+            FrameOutput { look: None, transforms, commands, local_commands: Vec::new(), camera, hud, ui: None }
         })
     }
 

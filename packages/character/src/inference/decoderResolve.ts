@@ -3,8 +3,6 @@
 // non-WebGPU EP, and report the automatic downgrade. Kept pure so the branchy
 // prefer→fallback→throw logic is unit testable with fake
 // create/getFp32/onDowngrade callbacks (no ORT).
-//
-// Ported from aos-threejs-poc/src/ogs/inference/decoderResolve.ts @ cdd63b10
 
 export interface ResolveDecoderArgs<S> {
   kind: 'geom' | 'appr';

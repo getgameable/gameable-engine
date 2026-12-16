@@ -56,7 +56,7 @@ without it they draw nothing and warn once. `'linear'` draws in the app's own pa
 ## Sorting
 
 Splats are transparent and must be drawn back to front, so every frame's draw order is a
-depth sort of every gaussian. On WebGPU that is `CountingSort`: 4096 depth bins, four compute
+depth sort of every gaussian. A character is sorted by `StableDepthSort` (`packages/splat/src/stableSort.ts`), a stable radix sort, so points that have not moved keep their draw order from frame to frame. Everything else on WebGPU uses `CountingSort`: 4096 depth bins, four compute
 passes, and — this is the surprising part — a cost that is almost flat in the splat count.
 
 Three decides _whether_ to sort by comparing the view direction against the last one it sorted
@@ -145,6 +145,17 @@ This is a real constraint on level design, not a detail:
 - **Two splat objects that overlap in space will interleave incorrectly**, for the same
   reason. Each sorts its own gaussians perfectly; nothing sorts across objects. If two things
   must blend into each other, they belong in one `AnimatedSplat`, in different slot ranges.
+  Characters that touch (a fight, a hug, a dance) are drawn that way with
+  `createSharedCharacterSplat` (`gameable/three`): each is loaded with `{ shared: cloud }` and
+  writes its points into a slice of the one cloud, which sorts and draws them all together.
+- **A rigid thing that moves inside a static splat is a part of it.** `createSplatParts(place,
+counts)` grows a decoded asset by room for groups of gaussians; each group is filled from an
+  asset of its own, moved as one by a matrix, and sorted with the place's gaussians, so a trunk
+  made of points is hidden by the beam in front of it. One compute pass writes every part when
+  any of them moved, and the object sorts again that frame. WebGPU only. `gameable/world`
+  uses it for a made world's loose things.
+- **Several places that overlap are one object too**: `createJoinedSplat`
+  ([Worlds made of several places](../joined-worlds.md)).
 - Opaque geometry is fine at any depth: its depth is drawn first, in one render, and the
   splats test against it. Each mesh keeps its material's side, and a cut-out (`map` or
   `alphaMap` with `alphaTest`) hides only where its texture is solid.

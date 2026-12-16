@@ -15,8 +15,6 @@
 //
 // Size, on a real MetaHuman head: 2,372,110 entries -> 9.5 MB channel + 28.5 MB
 // delta on the GPU.
-//
-// Ported from aos-threejs-poc/src/lib/orl/csr.js @ cdd63b10
 
 /** One blendshape target's run inside the concatenated index/delta arrays. */
 export interface BlendshapeTarget {

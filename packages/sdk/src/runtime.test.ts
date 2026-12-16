@@ -42,6 +42,27 @@ describe('the guest runtime', () => {
     resetPrefabRegistry();
   });
 
+  it('delivers start to ctx.events and latches ctx.started until init', () => {
+    const seen: boolean[] = [];
+    const reasons: string[] = [];
+    const game = defineGame({
+      systems: [(ctx) => {
+        seen.push(ctx.started);
+        for (const event of ctx.events)
+          if (event.tag === 'start') reasons.push(event.val.reason);
+      }],
+    });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+    guest.tick(stubFrame(0));
+    guest.tick({ ...stubFrame(1), events: [{ tag: 'start', val: { reason: 'capture' } }] });
+    guest.tick(stubFrame(2));
+    guest.init(stubConfig());
+    guest.tick(stubFrame(0));
+    expect(seen).toEqual([false, true, true, false]);
+    expect(reasons).toEqual(['capture']);
+  });
+
   it('runs built-in systems, then systems[], then update()', () => {
     const order: string[] = [];
     const game = defineGame({
@@ -235,6 +256,30 @@ describe('the guest runtime', () => {
     expect(out.camera.rotation.y).not.toBe(0);
   });
 
+  it('lets a system take the camera from the declared rig for as long as it keeps placing it', () => {
+    const Body = prefab({ body: { shape: 'capsule', kind: 'character' } });
+    let shot = false;
+    const game = defineGame({
+      player: { prefab: Body, spawn: [0, 1, 0], camera: 'thirdPerson', distance: 4 },
+      systems: [
+        (ctx) => {
+          if (shot) ctx.camera.set({ x: 3, y: 1.7, z: 2 }, { x: 0, y: 0, z: 0, w: 1 });
+        },
+      ],
+    });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+
+    expect(guest.tick(stubFrame(0)).camera.mode).toBe('third-person');
+    shot = true;
+    const held = guest.tick(stubFrame(1)).camera;
+    expect(held.mode).toBe('free');
+    expect(held.position.x).toBe(3);
+    expect(guest.tick(stubFrame(2)).camera.mode).toBe('free');
+    shot = false;
+    expect(guest.tick(stubFrame(3)).camera.mode).toBe('third-person');
+  });
+
   it('reads bodies for gameplay without echoing them back as transforms', () => {
     const Box = prefab({ body: { shape: 'box', kind: 'dynamic' } });
     const game = defineGame({ spawns: [{ prefab: Box, position: [0, 0, 0] }] });
@@ -304,6 +349,125 @@ describe('the guest runtime', () => {
     guest.init(stubConfig());
     guest.shutdown();
     expect(closed).toBe(1);
+  });
+
+  it("moves the game's record of a character to where its walk ended, and not for a walk refused at once", () => {
+    const Guide = prefab({ asset: 'guide' });
+    const game = defineGame({ spawns: [{ prefab: Guide, position: [1, 0, 1] }] });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+    /**
+     * A frame with one `motion-event` about the walk of entity 1, which the host says stands at (5, 7).
+     *
+     * @param frame The frame's number.
+     * @param kind What happened.
+     * @param reason Why, for a failure.
+     * @returns The frame.
+     */
+    const walkSaid = (
+      frame: number,
+      kind: 'arrived' | 'failed',
+      reason: string,
+    ): ReturnType<typeof stubFrame> => {
+      const input = stubFrame(frame);
+      input.events = [
+        {
+          tag: 'motion-event',
+          val: {
+            entity: 1,
+            kind,
+            name: 'walk',
+            reason,
+            limb: -1,
+            object: -1,
+            point: { x: 5, y: 0, z: 7 },
+            velocity: { x: 0, y: 0, z: 0 },
+            facing: 0,
+            amount: 0,
+          },
+        },
+      ];
+      return input;
+    };
+    // refused at once, nothing walked: no takes have it, or it sits on something
+    guest.tick(walkSaid(0, 'failed', 'not-available'));
+    expect([Transform.x[1], Transform.z[1]]).toEqual([1, 1]);
+    guest.tick(walkSaid(1, 'failed', 'seated'));
+    expect([Transform.x[1], Transform.z[1]]).toEqual([1, 1]);
+    // it walked and arrived: the record follows
+    guest.tick(walkSaid(2, 'arrived', ''));
+    expect([Transform.x[1], Transform.z[1]]).toEqual([5, 7]);
+  });
+
+  it('says how a walk to a spot is begun when a game states it, and nothing when the game says none', () => {
+    const Guide = prefab({ asset: 'guide' });
+    const game = defineGame({
+      spawns: [{ prefab: Guide, position: [1, 0, 1] }],
+      systems: [
+        (ctx) => {
+          // the first frame states it, the second states nothing
+          ctx.character.walkTo(
+            1,
+            { x: 2, y: 0, z: -3 },
+            ctx.frame === 0 ? { pace: 3.4, start: 'moving' } : { pace: 3.4 },
+          );
+        },
+      ],
+    });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+    /**
+     * What one frame's walk to a spot says of its start.
+     *
+     * @param frame The frame's number.
+     * @returns The `start` of each `walk-character-to`.
+     */
+    const starts = (frame: number): (string | undefined)[] => {
+      const out: (string | undefined)[] = [];
+      for (const command of guest.tick(stubFrame(frame)).commands)
+        if (command.tag === 'walk-character-to') out.push(command.val.start);
+      return out;
+    };
+    expect(starts(0)).toEqual(['moving']);
+    // (the record is the same pooled one: the start of the frame before is gone)
+    expect(starts(1)).toEqual([undefined]);
+  });
+
+  it("says which kind of stop a game asks for, a character's own and one walk's, and nothing when the game says none", () => {
+    const Guide = prefab({ asset: 'guide' });
+    const game = defineGame({
+      spawns: [{ prefab: Guide, position: [1, 0, 1] }],
+      systems: [
+        (ctx) => {
+          // the first frame states a kind of stop, the second states none
+          const said = ctx.frame === 0;
+          ctx.character.motion(1, said ? { stop: 'hard' } : { responsiveness: 0.9 });
+          ctx.character.walkTo(
+            1,
+            { x: 2, y: 0, z: -3 },
+            said ? { pace: 3.4, stop: 'gradual' } : { arrive: 'quick' },
+          );
+        },
+      ],
+    });
+    const guest = createGuest(createStubHost(), game);
+    guest.init(stubConfig());
+    /**
+     * What one frame's two movement commands say of the stop.
+     *
+     * @param frame The frame's number.
+     * @returns The `stop` of the `set-character-motion` and of the `walk-character-to`.
+     */
+    const stops = (frame: number): (string | undefined)[] => {
+      const out: (string | undefined)[] = [];
+      for (const command of guest.tick(stubFrame(frame)).commands)
+        if (command.tag === 'set-character-motion' || command.tag === 'walk-character-to')
+          out.push(command.val.stop);
+      return out;
+    };
+    expect(stops(0)).toEqual(['hard', 'gradual']);
+    // (the records are the same pooled ones: the kinds of the frame before are gone)
+    expect(stops(1)).toEqual([undefined, undefined]);
   });
 
   it('integrates only entities the host physics does not own', () => {

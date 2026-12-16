@@ -13,12 +13,10 @@
 // can say so and one that silently omits the field cannot be assumed to want the
 // overfit.
 //
-// The POC read the scale off a module-level `pluckerConfig` mutated by a `?moment=`
-// URL flag; here it is an explicit argument threaded from the manifest, because a
+// The scale used to be read off a module-level `pluckerConfig` mutated by a `?moment=`
+// URL flag; now it is an explicit argument threaded from the manifest, because a
 // game has no URL to carry flags in and a mutable module global is a second source
 // of truth the GPU path can disagree with.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/plucker.ts @ cdd63b10
 
 import { Quaternion, Vector3 } from 'three/webgpu';
 

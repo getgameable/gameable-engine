@@ -17,10 +17,14 @@ WASD to move, space to jump, mouse to aim, left button to fire, R to reload.
 index.html            the page
 vite.config.ts        one plugin: gameable()
 src/
-  main.ts             the host: engine boot, lights, arena collider, sandbox
-  game.ts             THE FILE YOU EDIT — what exists, where, and every number
+  main.ts             runHost configuration; page choices in instance.ts
+  instance.ts         scene, lights and browser test hooks
+  hostAssets.ts       packaged asset URLs and arena collider
+  game.ts             movement and combat tuning
   prefabs.ts          what things are made of
-  arena.ts            where things spawn
+  level.json          PlayerStart, GameMode, enemies and medkits
+  levels/index.ts     validated named levels
+  actors/             game-specific enemy and medkit actors
   hud.ts              what the HUD shows
   assets.json         asset ids to files. Ids are the contract.
   systems/
@@ -31,8 +35,14 @@ tests/game.test.ts    the whole game, driven headlessly
 scripts/build-guest.mjs  TypeScript -> WebAssembly component
 ```
 
-Everything under `src/` except `main.ts` is compiled into the wasm guest.
-`main.ts` is the host and stays in the browser.
+`src/game.ts` and the gameplay modules it imports are compiled into the wasm guest.
+`main.ts`, `instance.ts`, `hostAssets.ts`, `testHooks.ts` and `xr.ts` stay in the browser.
+
+## In a headset
+
+On a headset the page shows **Enter VR**: through the eyes, on the arena's floor, the sticks walking and turning
+(the kit's guide, rule 12; `tools/xr-emu` proves it on the desk). On a phone, **View in your room** puts the arena
+on a table.
 
 ## The two sandbox modes
 
@@ -66,8 +76,7 @@ rules: {
 
 Beyond that, in rough order of effort:
 
-- **More enemies, elsewhere** — add spawn points to `src/arena.ts` and the loop
-  in `game.ts`'s `init` picks them up.
+- **More enemies, elsewhere** — place `ArenaEnemy` actors in `src/level.json`.
 - **A second weapon** — copy `src/systems/weapon.ts` and add it to `systems`.
 - **Your own enemy instead of the sample character** — drop a skinned GLB in
   `public/`, point the `char.enemy` entry in `src/assets.json` at it, and keep
@@ -76,12 +85,12 @@ Beyond that, in rough order of effort:
   `src/assets.json`, and give the prefab `asset: 'your.id'`. The host draws the
   placeholder box until the model loads, then swaps it.
 - **Your own arena** — replace the `env.arena` entry in `src/assets.json` and
-  the spawn table in `src/arena.ts`.
+  the placements in `src/level.json`.
 
 ## Enemies and placeholders
 
 The enemies are real characters. `character: 'char.enemy'` in `src/prefabs.ts`
-names an entry in `src/assets.json` that points at `gameable/aosrig` —
+names an entry in `src/assets.json` that points at `gameable/assets/aosrig_v0.glb` —
 one 3.1 MB skinned GLB, 114 joints, with `idle`, `walk`, `run` and `wave` baked
 into it. The host loads it once, clones it six times, hides the placeholder
 capsule and blends the clips from the velocity `src/systems/enemyAI.ts` sends.
@@ -107,3 +116,7 @@ the loop to work in; the browser is for looking at it.
 
 The end-to-end suite that drives the real thing lives in the engine repository
 at `tests/e2e/fps.spec.ts`.
+
+The engine owns the host through `runHost` from `gameable/game-host`. Customise page
+choices in `src/instance.ts` (a `GameInstance` subclass), and keep asset configuration
+in `src/hostAssets.ts` and `src/main.ts`. A game must not re-implement boot or error handling.

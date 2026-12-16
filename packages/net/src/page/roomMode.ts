@@ -3,6 +3,8 @@
  * or a quick match.
  */
 
+import { parentRoomSession } from './roomsEndpoint.js';
+
 /**
  * The room a page asked for with `?room=`:
  *
@@ -25,7 +27,8 @@ export type RoomMode =
 
 /**
  * Read the page's `?room=`. `new` and `quick` are words in any case; anything
- * else is a room code, trimmed and upper-cased.
+ * else is a room code, trimmed and upper-cased. A published site frame uses
+ * its named parent's `gameable-room` fragment when the query has no room.
  *
  * @param search The page's query (`location.search`), or its parameters.
  * @returns The room mode.
@@ -42,7 +45,9 @@ export type RoomMode =
  */
 export function roomMode(search: string | URLSearchParams): RoomMode {
   const params = typeof search === 'string' ? new URLSearchParams(search) : search;
-  const asked = params.get('room')?.trim() ?? '';
+  const page = (globalThis as { location?: { href: string } }).location;
+  const invited = page ? parentRoomSession(page.href)?.room : undefined;
+  const asked = (params.get('room') ?? invited)?.trim() ?? '';
   if (asked === '') return { kind: 'solo' };
   const word = asked.toLowerCase();
   if (word === 'new') return { kind: 'new' };

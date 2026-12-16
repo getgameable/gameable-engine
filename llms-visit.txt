@@ -15,6 +15,7 @@ studio publishes for a character. Each file starts with `# FILE: <path>`.
 3. What the page is given is `src/visit.ts` (query parameters or the `?visit=` lookup); what
    the character does is `src/game.ts`, compiled to the wasm guest. **Never edit
    `packages/*`**: if the page needs an engine change, say so and stop.
+4. The studio's look for the character: docs/studio-look.md (ask for it by name).
 
 # FILE: AGENTS.md
 
@@ -47,6 +48,15 @@ SDK). `packages/gameable/entries.mjs` is the table.
   `npm run gen -w packages/gameable` writes the rest, and the test suite fails
   until it is there.
 
+## Look the game up first
+
+Asked for a game ("make a mario kart", "a maze where ghosts chase you")? Before you pick a template, run
+`npx gameable games find "<the request>"`. It prints the best three of the researched game cards (`games/INDEX.md`;
+each card is `games/<id>.md`) with scores, the template, its status and `weakMatch`. Status `exists`: start from that
+template. `port` or `planned`: start from its base template and build the card's rules, controls, HUD and look with
+the actors and components in its `build_with`. On `weakMatch` or `unsupported`, build from the closest card and say
+what the request needs that no card covers. Never ship a trademarked name, character or art.
+
 ## Read this before writing a game
 
 If you are building a game, do **not** read the whole repository. Read one
@@ -57,6 +67,11 @@ bundle:
 - `llms-visit.txt` — a character's page.
 - `llms-multiplayer.txt` — rooms and Play Solo.
 - `llms-character.txt` — splat characters in a game.
+- `llms-audio.txt` — music, effects and rhythm.
+- `llms-strategy.txt` — tower defense or RTS.
+- `llms-race.txt` — obstacle races and wheeled circuit racing.
+- `llms-ui.txt` — menus, cards, trivia, shops.
+- `llms-actors.txt` — actors, components, premade actors, level files and the game framework.
 
 They are generated, committed and size-budgeted. `llms.txt` is the index and
 `llms-full.txt` is the core corpus (360 KB cap) if you genuinely need it: everything
@@ -64,6 +79,21 @@ except the topic bundles' pages (rooms, splat characters), which it points to.
 
 Then: copy a template, edit `src/game.ts`, run `npm run dev`, follow one recipe.
 That is the whole path.
+
+## Build with the engine's actors first
+
+Check `llms-actors.txt` before writing systems: WheeledVehicle + vehicleMovement,
+createCircuitRace + CheckpointVolume lap gates, VehicleGripVolume, bindVehicleInput,
+AIController followRacingLine/chaseVehicle and cameraArm. Compose these pieces;
+see [Racing and vehicles](docs/recipes/racing-and-vehicles.md).
+
+## Starting play
+
+A title screen registers Play with `onStart` from `gameable/host`; its button
+calls `startGame({ reason: 'player' })`. Guest latches use `ctx.started` or the
+`start` event. Capture/playtest call `window.__gameable.startGame()` with their
+reason. Keep pointer lock and audio optional; skip pointer lock for capture.
+See [Start a game](docs/recipes/start-a-game.md).
 
 ## Commands
 
@@ -137,31 +167,35 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
     repository itself still develops and tests against the exact pin.
 14. **Placeholder assets are CC0 only** and capped at 12 MB. Anything with
     attribution requirements does not go in `gameable/placeholder`.
+15. **Game code turns and aims with the SDK, never its own math**: `setYaw`, `faceToward`,
+    `yawRotation`, `camera.lookAt`. Templates and recipes show the helpers, not quaternions.
 
 ## Repository map
 
-| Path                                                      | What                                                      |
-| --------------------------------------------------------- | --------------------------------------------------------- |
-| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry    |
-| `packages/sdk`                                            | The only import game code needs; owns the key table       |
-| `packages/wasm-host`                                      | Component loading, host bindings, direct mode             |
-| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork       |
-| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator |
-| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head) |
-| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                              |
-| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                   |
-| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers             |
-| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                 |
-| `templates/visit`                                         | A character's page: the studio exporter's inputs in       |
-| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                  |
-| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser       |
-| `wit/`                                                    | The `gameable:engine` WIT world                           |
-| `docs/`                                                   | VitePress source: how to use the engine, nothing else     |
-| `adr/`                                                    | Decision records: why the engine is the way it is         |
-| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules        |
-| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                |
-| `tools/eslint/`                                           | Local hard-rule plugin                                    |
-| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                           |
+| Path                                                      | What                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry       |
+| `packages/sdk`                                            | The only import game code needs; owns the key table          |
+| `packages/wasm-host`                                      | Component loading, host bindings, direct mode                |
+| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork          |
+| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator    |
+| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head)    |
+| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                                 |
+| `packages/world`                                          | Made worlds: a world package loaded and made playable        |
+| `packages/xr`                                             | Headsets and phones' room views: Enter VR, View in your room |
+| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                      |
+| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers                |
+| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                    |
+| `templates/visit`                                         | A character's page: the studio exporter's inputs in          |
+| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                     |
+| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser          |
+| `wit/`                                                    | The `gameable:engine` WIT world                              |
+| `docs/`                                                   | VitePress source: how to use the engine, nothing else        |
+| `adr/`                                                    | Decision records: why the engine is the way it is            |
+| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules           |
+| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                   |
+| `tools/eslint/`                                           | Local hard-rule plugin                                       |
+| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                              |
 
 ## Conventions
 
@@ -174,7 +208,7 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
 - Commit messages: `type: summary`, imperative, lowercase type.
 - **Anything with a look follows `STYLE.md`** — the Gameable
   tokens (dark canvas, mint accent, pink for errors, Plus Jakarta Sans, pills
-  and 16px cards) copied from the `aos-gameable-cc` frontend. Docs theme,
+  and 16px cards) copied from the Gameable studio. Docs theme,
   template shells, the HUD, overlays and error banners all use them. Do not
   invent a colour, radius or font.
 
@@ -197,25 +231,46 @@ a dance on request — not to finish it.
 
 ## The one rule
 
-**Edit `src/game.ts`.** It holds the rules (`rules`: views, distances, the show
+**Edit `src/game.ts`** (placements: `src/level.json`, its first actor stays the
+visited character, entity 1). It holds the rules (`rules`: views, distances, the show
 routine, the life clips) and everything the character does and when. The page
 tells it what happens as short status lines on the character's conversation
 channel (the table at the top of the file) and it answers with the camera,
 clips, gaze, facing, `character.say` and `conversation.command`.
 
-| File              | What lives there                                                  |
-| ----------------- | ----------------------------------------------------------------- |
-| `src/game.ts`     | The rules and the behaviour. Start here.                          |
-| `src/visit.ts`    | The input contract: the exporter's parameters. Add a field here.  |
-| `src/main.ts`     | The host: boot, the phone load, status lines to the game. Rarely. |
-| `src/stage.ts`    | The place or the white world. Rarely.                             |
-| `src/thing.ts`    | A thing's page (no character, no talk). Rarely.                   |
-| `src/talk.ts`     | The conversation relay, microphone and lip-sync. Rarely.          |
-| `src/controls.ts` | Touch gestures as the input the game reads. Rarely.               |
-| `src/ui.ts`       | Words on the page.                                                |
+| File                  | What lives there                                                          |
+| --------------------- | ------------------------------------------------------------------------- |
+| `src/game.ts`         | The rules and the behaviour. Start here.                                  |
+| `src/visit.ts`        | The input contract: the exporter's parameters. Add a field here.          |
+| `src/main.ts`         | Engine host configuration; choices and status lines in `src/instance.ts`. |
+| `src/stage.ts`        | The place or the white world. Rarely.                                     |
+| `src/thingFraming.ts` | Pure object framing; the thing page uses `src/instance.ts`.               |
+| `src/talk.ts`         | The conversation relay, microphone and lip-sync. Rarely.                  |
+| `src/controls.ts`     | A tap on the floor (hangout); every other touch is the engine's.          |
+| `src/page.ts`         | The controls: the one-press talk button, typing, dock, waveform.          |
+| `src/ui.ts`           | The controls as the rest of the page sees them.                           |
 
 **Never edit anything under `packages/`.** If the page cannot be written
 without an engine change, say so and stop.
+
+## Look the game up first
+
+Asked for a specific game or genre? Run `npx gameable games find "<the request>"` first and build from the card it
+names (`games/<id>.md`: rules, controls, HUD, look, `build_with`). This template is a start, not the spec. On
+`weakMatch`, say what no card covers.
+
+## Build with the engine's actors first
+
+Before writing a system, check premade actors/components (`llms-actors.txt`, `gameable actors`):
+PlayerStart, TargetPoint, Pickup, Interactable, Door, HingedDoor, SlidingDoor, DoubleDoor, AutomaticDoor,
+Gate, TrapDoor, LevelDoor, Lever, PressurePlate, Spawner, triggers and volumes, MovingPlatform, Projectile,
+GameMode/PlayerState/PlayerController, AIController with navigation and senses,
+audioComponent, particleEffect, worldWidget/worldText.
+Vehicles: WheeledVehicle + vehicleMovement presets; PlayerController + bindVehicleInput; AIController followRacingLine/chaseVehicle.
+Races: createCircuitRace + CheckpointVolume mode 'lap'; VehicleGripVolume and defineProjectile effects for items.
+Use the built-in cameraArm chase camera; see docs/recipes/racing-and-vehicles.md.
+Place in `src/level.json` (level file); code only what's new. Derive via `defineGameMode` / `defineAIController` / `definePlayerController` / `defineActor`; don't re-implement.
+Score, lives, match flow: GameMode + PlayerState; HUD: `matchSummary()`; input: PlayerController `playerTick(self, input)`.
 
 ## Hard rules
 
@@ -226,12 +281,18 @@ without an engine change, say so and stop.
 3. **Reset every module-level variable in `init`.** The wasm build freezes
    module state into the binary.
 4. **A new thing the page must tell the game is a new status line.** Send it
-   with `talk.tell('<key>:<value>')` in `src/main.ts` and read it in
+   with `talk.tell('<key>:<value>')` in `src/instance.ts` and read it in
    `status()` in `src/game.ts`. Document it in the table at the top.
 5. **A new input from the studio is a new field in `src/visit.ts`**, with a
    query parameter and a JSON field, same-origin addresses only, and a test in
    `tests/visit.test.ts`.
 6. **Never show a vendor or pipeline name on the page.**
+7. **A cutscene only when the person asks for one, never by default.**
+   `cutscene.play` in the SDK (`docs/cutscenes.md`).
+8. **Turning and aiming are the SDK's: never write rotation math.** `setYaw`, `faceToward`,
+   `yawToward`, `yawRotation` (a spawn's rotation), `camera.set` then `camera.lookAt` (aim at a
+   point), `quatFromYawPitch`. A hand-written quaternion or `atan2` gets a sign wrong silently;
+   look the helper up first.
 
 ## Recipes
 
@@ -244,6 +305,11 @@ without an engine change, say so and stop.
 - **Talking only in one spot**: in `attend`, set `near` from the visitor's
   distance to that spot instead of to the character.
 
+## Headset and room
+
+Life-size in a headset, on the visitor's floor on a phone, talking carried on
+(`src/xr.ts`; GUIDE rule 13). Prove a change with `tools/xr-emu` first.
+
 ## Commands
 
 | Command         | Does                                                    |
@@ -251,6 +317,24 @@ without an engine change, say so and stop.
 | `npm run dev`   | Dev server on port 5188, the game run as TypeScript     |
 | `npm test`      | The contract and the rules, headless                    |
 | `npm run build` | The game compiled to a wasm component + the page bundle |
+
+## Starting play
+
+A title or start screen registers its Play with `onStart` from `gameable/host` in
+page code. Play calls `startGame({ reason: 'player' })`; gameplay starts only
+through that contract. Guest latches accept the `start` event in `ctx.events`
+or use the persistent `ctx.started`. The sandbox and playtest agent call
+`window.__gameable.startGame({ reason: 'capture' })` or `{ reason: 'playtest' }`.
+An `onStart(({ reason }) => ...)` callback must skip pointer lock for capture
+and keep audio permission optional. See the engine recipe `start-a-game.md`.
+
+The engine owns page boot through `runHost` from `gameable/game-host`. Keep page
+choices in `src/instance.ts` (`VisitInstance`); keep gameplay in `src/game.ts`.
+The same host runs `?thing=<same-origin splat>` with `game: false`: no character,
+conversation, guest sandbox or host loop. Readiness and asset failure cards belong
+to the engine on both paths. Do not copy host boot or failure handling into the game.
+
+Host migration guide: `docs/upgrades/engine-host.md` in the engine build.
 
 # FILE: templates/visit/README.md
 
@@ -282,38 +366,57 @@ own site), for example:
 
 | Mode      | What the visitor gets                                                                                  | Controls                                                                    |
 | --------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| `chat`    | The character faces the visitor, greets, and talks. Looks at the camera.                               | Drag to orbit (a little way round), wheel or pinch to zoom                  |
+| `chat`    | The character faces the visitor, greets, and talks. Looks at the camera.                               | Drag to orbit (a little way round), wheel or pinch to zoom toward the aim, right-drag or two fingers to move the aim |
 | `hangout` | The visitor walks round the place; the character turns to them, greets when they come near, talks then | WASD / arrows or the thumb stick, drag to look, tap the floor to walk there |
-| `show`    | The character performs the clips its rig carries, the camera drifts round; stops to talk               | Drag to orbit, wheel or pinch to zoom                                       |
+| `show`    | The character performs the clips its rig carries, the camera drifts round; stops to talk               | Drag to orbit, wheel or pinch to zoom toward the aim, right-drag or two fingers to move the aim |
 
 ## The input contract
 
 Query parameters, or a same-origin JSON document named by `?visit=` (the publish
 lookup), with the same fields. A parameter wins over the JSON.
 
-| Parameter         | JSON field           | Meaning                                                                        |
-| ----------------- | -------------------- | ------------------------------------------------------------------------------ |
-| `visit`           | —                    | Address of the JSON document                                                   |
-| `character`       | `character`          | The character package's `character.json` (or a folder under `characters/`)     |
-| `level`           | `level`              | A lighter package's `character.json`: phones load it alone, computers first    |
-| —                 | `packages.*.bytes`   | Each package's size (`full`, `level`), for the progress bar                    |
-| `talk`            | `talk`               | The conversation relay's base (`<talk>conversation`, `<talk>transcribe`)       |
-| `id`              | `id`                 | The name the relay knows the character by                                      |
-| `name`            | `name`               | The character's name on the page                                               |
-| `greeting`        | `greeting`           | What the character says to a visitor who arrives                               |
-| `mode`            | `mode`               | `chat` (default), `hangout`, `show`; the studio's `companion` means `chat`     |
-| `view`            | `view`               | `portrait`, `half` (default), `body`, `room`; `tight` / `medium` / `wide` too  |
-| `place`           | `setting.splat`      | The place's splat (`.spz` or `.ply`); none means the white world               |
-| `placeLite`       | `setting.lite`       | A lighter splat of the same place, loaded on phones                            |
-| `collider`        | `setting.collider`   | The place's collision mesh (`.glb`), downloaded only in `hangout`              |
-| `pano`            | `setting.pano`       | The place's panorama, drawn behind the splat                                   |
-| `placeBase`       | `setting.base`       | `scale,floor,flip` — the place's own base (`meta.json` `base`)                 |
-| `placeAt`         | `setting.placement`  | `scale,height,turn,x,z` — the owner's placement (`host.environment.placement`) |
-| `placeColorSpace` | `setting.colorSpace` | `srgb` (default; a studio place) or `linear`                                   |
-| `lite`            | —                    | `1` forces the phone load, `0` refuses it                                      |
-| `thing`           | `thing.splat`        | A thing's points (a studio object) shown instead of a character                |
-| `thingSize`       | `thing.sizeM`        | The thing's longest side, metres (`thing.heightM` too, when known)             |
-| —                 | `badge`              | The page's credit, `{show, href, text}`; without one the page keeps its own    |
+| Parameter         | JSON field           | Meaning                                                                                    |
+| ----------------- | -------------------- | ------------------------------------------------------------------------------------------ |
+| `visit`           | —                    | Address of the JSON document                                                               |
+| `character`       | `character`          | The character package's `character.json` (or a folder under `characters/`)                 |
+| `level`           | `level`              | A lighter package's `character.json`: phones load it alone, computers first                |
+| —                 | `levels`             | The lighter levels by name (`"512"`, `"256"`, `"128"`), each a `character.json` (below)    |
+| —                 | `packages.*.bytes`   | Each package's size (`full`, `level`), for the wait's ring                                 |
+| —                 | `packages.*.first`   | The first part of each package's points: the wait's particles take its shape (below)       |
+| `talk`            | `talk`               | The conversation relay's base (`<talk>conversation`, `<talk>transcribe`)                   |
+| `id`              | `id`                 | The name the relay knows the character by                                                  |
+| `name`            | `name`               | The character's name on the page                                                           |
+| `greeting`        | `greeting`           | What the character says to a visitor who arrives                                           |
+| `mode`            | `mode`               | `chat` (default), `hangout`, `show`; the studio's `companion` means `chat`                 |
+| `view`            | `view`               | `portrait`, `half` (default), `body`, `room`; `tight` / `medium` / `wide` too              |
+| `place`           | `setting.splat`      | The place's splat (`.spz` or `.ply`); none means the white world                           |
+| `placeLite`       | `setting.lite`       | A lighter splat of the same place, loaded on phones                                        |
+| `collider`        | `setting.collider`   | The place's collision mesh (`.glb`), downloaded only in `hangout`                          |
+| `pano`            | `setting.pano`       | The place's panorama, drawn behind the splat                                               |
+| `placeBase`       | `setting.base`       | `scale,floor,flip` — the place's own base (`meta.json` `base`)                             |
+| `placeAt`         | `setting.placement`  | `scale,height,turn,x,z` — the owner's placement (`host.environment.placement`)             |
+| `placeColorSpace` | `setting.colorSpace` | `srgb` (default; a studio place) or `linear`                                               |
+| `world`           | `world`              | A made world instead of a place: a world package's `world.json` or its folder              |
+| `lite`            | —                    | `1` forces the phone load, `0` refuses it                                                  |
+| `chat`            | —                    | `0`: the page does not talk (no talk controls, no greeting, no conversation); address only |
+| `thing`           | `thing.splat`        | A thing's points (a studio object) shown instead of a character                            |
+| `thingSize`       | `thing.sizeM`        | The thing's longest side, metres (`thing.heightM` too, when known)                         |
+| —                 | `badge`              | The page's credit, `{show, href, text}`; without one the page keeps its own                |
+
+`levels`: a phone shows 256, a headset the lightest then 256, read again on entering a view
+(`src/levels.ts`). `packages.*.first` is `{src, sha256, count}`, asked for with its package
+(`src/early.ts`).
+
+Until the character is ready it shows the studio stage's waiting cloud (`src/wait/`):
+particles where he will stand, and a ring that counts from the first file asked (his files
+are nine tenths of it, his making the last tenth) to 100 when he is ready. The moment his
+first part is in it is drawn, a still figure, soft (blurred) under a thinner cloud; when he is
+ready the cloud goes and he comes sharp. Nothing of the character waits for the cloud. Talk
+looks unavailable until he is ready; a press before then is kept and acted on when he is
+(`src/page.ts`). The page tells a page that
+frames it `gameable-wait` when the loading effect can be shown (a picture over it can fade
+into it). If the character arrives first, the page skips the wait message. It sends
+`gameable-shown` when the first copy is available and when the character is ready (`src/shown.ts`).
 
 The place stands exactly where the owner put it in the studio: the same maths
 as the studio's `envPlacement.ts` (`placeTransform` in `src/visit.ts`).
@@ -321,27 +424,39 @@ as the studio's `envPlacement.ts` (`placeTransform` in `src/visit.ts`).
 ## What is here
 
 ```
-index.html            the page: name card, talk panel, thumb stick
+index.html            the page: the backdrop and the canvas; everything else is built by page.ts
 src/
+  page.ts             the page's controls: the one-press talk button, the typing field, the dock, the waveform
+  micWave.ts          the sound drawn on the talk button in a short picture (a card): the visitor's level, the character's
+  level.json, actors/ the actor level: the character, PlayerStart, GameMode
   game.ts             THE FILE YOU EDIT — the rules: views, greeting, modes, the show routine
   visit.ts            the input contract, read once
-  main.ts             the host: engine boot, the phone load, status lines to the game
+  main.ts             runHost configuration: character guest or guest-free thing page
+  instance.ts         page choices, phone load, scene and status lines to the game
   stage.ts            the place (splat, collision, panorama) or the white world
-  thing.ts            a thing's page: no character, no talk, the camera going round it
+  thingFraming.ts     pure framing for the orbiting thing page in instance.ts
   talk.ts             the hello world's conversation and lip-sync wiring
-  controls.ts         touch drag / pinch / stick / tap, as the input the game reads
-  ui.ts, style.css    words and controls
+  controls.ts         a tap on the floor (hangout); every other touch is the engine's input module
+  sent.ts             the character sent to a tapped spot (hangout's tapSends rule, the room view's walk)
+  xr.ts               a headset or a phone's room: the one button, the levels by device, the walk rule
+  drawnFace.ts        a character whose eye and mouth are drawn (face2d.json): its face, hung, talking and blinking
+  ui.ts, style.css    the controls as the rest of the page sees them; the one look
 tests/                the contract and the rules, headless
 ```
 
-Everything under `src/` except `game.ts` stays in the browser; `game.ts` is
+`game.ts`, `sent.ts`, `actors/`, `level.json` and `levels/index.ts` run in the guest;
+the other files stay in the browser. `game.ts` is
 compiled into the wasm guest by `npm run build`.
 
 ## Talking locally
 
 `/services/visit/` is proxied to port 8788: run the hello world's relay
 (`npm run relay -w examples/wasm-hello`, see its README) and open the page with
-`?id=greeter`. A published page passes its own relay with `?talk=`.
+`?id=greeter`. A published page passes its own relay with `?talk=`. A studio
+character talks as itself (its persona and voice) when its relay entry names
+its brain and NO story (`{ character: 'gameable-<slug>', a2f: 'isaac-gnm' }`):
+a story the service does not hold made the character answer as a generic
+assistant; a story is for a game copy of the brain with the game's rules.
 
 ## Gotchas
 
@@ -355,6 +470,38 @@ compiled into the wasm guest by `npm run build`.
   only for a place trained in linear light.
 - **The walker needs the ground first**: in `hangout` the visitor steps in
   once the place's collision mesh is in the physics world.
+- **A headset or a phone's room is the engine's too** (`gameable/xr`, GUIDE
+  rule 13). The page boots exactly as before unless the device is a headset or
+  a person pressed the button (`xrBoot`): the ordinary page shows the one
+  button, "Enter VR" or "View in your room", where the browser has a view; the
+  press reloads into the lighter path (`src/xr.ts`), the button reads ready,
+  and that press enters; leaving reloads the ordinary page back. `?xrtest=1`
+  (scripts only) adds the test levers, the frames card and the log.
+- **She walks where you tap in the room** (the lighter path only). Once she
+  is placed, a tap on the floor (a phone: the spot the ring shows; a headset:
+  the right controller pointed at the floor, where a ring shows, and the
+  trigger) sends her walking there through the engine's movement system, the
+  same road as hangout's `tapSends: 'character'` (`sent.toward`, the status
+  line `walkto:<x>,<z>,<px>,<pz>`): her own pace, a natural stop, then she
+  faces the person. A ring marks where she is going until she stops. A tap on
+  her, or at her feet, moves nothing; before placing a tap places; "Place here"
+  re-places. On the table view the same tap moves her on the table. The game's
+  HUD says `walking: 1` meanwhile. The emulator rig proves it as a clip
+  (`tools/xr-emu/run-walk.mjs`).
+- **Touch is the engine's.** The input module makes the first finger the
+  pointer (drag to orbit or look, two fingers to zoom, a tap is a click) and,
+  in `hangout`, the left thumb a stick that `input.axis2` reads; `overlay`
+  draws it. Nothing here maps a finger to a mouse event.
+
+- **The head's own face when speaking**: the relay asks for native face frames
+  (`a2f: 'isaac-gnm'`) and the page ships `public/face/gnm_voice.json`; without
+  the entry the 52 standard weights barely move these heads' lips (SPEAKING.md).
+
+The engine owns page boot through `runHost` from `gameable/game-host`. Keep page
+choices in `src/instance.ts` (`VisitInstance`); keep gameplay in `src/game.ts`.
+The same host runs `?thing=<same-origin splat>` with `game: false`: no character,
+conversation, guest sandbox or host loop. Readiness and asset failure cards belong
+to the engine on both paths. Do not copy host boot or failure handling into the game.
 
 # FILE: templates/visit/src/game.ts
 
@@ -372,40 +519,61 @@ compiled into the wasm guest by `npm run build`.
  * | `greeting:<text>`                | What to say when a visitor arrives                      |
  * | `ready:<headY>`                  | The character is on screen; its head joint's height    |
  * | `clips:<a,b,...>`                | The animation clips its rig carries                     |
- * | `aspect:<w/h>,<bottom>,<top>`    | The screen's shape, and how much the page covers        |
+ * | `camera:` `figure:` `pose:`      | Camera choices, figure, saved view (`src/camera.ts`)     |
+ * | `lens:<fov>`                     | The owner's lens for this screen, degrees (`src/camera.ts`) |
+ * | `pan:<x>,<y>`                    | A move of the view, shares of the screen's height (`src/camera.ts`) |
+ * | `aspect:<w/h>,<bottom>,<top>`    | The screen's shape (the rest is no longer read)         |
  * | `room:<x0>,<x1>,<z0>,<z1>,<top>` | The place's walls and ceiling: the camera stays inside  |
  * | `goto:<x>,<z>`                   | Hangout: the visitor tapped the floor (or her) there    |
+ * | `walkto:<x>,<z>,<px>,<pz>`       | A headset or phone room view: the floor tapped at x,z   |
+ * |                                  | once she stands in the room; the person's head at px,pz |
+ * | `gesture:<clip>`                 | A clip her reply brought (the page added it to her rig): |
+ * |                                  | play it once; `gesture:` alone: back to the idle        |
+ * | `orbit?`                         | Say the camera's orbit in the next HUD (`orbit`)        |
+ * | `orbit?:hand`                    | Say the orbit as `handOrbit` if visitor input moved it    |
  * | `start` / `end`                  | The visitor started or ended a conversation             |
- * | `wave`, `interrupt`, `microphone-on` / `-off` | The talk panel's buttons                   |
+ * | `interrupt`, `microphone-on` / `-off` | The talk panel's buttons                           |
  *
  * and `input` events carry what the visitor typed or said. What goes back:
- * the camera, the character's clips, head and facing, `character.say` for the
- * greeting line, `conversation.command` for the relay, and the HUD model
- * `{ near }` that tells the page whether talking is open.
+ * the camera, the character's clips, `character.say` for the greeting line,
+ * `conversation.command` for the relay, and the HUD model `{ near, walking }`
+ * that tells the page whether talking is open and whether the character is on
+ * its way to a tapped spot.
+ *
+ * Nothing here moves her body on its own (the page plays
+ * what the studio set up and nothing of its own): she stands in her package's
+ * idle, her life (the breath, the glances, the look at the person) is the
+ * engine's by her Life setting, her talk gestures are her reply's, and a walk
+ * is the engine's movement on a floor tap.
  */
 import {
+  actors,
   camera,
   character,
   conversation,
   defineGame,
   hud,
   input,
-  markMoved,
+  loadLevel,
   MOUSE_BUTTONS,
   physics,
-  prefab,
+  playerControllerOf,
+  possess,
   quatFromYawPitch,
+  spawnActor,
   Transform,
-  TRANSFORM_FLAGS,
   type GameContext,
 } from 'gameable';
+
+import { Visitor, VISITOR_HALF, VISITOR_RADIUS } from './actors/Visitor';
+import { aimHeight, figureOf, frameSpan, owner, ownerLine, panMove, PITCH, ZOOM } from './camera';
+import { levels } from './levels/index';
+import { sent } from './sent';
 
 /** Every tuning number. Distances in metres, angles in radians, times in seconds. */
 export const rules = {
   /** Seconds after the character appears before the greeting. */
   greetAfter: 0.8,
-  /** How long the greeting wave plays. */
-  waveFor: 2.2,
   /** Hangout: within this distance of the character the visitor can talk. */
   nearDistance: 2.4,
   /** Hangout: tapping on (or right next to) the character walks up to this distance. */
@@ -415,6 +583,8 @@ export const rules = {
   walkRadius: 8,
   /** Hangout: the visitor's eye height. */
   eyeHeight: 1.6,
+  /** Hangout: a floor tap sends the 'visitor' or 'character' (`src/sent.ts`). */
+  tapSends: 'visitor',
   /** Orbit and look sensitivity, per pixel of drag. */
   dragTurn: 0.006,
   /** Zoom per wheel line (or pinch step). */
@@ -424,56 +594,22 @@ export const rules = {
   /** How far inside the place's walls the camera stays, and how wide the lens may go there. */
   wallMargin: 0.35,
   maxFov: 75,
-  /** Show: the camera drifts round at this rate while nobody drags. */
-  showDrift: 0.08,
-  /** Seconds between life clips while the character is idle (hangout and chat). */
-  lifeEvery: 11,
-  /** A clip the character plays now and then while idle, if the rig has it. */
-  life: ['ual_idle_look_around'],
-  /** Show: the routine, in order, with seconds for each. Clips the rig lacks are skipped. */
-  show: [
-    ['wave', 2.4],
-    ['ual_idle_look_around', 4.6],
-    ['ual_dance', 6],
-    ['ual_celebration', 4],
-    ['ual_idle_talking', 5],
-    ['ual_counter_show', 4.7],
-  ] as [string, number][],
-  /** Seconds of plain idle between routine clips. */
-  showRest: 1.2,
   /**
-   * The start views, in shares of the character's head height (so a child and
-   * a giant are framed alike): the span from `low` to `high` fills the part of
-   * the screen the page leaves free, and at least `width` stays in frame side
-   * to side. `pitch` looks down a little; `fov` is the lens, in degrees.
+   * The start views, in shares of the figure (0 the soles, 1 the top of the hair: a child and a giant are framed
+   * alike, `src/camera.ts`): `low` to `high` fills the screen, at least `width` across. `pitch` looks down a little;
+   * `fov` is the lens, in degrees.
    */
   views: {
-    portrait: { low: 0.8, high: 1.28, width: 0.34, pitch: 0.02, fov: 30 },
-    half: { low: 0.5, high: 1.28, width: 0.45, pitch: 0.04, fov: 30 },
-    body: { low: -0.03, high: 1.3, width: 0.56, pitch: 0.06, fov: 35 },
-    room: { low: -0.25, high: 1.9, width: 1.9, pitch: 0.2, fov: 50 },
+    portrait: { low: 0.7, high: 1, width: 0.3, pitch: 0.02, fov: 30 },
+    half: { low: 0.42, high: 1, width: 0.4, pitch: 0.04, fov: 30 },
+    body: { low: 0, high: 1, width: 0.5, pitch: 0.06, fov: 35 },
+    room: { low: -0.15, high: 1.6, width: 1.7, pitch: 0.2, fov: 50 },
   },
 };
 
-type Mode = 'chat' | 'hangout' | 'show';
+/** The lookup's `show` is the chat behaviour: the page has no routine of its own. */
+type Mode = 'chat' | 'hangout';
 type View = keyof typeof rules.views;
-
-const Visited = prefab({ name: 'visited', character: 'char.visit' });
-/** The visitor's body, hangout only: a capsule the physics world walks. */
-const VISITOR_RADIUS = 0.25;
-const VISITOR_HALF = 0.55;
-const Visitor = prefab({
-  name: 'visitor',
-  body: {
-    shape: 'capsule',
-    dims: [VISITOR_RADIUS, VISITOR_HALF],
-    kind: 'character',
-    mass: 70,
-    layer: { player: true },
-    mask: { defaultLayer: true, staticGeometry: true, character: true },
-    flags: { lockRotation: true, noSleep: true },
-  },
-});
 
 // ---- state (reset in init: module scope is frozen into the wasm build)
 let npc = 0;
@@ -484,9 +620,6 @@ let view: View = 'half';
 let greeting = '';
 let head = 1.6;
 let aspect = 1;
-/** How much of the screen the page's panels cover, bottom and top, as shares of its height. */
-let coverBottom = 0;
-let coverTop = 0;
 /** The place's walls and ceiling (the white world has none). */
 const room = { x0: -1e3, x1: 1e3, z0: -1e3, z1: 1e3, top: 1e3 };
 let shown = false;
@@ -494,38 +627,49 @@ let greetIn = -1;
 let greeted = false;
 let talking = false;
 let near = false;
-/** The clip playing now, how long it has left, and where the routine is. */
+/** What the HUD last said of the walk to a tapped spot. */
+let walking = false;
+/** The clip playing now (a reply's gesture, else the idle). */
 let clip = 'idle';
-let clipLeft = 0;
-let step = -1;
-let lifeIn = 0;
 const clipsHere = new Set<string>();
 /** Orbit camera: angles round the look target and distance. */
 let yaw = 0;
 let pitch = 0;
 let dist = 2;
 let dragQuiet = 0;
+/** What the page said of the camera (`src/camera.ts`), the lens, the start view's distance and aim. */
+const own = owner();
+let lens = 30;
+let start = { dist: 2, y: 1 };
+/** A move of the view this step (`pan:` lines, shares of the screen's height), and whether the aim is the visitor's now. */
+const pan = { x: 0, y: 0 };
+let panned = false;
 /** Hangout: the visitor's look and where a tap sent them (NaN: nowhere). */
 let lookYaw = 0;
 let lookPitch = 0;
 let goX = Number.NaN;
 let goZ = Number.NaN;
-let faceYaw = 0;
-let looking = false;
 let hudSent = false;
+/** The page asked for the camera's orbit (`orbit?`): said in the next HUD. */
+let orbitAsked = false;
+let handAsked = false;
+let orbitMoved = false;
 
+const arrival = { x: 0, y: 0, z: 0 };
 const target = { x: 0, y: 1, z: 0 };
 const eye = { x: 0, y: 1, z: 2 };
 const turn = { x: 0, y: 0, z: 0, w: 1 };
-const lookPoint = { x: 0, y: 1.6, z: 2 };
 const NAMES = ['idle'];
 const WEIGHTS = new Float32Array([1]);
 
-/** Play one clip, alone, for `seconds` (0: until told otherwise). */
-function play(name: string, seconds = 0): void {
+/**
+ * Play one clip, alone, at its own pace: the idle, or a once-only clip (a
+ * reply's gesture) until the engine says it ended; the engine's own short
+ * blend takes one into the other.
+ */
+function play(name: string): void {
   if (name !== 'idle' && !clipsHere.has(name)) return;
   clip = name;
-  clipLeft = seconds;
   NAMES[0] = name;
   character.setClipWeights(npc, NAMES, WEIGHTS, 1);
 }
@@ -537,18 +681,16 @@ function play(name: string, seconds = 0): void {
  */
 function frame(v: View): void {
   const f = rules.views[v];
-  const tan = Math.tan((f.fov * Math.PI) / 360);
-  const free = Math.max(0.3, 1 - coverBottom - coverTop);
-  const span = (f.high - f.low) * head;
-  const seen = Math.max(span / free, (f.width * head) / Math.max(0.2, aspect));
-  dist = seen / (2 * tan);
-  // Where the free part's middle is, as a share of the screen height above the centre.
-  const middle = (coverBottom + 1 - coverTop) / 2 - 0.5;
-  target.x = 0;
-  target.z = 0;
-  target.y = ((f.low + f.high) / 2) * head - middle * seen;
-  yaw = 0;
-  pitch = f.pitch;
+  const p = own.pose;
+  // the owner's lens frames the view (the saved view carries its own); the view's own lens only when the page named none
+  const fov = own.lens ?? f.fov;
+  const at = frameSpan({ ...f, fov }, figureOf(own, head), aspect);
+  [dist, lens, yaw, pitch] = p ? [p.radius, p.fov, p.yaw, p.elev] : [at.dist, fov, 0, f.pitch];
+  [target.x, target.y, target.z] = p ? p.target : [0, at.aimY, 0];
+  start = { dist, y: target.y };
+  panned = false;
+  orbitMoved = false;
+  pan.x = pan.y = 0;
 }
 
 /** A drag this step: the button is held, or a quick flick let go of it during the step. */
@@ -556,18 +698,45 @@ function dragging(): boolean {
   return input.mouseDown(MOUSE_BUTTONS.LEFT) || input.mouseReleased(MOUSE_BUTTONS.LEFT);
 }
 
-/** Orbit: drag turns, wheel zooms; show drifts round on its own. */
+/**
+ * Orbit, as the studio's stage lets its owner move it: a drag turns, the wheel (a pinch) zooms toward the aim, a move
+ * (`pan:` lines: a right-button drag, two fingers) carries the aim with the picture; all as the owner allows
+ * (`src/camera.ts`). Until the visitor moves the aim it stands where the start view put it, sliding to the figure's
+ * middle as they zoom out; once moved it is theirs, and the zoom goes toward it.
+ */
 function orbit(ctx: GameContext): void {
   const mouse = input.mouse;
   const f = rules.views[view];
-  if (dragging() && (mouse.dx !== 0 || mouse.dy !== 0)) {
+  const tilt = own.free ? PITCH.free : PITCH.limited;
+  const moving = own.move && (pan.x !== 0 || pan.y !== 0);
+  const turning = own.move && !moving && dragging() && (mouse.dx !== 0 || mouse.dy !== 0);
+  const previousYaw = yaw;
+  const previousPitch = pitch;
+  if (turning) {
     yaw -= mouse.dx * rules.dragTurn;
-    pitch = Math.min(0.9, Math.max(-0.25, pitch + mouse.dy * rules.dragTurn));
+    pitch = Math.min(tilt.high, Math.max(tilt.low, pitch + mouse.dy * rules.dragTurn));
     dragQuiet = 3;
   } else if (dragQuiet > 0) dragQuiet -= ctx.dt;
-  else if (mode === 'show' && !talking) yaw += rules.showDrift * ctx.dt;
-  if (mouse.wheel !== 0) dist = Math.min(12, Math.max(0.5, dist * rules.zoomStep ** mouse.wheel));
-  if (mode === 'chat') yaw = Math.min(rules.chatYawLimit, Math.max(-rules.chatYawLimit, yaw));
+  if (own.move && mouse.wheel !== 0) {
+    const zoomed = Math.min(ZOOM.far, Math.max(ZOOM.near, dist * rules.zoomStep ** mouse.wheel));
+    if (zoomed !== dist) orbitMoved = true;
+    dist = zoomed;
+  }
+  const lim = rules.chatYawLimit;
+  yaw = own.free ? wrap(yaw) : Math.min(lim, Math.max(-lim, yaw));
+  if (turning && (yaw !== previousYaw || pitch !== previousPitch)) orbitMoved = true;
+  if (moving) {
+    const m = panMove(yaw, pitch, dist, lens, pan.x, pan.y);
+    const y = Math.max(0.05, target.y + m.y);
+    if (m.x !== 0 || m.z !== 0 || y !== target.y) orbitMoved = true;
+    target.x += m.x;
+    target.y = y;
+    target.z += m.z;
+    panned = true;
+    dragQuiet = 3;
+  }
+  pan.x = pan.y = 0;
+  if (!panned) target.y = aimHeight(lens, f.width, aspect, figureOf(own, head), head, dist, start);
   const cp = Math.cos(pitch);
   eye.x = target.x + dist * Math.sin(yaw) * cp;
   eye.y = target.y + dist * Math.sin(pitch);
@@ -575,16 +744,16 @@ function orbit(ctx: GameContext): void {
   inside(eye, rules.wallMargin);
   // A wall stopped the camera short: widen the lens so the same span stays in frame.
   const reach = Math.hypot(eye.x - target.x, eye.y - target.y, eye.z - target.z);
-  let fov = f.fov;
+  let fov = lens;
   if (reach < dist * 0.98) {
-    const wider = 2 * Math.atan((Math.tan((f.fov * Math.PI) / 360) * dist) / Math.max(0.3, reach));
+    const wider = 2 * Math.atan((Math.tan((lens * Math.PI) / 360) * dist) / Math.max(0.3, reach));
     fov = Math.min(rules.maxFov, (wider * 180) / Math.PI);
   }
   camera.set(eye, turn, fov);
   camera.lookAt(target);
 }
 
-/** Hangout: walk with WASD or the arrows (the page's joystick presses the same keys), drag to look, tap to go. */
+/** Hangout: walk with WASD, the arrows or the left thumb (`axis2` folds the stick in), drag to look, tap to go. */
 function walk(ctx: GameContext): void {
   const mouse = input.mouse;
   if (dragging() && (mouse.dx !== 0 || mouse.dy !== 0)) {
@@ -654,8 +823,19 @@ function visitorEye(): { x: number; y: number; z: number } {
 /** Hangout: the visitor steps in where the start view's camera stands, inside the walls. */
 function arrive(ctx: GameContext): void {
   if (visitor !== 0) return;
-  const z = Math.max(1, Math.min(dist, room.z1 - rules.wallMargin - VISITOR_RADIUS));
-  visitor = ctx.spawn(Visitor, { x: 0, y: VISITOR_HALF + VISITOR_RADIUS + 0.05, z }, turn);
+  const start = actors.named('visitorStart');
+  if (!start) throw new Error('The visit level needs visitorStart');
+  arrival.x = start.position.x;
+  arrival.y = start.position.y;
+  arrival.z = Math.max(
+    start.position.z,
+    Math.min(dist, room.z1 - rules.wallMargin - VISITOR_RADIUS),
+  );
+  visitor = spawnActor(ctx, Visitor, {
+    name: 'visitor',
+    position: arrival,
+    rotation: start.rotation,
+  }).entity;
   lookYaw = 0;
   lookPitch = -0.08;
 }
@@ -667,25 +847,33 @@ function status(textIn: string, ctx: GameContext): void {
   const value = at < 0 ? '' : textIn.slice(at + 1);
   if (key === 'setup') {
     const [m, v, place] = value.split(',');
-    mode = m === 'hangout' || m === 'show' ? m : 'chat';
+    mode = m === 'hangout' ? m : 'chat';
     view = v in rules.views ? (v as View) : 'half';
     hasPlace = place === '1';
     frame(view);
     // A walker waits for the ground: the place's collision arrives with its walls.
     if (mode === 'hangout' && !hasPlace) arrive(ctx);
+  } else if (key === 'pan') {
+    const [sx, sy] = value.split(',').map(Number);
+    if (Number.isFinite(sx) && Number.isFinite(sy)) {
+      pan.x += sx;
+      pan.y += sy;
+    }
+  } else if (ownerLine(own, key, value)) {
+    if (mode !== 'hangout') frame(view);
   } else if (key === 'greeting') greeting = value;
-  else if (key === 'aspect') {
-    const [a, bottom, top] = value.split(',').map(Number);
+  else if (key === 'orbit?') {
+    if (value === 'hand') handAsked = true;
+    else orbitAsked = true;
+  } else if (key === 'aspect') {
+    const a = Number(value.split(',')[0]);
     aspect = a > 0 ? a : 1;
-    coverBottom = bottom >= 0 && bottom < 0.7 ? bottom : 0;
-    coverTop = top >= 0 && top < 0.5 ? top : 0;
     if (mode !== 'hangout') frame(view);
   } else if (key === 'ready') {
     head = Number(value) > 0.3 ? Number(value) : 1.6;
     if (mode !== 'hangout') frame(view);
     shown = true;
     greetIn = mode === 'hangout' ? -1 : rules.greetAfter;
-    lifeIn = rules.lifeEvery;
   } else if (key === 'room') {
     const [x0, x1, z0, z1, top] = value.split(',').map(Number);
     if ([x0, x1, z0, z1, top].every(Number.isFinite) && x1 > x0 && z1 > z0) {
@@ -702,6 +890,7 @@ function status(textIn: string, ctx: GameContext): void {
   } else if (key === 'goto') {
     const [gx, gz] = value.split(',').map(Number);
     if (!Number.isFinite(gx) || !Number.isFinite(gz) || visitor === 0) return;
+    if (sent.to(play, npc, visitor, gx, gz, room, rules)) return;
     // A tap on or right beside the character: walk up to talking distance, facing her.
     const d = Math.hypot(gx, gz);
     if (d < rules.approachDistance) {
@@ -714,15 +903,27 @@ function status(textIn: string, ctx: GameContext): void {
       goX = Math.min(room.x1 - rules.wallMargin, Math.max(room.x0 + rules.wallMargin, gx));
       goZ = Math.min(room.z1 - rules.wallMargin, Math.max(room.z0 + rules.wallMargin, gz));
     }
+  } else if (key === 'walkto') {
+    // A room view (headset or phone): she stands in the room and the floor was tapped. The
+    // movement system walks her there at her own pace and she arrives facing the person.
+    const [gx, gz, px, pz] = value.split(',').map(Number);
+    if (![gx, gz, px, pz].every(Number.isFinite)) return;
+    sent.toward(play, npc, gx, gz, px, pz, room, rules);
+  } else if (key === 'gesture') {
+    // A clip her reply brought, added to her rig by the page: play it once over the idle; nothing named: the idle.
+    if (value === '') {
+      if (clip !== 'idle') play('idle');
+    } else if (!sent.on) {
+      clipsHere.add(value);
+      play(value);
+    }
   } else if (key === 'start') {
     talking = true;
     conversation.command(npc, 'start', 'visit');
-    if (clip !== 'idle' && mode === 'show') play('idle');
   } else if (key === 'end') {
     talking = false;
     conversation.command(npc, 'end', 'visit');
-  } else if (key === 'wave') play('wave', rules.waveFor);
-  else if (
+  } else if (
     talking &&
     (key === 'interrupt' || key === 'microphone-on' || key === 'microphone-off')
   ) {
@@ -730,81 +931,47 @@ function status(textIn: string, ctx: GameContext): void {
   }
 }
 
-/** Greet: wave and say the greeting. */
+/**
+ * Greet: say the greeting, standing as she is. No wave: the raised arms do not fit the character; nothing on this page
+ * asks for the wave clip.
+ */
 function greet(): void {
   greeted = true;
-  step = 0; // the routine's first clip is the wave; the greeting just did it
-
-  play('wave', rules.waveFor);
   if (greeting) character.say(npc, greeting);
 }
 
-/** What the character does with its body this step. */
-function behave(ctx: GameContext): void {
-  if (clipLeft > 0) {
-    clipLeft -= ctx.dt;
-    if (clipLeft <= 0) {
-      play('idle');
-      clipLeft = mode === 'show' && !talking ? -rules.showRest : 0;
-    }
-    return;
-  }
-  if (clipLeft < 0) {
-    clipLeft += ctx.dt;
-    if (clipLeft < 0) return;
-    clipLeft = 0;
-  }
-  if (mode === 'show' && greeted && !talking) {
-    // The routine: the next clip the rig has.
-    for (let i = 0; i < rules.show.length; i++) {
-      step = (step + 1) % rules.show.length;
-      const [name, seconds] = rules.show[step];
-      if (clipsHere.has(name)) {
-        play(name, seconds);
-        return;
-      }
-    }
-    return;
-  }
-  lifeIn -= ctx.dt;
-  if (lifeIn <= 0 && !talking) {
-    lifeIn = rules.lifeEvery;
-    for (const name of rules.life) if (clipsHere.has(name)) return play(name, 4.6);
-  }
-}
-
-/** Hangout: turn to face a visitor who comes near, and say whether talking is open. */
-function attend(ctx: GameContext): void {
-  const v = visitorEye();
-  const d = Math.hypot(v.x, v.z);
+/**
+ * Say whether talking is open (hangout: the visitor is near), and greet a visitor who comes near. Nothing turns her
+ * or aims her head from here: the engine's life layer looks at the person by her own Life setting, as the studio's
+ * stage does.
+ */
+function attend(): void {
+  const d = sent.from(npc, visitorEye());
   const nowNear = mode !== 'hangout' || d < rules.nearDistance;
-  if (nowNear !== near || !hudSent) {
+  if (nowNear !== near || sent.on !== walking || !hudSent || orbitAsked || handAsked) {
     near = nowNear;
+    walking = sent.on;
     hudSent = true;
-    hud.set({ near: near ? 1 : 0 });
+    // the orbit, when the page asked for it (`orbit?`: the studio's preview keeping the camera as turned, look.ts)
+    const byHand = handAsked && orbitMoved;
+    const pose =
+      orbitAsked || byHand
+        ? [yaw, pitch, dist, lens, target.x, target.y, target.z].map(
+            (v) => Math.round(v * 1e4) / 1e4,
+          )
+        : null;
+    // Each request gets a fresh reply even when the last reported coordinates match.
+    if (orbitAsked || byHand) hud.invalidate();
+    hud.set({
+      near: near ? 1 : 0,
+      walking: walking ? 1 : 0,
+      ...(orbitAsked ? { orbit: pose } : {}),
+      ...(byHand ? { handOrbit: pose } : {}),
+    });
+    if (handAsked) orbitMoved = false;
+    orbitAsked = handAsked = false;
   }
-  if (mode === 'hangout') {
-    if (near && !greeted && shown) greet();
-    // Face the visitor while they are near; back to the front when they leave.
-    const want = d < rules.nearDistance * 1.6 ? Math.atan2(v.x, v.z) : 0;
-    const next = faceYaw + wrap(want - faceYaw) * Math.min(1, ctx.dt * 2.5);
-    if (Math.abs(next - faceYaw) > 1e-4) {
-      faceYaw = next;
-      Transform.qx[npc] = 0;
-      Transform.qy[npc] = Math.sin(faceYaw / 2);
-      Transform.qz[npc] = 0;
-      Transform.qw[npc] = Math.cos(faceYaw / 2);
-      markMoved(npc, TRANSFORM_FLAGS.ROTATION);
-    }
-  }
-  // Eyes and head on the visitor while they are in front and close enough.
-  lookPoint.x = v.x;
-  lookPoint.y = v.y;
-  lookPoint.z = v.z;
-  const facing = Math.abs(wrap(Math.atan2(v.x, v.z) - faceYaw)) < 1.2;
-  if (near && facing) character.lookAt(npc, lookPoint, 1);
-  else if (looking) character.lookAt(npc, null, 0);
-  looking = near && facing;
+  if (mode === 'hangout' && !sent.on && near && !greeted && shown) greet();
 }
 
 export default defineGame({
@@ -819,33 +986,41 @@ export default defineGame({
     hasPlace = false;
     view = 'half';
     greeting = '';
+    Object.assign(own, owner());
+    pan.x = pan.y = 0;
+    panned = false;
     head = 1.6;
     aspect = 1;
-    coverBottom = coverTop = 0;
-    shown = greeted = talking = near = false;
+    shown = greeted = talking = near = walking = false;
     greetIn = -1;
     clip = 'idle';
-    clipLeft = 0;
-    step = -1;
-    lifeIn = rules.lifeEvery;
     clipsHere.clear();
     room.x0 = room.z0 = -1e3;
     room.x1 = room.z1 = room.top = 1e3;
     goX = goZ = Number.NaN;
-    faceYaw = 0;
-    looking = false;
-    hudSent = false;
-    npc = ctx.spawn(Visited, { x: 0, y: 0, z: 0 });
+    hudSent = sent.on = orbitAsked = handAsked = false;
+    // File order keeps the visited character at entity 1 for the page and XR hooks.
+    npc = loadLevel(ctx, levels.main).named.visited.entity;
     play('idle');
     frame(view);
   },
   update(ctx) {
     for (const event of ctx.events) {
+      // The engine says the clip playing now has ended: the idle fades back in.
+      if (event.tag === 'anim-event') {
+        const { entity, clip: name, name: what } = event.val;
+        if (entity === npc && what === 'ended' && name === clip && clip !== 'idle') play('idle');
+        continue;
+      }
+      sent.end(event, npc, 0);
       if (event.tag !== 'conversation-event' || event.val.entity !== npc) continue;
       const { kind, text } = event.val;
       if (kind === 'status') status(text, ctx);
       else if (kind === 'input' && talking && near) conversation.command(npc, 'ask', 'visit', text);
     }
+    // Arrival can come before the mode logs seat 0 in.
+    const controller = visitor !== 0 ? playerControllerOf(0) : null;
+    if (controller && ctx.player !== visitor) possess(ctx, controller, visitor);
     if (mode === 'hangout' && visitor !== 0) walk(ctx);
     else orbit(ctx);
     if (!shown) return;
@@ -853,8 +1028,7 @@ export default defineGame({
       greetIn -= ctx.dt;
       if (greetIn <= 0) greet();
     }
-    behave(ctx);
-    attend(ctx);
+    attend();
   },
 });
 
@@ -877,7 +1051,7 @@ export default defineGame({
  * | `character` | `character`             | The character package's `character.json` (or a folder name) |
  * | `level`     | `level`                 | A lighter package's `character.json`: phones load it alone, |
  * |             |                         | computers first, the full one taking over once it is drawn |
- * | —           | `packages.full.bytes`   | Each package's size, for the progress bar (files that come  |
+ * | —           | `packages.full.bytes`   | Each package's size, for the wait's ring (files that come   |
  * |             | `packages.level.bytes`  | compressed carry no usable length of their own)             |
  * | `talk`      | `talk`                  | The conversation relay's base address                       |
  * | `id`        | `id`                    | The name the relay knows the character by                   |
@@ -892,16 +1066,24 @@ export default defineGame({
  * | `placeBase` | `setting.base`          | `scale,floor,flip`: file units to metres, as the place came |
  * | `placeAt`   | `setting.placement`     | `scale,height,turn,x,z`: where the owner put the place      |
  * | `placeColorSpace` | `setting.colorSpace` | `srgb` (default: the studio's places) or `linear`     |
+ * | `world`     | `world`                 | A made world instead of a place: its `world.json` or folder |
  * | `lite`      | —                       | `1` forces the phone load, `0` refuses it                   |
  * | `thing`     | `thing.splat`           | A thing to show instead of a character (see VisitThing)     |
  * | `thingSize` | `thing.sizeM`           | Its longest side, metres (`thing.heightM`: its height)      |
  * | —           | `badge`                 | The page's credit: `{show, href, text}` (see VisitBadge)    |
+ * | —           | `inputs.camera`, `figure`, `pose` | Camera choices, figure, saved view (`camera.ts`) |
+ * | —           | `life`                  | The studio's Life setting (`companion/life_setting.py`):    |
+ * |             |                         | how alive, how it looks at the visitor; the engine reads it |
  * | `visit`     | —                       | The address of the JSON document itself                     |
  *
  * Every address must be on this page's own origin; anything else is ignored.
  * With no `character` the page shows the engine's sample character; with no
  * `place` it shows the white world. Pure: tested in node.
  */
+
+import { readPageCamera, type PageCamera } from './camera';
+import { readGround, type VisitGround } from './ground';
+import { lookupAnswer } from './lookup';
 
 /** What visitors get. */
 export type VisitMode = 'chat' | 'hangout' | 'show';
@@ -971,27 +1153,57 @@ export interface VisitBadge {
 }
 
 /** Everything the page needs, resolved to absolute same-origin addresses. */
-export interface VisitConfig {
+export interface VisitConfig extends PageCamera {
   /** The character package, or null for the engine's sample character. */
   character: string | null;
   /** The phone package, or null. */
   level: string | null;
+  /** The lighter levels by name (`"512"`, `"256"`, `"128"`), each its `character.json`; `{}` when none (`levels.ts`). */
+  levels: Record<string, string>;
+  /** The lookup's address (`?visit=`), read again when a view is entered (the levels arrive later); or null. */
+  lookup: string | null;
   talk: string;
   id: string;
   name: string;
   greeting: string;
   mode: VisitMode;
   view: StartView;
-  /** The place, or null for the white world. */
+  /** The place, or null for the studio's plain stage (`ground`). */
   setting: VisitSetting | null;
+  /**
+   * The studio's stage when there is no place, as the publish hands it: the canvas colour or a single-colour Setting,
+   * and its floor grid; null when the lookup names none.
+   */
+  ground: VisitGround | null;
+  /**
+   * A made world (a world package, `docs/concepts/worlds.md`) instead of a bare place: the
+   * address of its `world.json` or of its folder, or null. It wins over `setting`.
+   */
+  world: string | null;
   /** `?lite=`: true forces the phone load, false refuses it, null decides by the device. */
   lite: boolean | null;
+  /**
+   * `?chat=0`: the page offers no talk: no talk button, no keyboard button, no greeting line, and no conversation is
+   * ever opened (a card on another site whose owner turned talking off). True for every other address.
+   */
+  chat: boolean;
   /** Each package's size in bytes as the lookup gives it, or null when it does not. */
   sizes: { character: number | null; level: number | null };
+  /**
+   * The first part of each package's points (the lookup's `packages.<full|level>.first`: every point without its
+   * highlights, in a file of their own: drawn still the moment it is in, the character's first copy), by the package's `character.json`
+   * address; `{}` when the lookup names none.
+   */
+  firstPoints: Record<string, { src: string; sha256: string; count: number }>;
   /** A thing to show instead of a character, or null. */
   thing: VisitThing | null;
   /** The page's credit from the lookup, or null (a lookup without one: the page's own chip stays). */
   badge: VisitBadge | null;
+  /**
+   * The studio's Life setting for the character, as the lookup carries it (`life`: on, level, variation, follow,
+   * lookUp, blink...; the engine's `readLifeSetting` reads it), or null: the package's own, else the defaults.
+   */
+  life: Record<string, unknown> | null;
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -1024,11 +1236,66 @@ function sameOrigin(value: unknown, page: URL): string | null {
   }
 }
 
+/**
+ * The first part of each package's points, by its `character.json` address: same-origin, a SHA-256 and a count, or
+ * left out.
+ *
+ * @param packages The lookup's `packages`.
+ * @param page The page's address.
+ * @param base Vite's BASE_URL.
+ * @returns The first parts named.
+ */
+function readFirstPoints(
+  packages: Record<string, unknown>,
+  page: URL,
+  base: string,
+): Record<string, { src: string; sha256: string; count: number }> {
+  const out: Record<string, { src: string; sha256: string; count: number }> = {};
+  for (const key of ['full', 'level']) {
+    const entry = packages[key];
+    if (entry === null || typeof entry !== 'object') continue;
+    const { character, first } = entry as { character?: unknown; first?: unknown };
+    const at = packageAddress(character, page, base);
+    if (at === null || first === null || typeof first !== 'object') continue;
+    const f = first as { src?: unknown; sha256?: unknown; count?: unknown };
+    const src = sameOrigin(f.src, page);
+    if (
+      src !== null &&
+      typeof f.sha256 === 'string' &&
+      /^[0-9a-f]{64}$/.test(f.sha256) &&
+      typeof f.count === 'number' &&
+      Number.isSafeInteger(f.count) &&
+      f.count > 0
+    )
+      out[at] = { src, sha256: f.sha256, count: f.count };
+  }
+  return out;
+}
+
 /** A package address: a folder name under public/characters/, or a same-origin URL. */
 function packageAddress(value: unknown, page: URL, base: string): string | null {
   if (typeof value === 'string' && FOLDER.test(value))
     return new URL(`${base}characters/${value}/character.json`, page).href;
   return sameOrigin(value, page);
+}
+
+/**
+ * The lookup's `levels`, same-origin, by name; anything else gives `{}` (the page then reads `level`).
+ *
+ * @param value The lookup's `levels` field.
+ * @param page The page's address.
+ * @param base Vite's BASE_URL.
+ * @returns The levels that may be fetched now.
+ */
+export function readLevels(value: unknown, page: URL, base: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (value === null || typeof value !== 'object') return out;
+  for (const [name, address] of Object.entries(value as Record<string, unknown>)) {
+    if (!/^\d{2,4}$/.test(name)) continue;
+    const href = packageAddress(address, page, base);
+    if (href !== null) out[name] = href;
+  }
+  return out;
 }
 
 /** A finite number within limits, or the fallback. */
@@ -1066,7 +1333,7 @@ export function readBadge(value: unknown): VisitBadge | null {
   } catch {
     return null;
   }
-  return { show: b.show !== false, href, text: text(b.text, 80) || 'I made this with Gameable' };
+  return { show: b.show !== false, href, text: text(b.text, 80) || 'Made with Gameable' };
 }
 
 /**
@@ -1170,6 +1437,8 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
   return {
     character: packageAddress(pick('character', d.character), page, base),
     level: packageAddress(pick('level', d.level), page, base),
+    levels: readLevels(d.levels, page, base),
+    lookup: sameOrigin(q.get('visit'), page),
     talk,
     id: ID.test(id) ? id : 'greeter',
     name: text(pick('name', d.name), 64) || 'Your character',
@@ -1188,8 +1457,12 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
             base: readBase(pick('placeBase', s.base)),
             placement: readPlacement(pick('placeAt', s.placement)),
           },
+    ground: readGround(d),
+    world: sameOrigin(pick('world', d.world), page),
     lite: liteParam === '1' ? true : liteParam === '0' ? false : null,
+    chat: q.get('chat') !== '0',
     sizes: { character: size(packages.full), level: size(packages.level) },
+    firstPoints: readFirstPoints(packages, page, base),
     thing:
       thingSplat === null
         ? null
@@ -1203,6 +1476,11 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
                 : num(th.heightM, 1, 0.01, 200),
           },
     badge: readBadge(d.badge),
+    ...readPageCamera(d),
+    life:
+      d.life !== null && typeof d.life === 'object' && !Array.isArray(d.life)
+        ? (d.life as Record<string, unknown>)
+        : null,
   };
 }
 
@@ -1244,7 +1522,7 @@ export async function loadVisit(
   const address = sameOrigin(page.searchParams.get('visit'), page);
   if (address === null) return { config: readVisit(href, base), error: null };
   try {
-    const response = await fetch(address, { credentials: 'same-origin' });
+    const response = await lookupAnswer(address);
     if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
     return { config: readVisit(href, base, await response.json()), error: null };
   } catch (error) {
@@ -1282,19 +1560,22 @@ export function placeTransform(setting: Pick<VisitSetting, 'base' | 'placement'>
 }
 
 /**
- * Should this device take the phone load? A phone-sized touch screen or a
- * small-memory device does, unless `?lite=` says otherwise.
+ * Should this device take the phone load? A phone-sized touch screen, a small-memory device
+ * or a browser without WebGPU (its fallback skin sorts on the processor) does, unless
+ * `?lite=` says otherwise.
  *
  * @param forced The `?lite=` answer, or null.
- * @param device What the browser says about itself.
+ * @param device What the browser says about itself; `webgpu` false when it has no WebGPU.
  * @returns True for the phone load.
  */
 export function wantsLite(
   forced: boolean | null,
-  device: { coarse: boolean; shortSide: number; memoryGb: number },
+  device: { coarse: boolean; shortSide: number; memoryGb: number; webgpu?: boolean },
 ): boolean {
   if (forced !== null) return forced;
-  return (device.coarse && device.shortSide < 900) || device.memoryGb <= 4;
+  return (
+    (device.coarse && device.shortSide < 900) || device.memoryGb <= 4 || device.webgpu === false
+  );
 }
 
 # FILE: packages/sdk/README.md
@@ -1305,7 +1586,7 @@ export function wantsLite(
 
 The guest-side API. `defineGame`, the bitecs re-exports, the built-in SoA
 components and systems, prefabs, and the `input` / `physics` / `camera` / `hud`
-/ `audio` / `character` facades that marshal across the wasm boundary without
+/ `audio` / `character` / `vfx` facades that marshal across the wasm boundary without
 allocating.
 
 Everything here runs in two places and must behave identically in both: QuickJS
@@ -1432,7 +1713,14 @@ const forward = { x: 0, y: 0, z: -1 };
   `moveCharacter`, `applyImpulse`, `setVelocity`, `teleport`), `camera`
   (`firstPerson`, `follow`, `set`, `lookAt`, `look`), `hud` (`set`,
   `invalidate`, `clear`), `audio` (`play`, `stop`, `listener`), `character`
-  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`).
+  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`, `hit`,
+  `recover`: see `docs/character-physics.md`), `vfx` (`burst`, `start`, `move`,
+  `stop`, `post`: declare `features: { vfx: true }`; see
+  [Add effects](../../docs/recipes/add-effects.md)), `playtest` (below).
+- **`playtest`** — marks for playtests: `death(cause)`, `win()`,
+  `goal(position)`, `reward`, `hazard(entity)` (what kills on any touch: the
+  playtest route goes around it). See `tell-a-playtest-what-happened.md`.
+- **`ctx.music`**, `ctx.audio.playOnBeat`, `fx`, `occlude`: see `llms-audio.txt`.
 - **`createGuest(host, definition)`** — the runtime behind both sandbox modes.
   `gameable/host` calls it for you.
 - **`createRng(seed)`**, `assetId(name)`, `writeSnapshot` / `readSnapshot`,
@@ -1458,6 +1746,10 @@ host call. It returns false for unknown, steep, unsupported and airborne states,
 including a stationary jump apex. The body buffer now has stride 15; rebuild
 hosts, guests and replay fixtures together. Snapshots use version 2 because the
 contact lane is persisted; version 1 snapshots are rejected explicitly.
+
+### UI
+
+Menus, cards, drag and drop, text entry: `ctx.ui`. See [Game screens and UI](../../docs/concepts/ui.md).
 
 ## Gotchas
 

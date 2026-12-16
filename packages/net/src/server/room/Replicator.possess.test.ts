@@ -34,7 +34,12 @@ describe('Replicator: the player entity is what the guest says', () => {
     const { replicator, step } = world();
     replicator.add(1);
     const cam: CameraState = { ...CAMERA, follow: 6 };
-    step([spawn(5), spawn(6), possess(1, 5), { tag: 'set-player-camera', val: { player: 1, camera: cam } }]);
+    step([
+      spawn(5),
+      spawn(6),
+      possess(1, 5),
+      { tag: 'set-player-camera', val: { player: 1, camera: cam } },
+    ]);
     expect(replicator.entityOf(1)).toBe(5);
   });
 });
@@ -55,7 +60,12 @@ describe('Replicator: the relevancy origin is the possessed entity (R1)', () => 
     const { replicator, step } = world({ cullDistance: 10 });
     replicator.add(1);
     // A long ship: its origin at x = 100, the seat 15 m along it.
-    step([spawn(22, { x: 100 }), spawn(21, { x: 15, parent: 22 }), spawn(23, { x: 100 }), possess(1, 21)]);
+    step([
+      spawn(22, { x: 100 }),
+      spawn(21, { x: 15, parent: 22 }),
+      spawn(23, { x: 100 }),
+      possess(1, 21),
+    ]);
     const seen = spawnIds(replicator.viewFor(1).commands);
     expect(seen).toEqual([22, 21]); // 23 sits at the ship's origin, 15 m from the seat
   });
@@ -64,7 +74,11 @@ describe('Replicator: the relevancy origin is the possessed entity (R1)', () => 
     const { replicator, step } = world({ cullDistance: 10 });
     replicator.add(1);
     const cam: CameraState = { ...CAMERA, position: { x: 99, y: 0, z: 0 } };
-    step([spawn(30, { x: 100 }), spawn(40), { tag: 'set-player-camera', val: { player: 1, camera: cam } }]);
+    step([
+      spawn(30, { x: 100 }),
+      spawn(40),
+      { tag: 'set-player-camera', val: { player: 1, camera: cam } },
+    ]);
     expect(spawnIds(replicator.viewFor(1).commands)).toEqual([30]);
     step([possess(1, 40)]);
     const after = replicator.viewFor(1).commands;

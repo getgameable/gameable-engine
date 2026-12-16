@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "action",
+  "title": "Action game",
+  "description": "Choose a hero and fight enemies through rooms to a boss.",
+  "genres": ["action", "combat"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["hero", "heroes", "boss", "fight", "enemies", "weapons", "health"],
+  "examplePrompts": ["Choose a hero and fight enemies through rooms to a boss."],
+  "limits": [
+    "Legacy page template: edit src/game.ts rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Generic player parity with the template-specific host page",
+    "Multiplayer without adapting the script"
+  ],
+  "exclude": ["public/characters"]
+}

@@ -1,6 +1,9 @@
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import { loadPrompts, selectPrompts, validatePrompt } from './prompts.ts';
+import { resolveTemplate } from './workspace.ts';
 
 const prompts = loadPrompts();
 
@@ -15,9 +18,11 @@ describe('the task set', () => {
     expect(prompts.some((p) => p.template === 'third-person')).toBe(true);
   });
 
-  it('marks every third-person prompt as waiting on its template', () => {
-    for (const prompt of prompts.filter((p) => p.template === 'third-person')) {
-      expect(prompt.skipUntilTemplate, prompt.id).toBe(true);
+  it('asks only for templates that are in the repo, so none waits on one', () => {
+    const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
+    for (const prompt of prompts) {
+      expect(resolveTemplate(repoRoot, prompt.template), prompt.id).toBeDefined();
+      expect(prompt.skipUntilTemplate, prompt.id).toBeUndefined();
     }
   });
 
@@ -30,6 +35,19 @@ describe('the task set', () => {
     expect(ids).toContain('health-pickup-heals-50');
     expect(ids).toContain('win-on-60-second-timer');
     expect(ids).toContain('fps-from-scratch');
+  });
+
+  it('asks for lighting as data, checked by looking', () => {
+    const lighting = prompts.filter((p) => p.id.startsWith('light-'));
+    expect(lighting.length).toBeGreaterThanOrEqual(4);
+    for (const prompt of lighting) {
+      expect(prompt.lookAfter, prompt.id).toBe(true);
+      // The page lights a game from its block; game code never makes a light.
+      expect(
+        prompt.checks.some((c) => c.mode === 'absent' && c.pattern.includes('PointLight')),
+        prompt.id,
+      ).toBe(true);
+    }
   });
 
   it('has exactly one from-scratch prompt, and it empties src/', () => {
@@ -92,6 +110,7 @@ describe('validatePrompt', () => {
     [{ ...valid, expectedFiles: 'nope' }, 'expectedFiles must be an array'],
     [{ ...valid, checks: [{ file: '*', pattern: '(' }] }, 'not a valid regular expression'],
     [{ ...valid, checks: [{ pattern: 'x' }] }, 'needs a file and a pattern'],
+    [{ ...valid, lookAfter: 'yes' }, 'lookAfter must be true or false'],
   ])('rejects a bad one (%#)', (input, message) => {
     expect(() => validatePrompt(input, 'x.json')).toThrow(message);
   });

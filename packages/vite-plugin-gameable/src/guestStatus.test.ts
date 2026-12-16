@@ -116,3 +116,37 @@ describe('a direct build of a multiplayer game', () => {
     expect(warnings[0]).toMatch(/Play Solo.*npm run build:guest/s);
   });
 });
+
+it('tracks scoped SDK and host sources without the umbrella', () => {
+  const root = app(null, 100);
+  writeFileSync(join(root, 'package.json'), '{}');
+  for (const name of ['sdk', 'wasm-host']) {
+    const pkg = join(root, 'node_modules', '@gameable', name);
+    mkdirSync(join(pkg, 'dist'), { recursive: true });
+    writeFileSync(
+      join(pkg, 'package.json'),
+      JSON.stringify({
+        name: `@gameable/${name}`,
+        exports: { './package.json': './package.json' },
+      }),
+    );
+    expect(guestSources(root)).toContain(join(pkg, 'dist'));
+  }
+});
+
+it('tracks an SDK nested under the compatibility umbrella', () => {
+  const root = app(null, 100);
+  writeFileSync(join(root, 'package.json'), '{}');
+  const umbrella = join(root, 'node_modules', 'gameable');
+  const sdk = join(umbrella, 'node_modules', '@gameable', 'sdk');
+  mkdirSync(join(sdk, 'dist'), { recursive: true });
+  for (const pkg of [umbrella, sdk]) {
+    writeFileSync(
+      join(pkg, 'package.json'),
+      JSON.stringify({
+        exports: { './package.json': './package.json' },
+      }),
+    );
+  }
+  expect(guestSources(root)).toContain(join(sdk, 'dist'));
+});

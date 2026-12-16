@@ -20,8 +20,6 @@
 //   v'      = Σ_i w_i · skin_{joint_i} · [v,1]                       (LBS)
 // Rotations: Maya extrinsic 'xyz' in degrees -> R = Rz·Ry·Rx (column-vector).
 // Matrices are flat row-major Float64Array(16) to match numpy indexing.
-//
-// Ported from aos-threejs-poc/src/lib/orl/deform.js @ cdd63b10
 
 import type { BlendshapeTarget } from './csr.js';
 import { packSkinRows } from '../skinMath.js';

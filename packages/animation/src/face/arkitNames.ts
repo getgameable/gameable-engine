@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/src/lib/arkitNames.js @ cdd63b10
 /**
  * ARKit blendshape names in the exact order the capture pipeline sends them
  * (indices 0-51).

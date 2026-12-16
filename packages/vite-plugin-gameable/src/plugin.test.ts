@@ -23,6 +23,11 @@ afterEach(() => {
 function appRoot(files: Record<string, string> = {}): string {
   const root = mkdtempSync(join(tmpdir(), 'aos-vite-'));
   temporary.push(root);
+  mkdirSync(join(root, 'node_modules/gameable'), { recursive: true });
+  writeFileSync(
+    join(root, 'node_modules/gameable/package.json'),
+    '{"name":"gameable","version":"0.1.0"}',
+  );
   for (const [rel, contents] of Object.entries(files)) {
     const abs = join(root, rel);
     mkdirSync(join(abs, '..'), { recursive: true });
@@ -137,7 +142,7 @@ describe('gameable()', () => {
       { base: '/' },
       { command: 'build', mode: 'production' },
     ) as {
-      resolve: { conditions: string[]; alias: unknown[] };
+      resolve: { conditions: string[]; alias: unknown[]; dedupe: string[] };
       optimizeDeps: { exclude: string[] };
       define: Record<string, string>;
       build: { target: string; assetsInlineLimit: (p: string) => boolean | undefined };
@@ -148,6 +153,8 @@ describe('gameable()', () => {
     expect(contributed.resolve.conditions).toEqual(['gameable-source', ...defaultClientConditions]);
     expect(contributed.resolve.conditions).toContain('browser');
     expect(contributed.resolve.alias).toHaveLength(1);
+    // One three for the game and the engine, also when the engine is linked from a checkout.
+    expect(contributed.resolve.dedupe).toEqual(['three']);
     expect(contributed.optimizeDeps.exclude).toContain('jolt-physics');
     expect(contributed.define['import.meta.env.GAMEABLE_MODE']).toBe('"direct"');
     expect(contributed.build.target).toBe('esnext');
@@ -251,7 +258,7 @@ describe('gameable()', () => {
       emitFile: (asset) => emitted.push(asset.fileName),
       warn: () => undefined,
     });
-    expect(emitted).toEqual(['guest/game.js']);
+    expect(emitted).toEqual(['.gameable/build.json', 'guest/game.js']);
   });
 
   it('keeps the mode the config hook chose through configResolved', () => {
@@ -276,4 +283,30 @@ describe('gameable()', () => {
     });
     expect(warnings[0]).toContain('npm run build:guest');
   });
+});
+
+it('site production build writes provenance for the app-resolved engine and source', () => {
+  const root = appRoot({
+    'src/game.ts': 'export default {};',
+    'node_modules/gameable/runtime-composition.json': '{"compositionId":"0123456789abcdef"}',
+  });
+  const plugin = gameable({ check: 'off' });
+  plugin.config?.({}, { command: 'build' });
+  plugin.configResolved?.({ root });
+  const emitted: { fileName: string; source: string | Uint8Array }[] = [];
+  const emit = () =>
+    plugin.generateBundle?.call({ emitFile: (file) => emitted.push(file), warn: () => {} });
+  emit();
+  type Provenance = { engine: unknown; builtAt: string; sourceHash: string };
+  const read = (i: number) => JSON.parse(String(emitted[i].source)) as Provenance;
+  const first = read(0);
+  expect(emitted[0].fileName).toBe('.gameable/build.json');
+  expect(first.engine).toEqual({ gameable: '0.1.0', composition: '0123456789abcdef' });
+  expect(Number.isFinite(Date.parse(first.builtAt))).toBe(true);
+  expect(first.sourceHash).toMatch(/^[a-f0-9]{64}$/);
+  emit();
+  expect(read(1).sourceHash).toBe(first.sourceHash);
+  writeFileSync(join(root, 'src/game.ts'), 'export default { changed: true };');
+  emit();
+  expect(read(2).sourceHash).not.toBe(first.sourceHash);
 });

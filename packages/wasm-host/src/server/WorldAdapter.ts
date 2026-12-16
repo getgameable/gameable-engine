@@ -1,3 +1,4 @@
+import type { AddVehicleCmd, SetVehicleInputCmd, ResetVehicleCmd } from '@gameable/sdk';
 /**
  * `WorldAdapter` — the half of the server adapter that owns the world: the
  * record, the pose rows written onto it, the scene commands and the body
@@ -7,7 +8,16 @@
  * (one-shots, views, sends) and the commands a server has no scene for.
  */
 import type { PhysicsService } from '@gameable/physics-jolt';
-import type { AddBodyCmd, AssetId, BodyId, Entity, Quat, Vec3 } from '@gameable/sdk';
+import type {
+  AddJointCmd,
+  SetJointMotorCmd,
+  AddBodyCmd,
+  AssetId,
+  BodyId,
+  Entity,
+  Quat,
+  Vec3,
+} from '@gameable/sdk';
 
 import { PhysicsForwarder } from './PhysicsForwarder';
 import { PoseWriter } from './PoseWriter';
@@ -55,7 +65,12 @@ export class WorldAdapter {
         console.warn(message);
       });
     this.warnings = new WarnOnce(sink);
-    this.world = new WorldRecord({ maxBodies: options.maxBodies, warn: sink });
+    this.world = new WorldRecord({
+      maxBodies: options.maxBodies,
+      warn: sink,
+      entityOfPart: (body) =>
+        (physics as Partial<PhysicsService>).ragdollPartOf?.(body)?.ragdoll.ownerEntity ?? 0,
+    });
     this.bodies = new PhysicsForwarder(physics, this.world, this.warnings);
     this.poses = new PoseWriter(this.world);
   }
@@ -113,8 +128,15 @@ export class WorldAdapter {
     if (this.writable(entity)) this.world.setCharacter(entity, bundle);
   }
 
-  setCharacterState(entity: Entity, state: string, velocity: Vec3, grounded: boolean): void {
-    if (this.writable(entity)) this.world.setCharacterState(entity, state, grounded, velocity);
+  setCharacterState(
+    entity: Entity,
+    state: string,
+    velocity: Vec3,
+    grounded: boolean,
+    facing?: number,
+  ): void {
+    if (this.writable(entity))
+      this.world.setCharacterState(entity, state, grounded, velocity, facing);
   }
 
   /**
@@ -132,6 +154,29 @@ export class WorldAdapter {
    */
   protected writable(entity: Entity): boolean {
     return !this.local || this.world.get(entity)?.localOnly === true;
+  }
+
+  addVehicle(c: AddVehicleCmd): void {
+    this.bodies.addVehicle(c);
+  }
+  setVehicleInput(c: SetVehicleInputCmd): void {
+    this.bodies.setVehicleInput(c);
+  }
+  resetVehicle(c: ResetVehicleCmd): void {
+    this.bodies.resetVehicle(c);
+  }
+  removeVehicle(body: number): void {
+    this.bodies.removeVehicle(body);
+  }
+
+  addJoint(args: AddJointCmd): void {
+    this.bodies.addJoint(args);
+  }
+  removeJoint(id: number): void {
+    this.bodies.removeJoint(id);
+  }
+  setJointMotor(args: SetJointMotorCmd): void {
+    this.bodies.setJointMotor(args);
   }
 
   // -- physics ----------------------------------------------------------------

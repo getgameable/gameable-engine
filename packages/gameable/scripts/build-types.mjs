@@ -7,8 +7,10 @@
  * 2. Hand-written `.d.ts` sources (the generated WIT modules, the riglogic
  *    binding) are copied beside them, because tsc never emits those.
  * 3. Every `@gameable/<package>[/sub]` specifier in them is rewritten to the
- *    relative path of that export's declaration, since the workspace packages
- *    are not installed beside `gameable`.
+ *    relative path of that export's declaration, except for `@gameable/core`
+ *    and `@gameable/sdk`: imports and augmentations share those packages'
+ *    declarations. Both are dependencies of `gameable`. A package that is not
+ *    one has no declarations in an installed game, so it is never shared.
  * 4. `dist/<file>.d.ts` re-exports `types/gameable/src/<file>`, which is what
  *    the exports map points at.
  */
@@ -16,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -23,19 +26,31 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ENTRIES } from '../entries.mjs';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGES = join(PKG, '..');
-const TYPES = join(PKG, 'dist', 'types');
+// Optional output directory for isolated declaration builds; package builds keep dist/.
+const OUT = process.argv[2] ? resolve(process.argv[2]) : join(PKG, 'dist');
+const TYPES = join(OUT, 'types');
 const require = createRequire(import.meta.url);
+const SHARED_PACKAGES = ['core', 'sdk'];
 
 rmSync(TYPES, { recursive: true, force: true });
 const tsc = require.resolve('typescript/bin/tsc');
-execFileSync(process.execPath, [tsc, '-p', join(PKG, 'tsconfig.types.json')], { stdio: 'inherit' });
+execFileSync(process.execPath, [tsc, '-p', join(PKG, 'tsconfig.types.json'), '--outDir', TYPES], {
+  stdio: 'inherit',
+});
+
+// tsc follows workspace sources to infer the public declarations. Core and SDK
+// own their declarations: copies split EngineServices augmentations and nominal
+// types from consumers that also import those packages.
+for (const pkg of SHARED_PACKAGES) {
+  rmSync(join(TYPES, pkg), { recursive: true, force: true });
+}
 
 /** @param {string} dir @returns {string[]} */
 function walk(dir) {
@@ -81,7 +96,16 @@ for (const file of walk(TYPES)) {
   const text = readFileSync(file, 'utf8');
   const out = text.replace(SPECIFIER, (match, lead, quote, specifier) => {
     const target = targets.get(specifier);
-    if (target === undefined) {
+    if (
+      target !== undefined &&
+      SHARED_PACKAGES.some(
+        (pkg) => specifier === `@gameable/${pkg}` || specifier.startsWith(`@gameable/${pkg}/`),
+      )
+    ) {
+      return match;
+    }
+    // a target tsc never emitted (an excluded directory) is as missing as an unknown name
+    if (target === undefined || !existsSync(join(TYPES, `${target}.d.ts`))) {
       missing.add(specifier);
       return match;
     }
@@ -98,8 +122,9 @@ if (missing.size > 0) {
 
 // 4. The entry declarations the exports map names.
 for (const e of ENTRIES) {
+  mkdirSync(dirname(join(OUT, e.file)), { recursive: true });
   writeFileSync(
-    join(PKG, 'dist', `${e.file}.d.ts`),
+    join(OUT, `${e.file}.d.ts`),
     `export * from './types/gameable/src/${e.file}.js';\n`,
   );
 }

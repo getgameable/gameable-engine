@@ -14,6 +14,8 @@
 import { arenaSpawns as packedSpawns } from 'gameable/placeholder';
 import {
   BODY_STRIDE,
+  validateLevel,
+  actors,
   createGuest,
   featuresOf,
   Transform,
@@ -36,10 +38,11 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import game from '../src/game';
-import { arenaSpawns } from '../src/arena';
-import { CHEST_CENTRE, DOOR_CENTRE, NPC_CENTRE, interactables } from '../src/prefabs';
+import level from '../src/level.json';
+import { placement } from './level';
+import { questState, questFor, inventory } from '../src/systems/quest';
 import { FALL, IDLE, JUMP, RUN, WALK, locomotionState } from '../src/systems/locomotion';
-import { interactState, questState } from '../src/systems/interact';
+
 import {
   PHASE_ANSWER,
   PHASE_LINES,
@@ -49,13 +52,13 @@ import {
 } from '../src/systems/dialogue';
 
 /** The entity the declarative `player` block spawns; ids start at 1. */
-const HERO = 1;
+let HERO = 0;
 /** The declarative `spawns` list, in order, starting after the hero. */
-const GUIDE = 2;
-const WANDERER = 3;
-const KEY_CHEST = 4;
-const EMPTY_CHEST = 5;
-const DOOR = 6;
+let GUIDE = 0;
+let WANDERER = 0;
+let KEY_CHEST = 0;
+let EMPTY_CHEST = 0;
+let DOOR = 0;
 
 /** Metres per second squared the fake world pulls characters down at. */
 const GRAVITY = 9.81;
@@ -102,16 +105,28 @@ interface Harness {
  *
  * @returns The harness.
  */
-function boot(): Harness {
+function boot(messageSeconds = 2.5): Harness {
   const host = createMockHost({
     seed: 0xa11c3,
     nowMs: () => 0,
     assets: ['env.arena', 'char.hero', 'char.guide', 'sfx.key', 'sfx.door', 'sfx.talk', 'sfx.step'],
     raycast: () => null,
   });
-  const guest = createGuest(host, game);
+  const guest = createGuest(host, {
+    ...game,
+    rules: { ...game.rules, messageSeconds },
+    init(ctx) {
+      game.init?.(ctx);
+      GUIDE = actors.named('guide')!.entity;
+      WANDERER = actors.named('wanderer')!.entity;
+      KEY_CHEST = actors.named('keyChest')!.entity;
+      EMPTY_CHEST = actors.named('emptyChest')!.entity;
+      DOOR = actors.named('exit')!.entity;
+    },
+  });
   guest.init(createGameConfig({ seed: 0xa11c3n, fixedHz: 60 }));
 
+  HERO = guest.state.player;
   const input = createInputState();
   const bodies: FakeBody[] = [];
   const commands: { tag: string; val: unknown }[] = [];
@@ -305,21 +320,25 @@ function hudModel(harness: Harness): {
 
 describe('the arena', () => {
   it('still agrees with the placeholder pack it was laid out in', () => {
-    expect(arenaSpawns.hero.position).toEqual(packedSpawns.player.position);
-    expect(arenaSpawns.bounds).toEqual(packedSpawns.bounds);
+    expect(placement('playerStart').position).toEqual([
+      packedSpawns.player.position[0],
+      1.15,
+      packedSpawns.player.position[2],
+    ]);
+    expect(validateLevel({ format: level.format, actors: level.actors })).toBeDefined();
   });
 
   it('turns the guide towards the hero, under the +Z yaw convention', () => {
-    const guide = arenaSpawns.npcs[0].position;
-    const hero = arenaSpawns.hero.position;
+    const guide = placement('guide').position;
+    const hero = placement('playerStart').position;
     // Yaw 0 faces +Z, so "look at that" is atan2(dx, dz).
     const wanted = Math.atan2(hero[0] - guide[0], hero[2] - guide[2]);
-    expect(arenaSpawns.npcs[0].yaw).toBeCloseTo(wanted, 3);
+    expect(((placement('guide').yaw ?? 0) * Math.PI) / 180).toBeCloseTo(wanted, 3);
   });
 
   it('keeps every prop inside the playable volume', () => {
-    const { min, max } = arenaSpawns.bounds;
-    const points = [arenaSpawns.hero, ...arenaSpawns.npcs, ...arenaSpawns.chests, arenaSpawns.door];
+    const { min, max } = packedSpawns.bounds;
+    const points = level.actors;
     for (const point of points) {
       expect(point.position[0]).toBeGreaterThanOrEqual(min[0]);
       expect(point.position[0]).toBeLessThanOrEqual(max[0]);
@@ -331,12 +350,12 @@ describe('the arena', () => {
   it('spawns a hero, two people, two chests and a door', () => {
     const harness = boot();
     // Hero + guide + wanderer + two chests + door, each with a body.
-    expect(harness.bodies).toHaveLength(6);
-    expect(Transform.z[HERO]).toBeCloseTo(arenaSpawns.hero.position[2], 5);
-    expect(Transform.y[GUIDE]).toBeCloseTo(arenaSpawns.npcs[0].position[1] + NPC_CENTRE, 5);
-    expect(Transform.y[KEY_CHEST]).toBeCloseTo(arenaSpawns.chests[0].position[1] + CHEST_CENTRE, 5);
-    expect(Transform.y[DOOR]).toBeCloseTo(arenaSpawns.door.position[1] + DOOR_CENTRE, 5);
-    expect(interactables.kind[EMPTY_CHEST]).toBeGreaterThan(0);
+    expect(harness.bodies).toHaveLength(7);
+    expect(Transform.z[HERO]).toBeCloseTo(placement('playerStart').position[2], 5);
+    expect(Transform.y[GUIDE]).toBeCloseTo(placement('guide').position[1], 5);
+    expect(Transform.y[KEY_CHEST]).toBeCloseTo(placement('keyChest').position[1], 5);
+    expect(Transform.y[DOOR]).toBeCloseTo(placement('exit').position[1], 5);
+    expect(EMPTY_CHEST).toBeGreaterThan(0);
   });
 });
 
@@ -353,17 +372,18 @@ describe('locomotion', () => {
     press(harness.input, 'W');
     harness.step(30);
     expect(locomotionState.state).toBe(WALK);
-    // The speeds the rig's walk and run clips were baked around.
-    expect(locomotionState.speed).toBeCloseTo(1.6, 3);
+    // The performer's paces: moving is a run (4 m/s), Shift a sprint (6.5).
+    expect(locomotionState.speed).toBeCloseTo(4, 3);
 
     press(harness.input, 'Shift');
     harness.step(30);
     expect(locomotionState.state).toBe(RUN);
-    expect(locomotionState.speed).toBeCloseTo(4, 3);
+    expect(locomotionState.speed).toBeCloseTo(6.5, 3);
 
     release(harness.input, 'Shift');
     release(harness.input, 'W');
-    harness.step(20);
+    // (6.5 m/s down at the 14 m/s^2 deceleration: 28 steps)
+    harness.step(30);
     expect(locomotionState.state).toBe(IDLE);
   });
 
@@ -373,7 +393,7 @@ describe('locomotion', () => {
     press(harness.input, 'W');
     harness.step(60);
     release(harness.input, 'W');
-    // Forward is -Z at a yaw of zero, and the walk speed is 1.6 m/s.
+    // Forward is -Z at a yaw of zero, and moving is 4 m/s.
     expect(Transform.z[HERO] ?? 0).toBeLessThan(before - 1.2);
   });
 
@@ -446,7 +466,8 @@ describe('locomotion', () => {
   it('tells the animator what the hero is doing', () => {
     const harness = boot();
     press(harness.input, 'W');
-    harness.step(20);
+    // (0 to 4 m/s at the 10 m/s^2 acceleration: 24 steps)
+    harness.step(30);
     release(harness.input, 'W');
     const states = harness.commands.filter((c) => c.tag === 'set-character-state');
     expect(states.length).toBeGreaterThan(0);
@@ -458,7 +479,7 @@ describe('locomotion', () => {
     };
     expect(last.entity).toBe(HERO);
     expect(last.state).toBe(WALK);
-    expect(last.velocity.z).toBeCloseTo(-1.6, 3);
+    expect(last.velocity.z).toBeCloseTo(-4, 3);
     expect(last.grounded).toBe(true);
   });
 });
@@ -490,7 +511,7 @@ describe('the camera', () => {
       (Transform.z[HERO] ?? 0) + 0, // the pivot tracks the hero exactly
       3,
     );
-    expect(output.camera.position.z).toBeLessThan(arenaSpawns.hero.position[2]);
+    expect(output.camera.position.z).toBeLessThan(placement('playerStart').position[2]);
   });
 });
 
@@ -498,12 +519,12 @@ describe('interacting', () => {
   it('prompts when a chest is in front of the hero, and not when it is behind', () => {
     const harness = boot();
     harness.placeHero(0, 1.15, 1.5);
-    expect(interactState.target).toBe(KEY_CHEST);
-    expect(interactState.prompt).toBe('E: open chest');
+    expect(questFor({ id: 0 }).target).toBe(KEY_CHEST);
+    expect(questFor({ id: 0 }).prompt).toBe('E: open chest');
 
     // The same chest, but now the hero is past it and facing away.
     harness.placeHero(0, 1.15, -1.5);
-    expect(interactState.prompt).toBe('');
+    expect(questFor({ id: 0 }).prompt).toBe('');
   });
 
   it('puts the prompt on the HUD', () => {
@@ -518,55 +539,116 @@ describe('interacting', () => {
     harness.placeHero(0, 1.15, 1.5);
     harness.tap('E');
     expect(questState.chestsOpened).toBe(1);
-    expect(questState.keys).toBe(0);
+    expect(inventory.count(0, 'key')).toBe(0);
     // The key is now the nearest thing worth pressing E at.
-    expect(interactState.prompt).toBe('E: take key');
+    expect(questFor({ id: 0 }).prompt).toBe('E: take key');
 
     harness.tap('E');
-    expect(questState.keys).toBe(1);
+    expect(inventory.count(0, 'key')).toBe(1);
     const model = hudModel(harness);
     expect(model?.text?.keys).toBe('1');
   });
 
   it('finds nothing in the empty chest', () => {
     const harness = boot();
-    const chest = arenaSpawns.chests[1].position;
+    const chest = placement('emptyChest').position;
     harness.placeHero(chest[0], 1.15, chest[2] + 1.5);
-    expect(interactState.target).toBe(EMPTY_CHEST);
+    expect(questFor({ id: 0 }).target).toBe(EMPTY_CHEST);
     harness.tap('E');
     expect(questState.chestsOpened).toBe(1);
-    expect(questState.keys).toBe(0);
-    expect(interactState.message).toContain('Empty');
+    expect(inventory.count(0, 'key')).toBe(0);
+    expect(questFor({ id: 0 }).message).toContain('Empty');
+  });
+
+  it('expires a notice on its rounded frame, counting the interaction frame', () => {
+    const harness = boot(0.077); // 4.62 frames rounds to 5.
+    const chest = placement('emptyChest').position;
+    harness.placeHero(chest[0], 1.15, chest[2] + 1.5);
+    harness.tap('E'); // The interaction and release consume two frames.
+    harness.step(2);
+    expect(questFor({ id: 0 }).message).toContain('Empty');
+    harness.step(1);
+    expect(questFor({ id: 0 }).message).toBe('');
+  });
+
+  it.each([0, -1, 0.001])(
+    'keeps a notice when %s seconds rounds to no positive frames',
+    (seconds) => {
+      const harness = boot(seconds);
+      const chest = placement('emptyChest').position;
+      harness.placeHero(chest[0], 1.15, chest[2] + 1.5);
+      harness.tap('E');
+      harness.step(180);
+      expect(questFor({ id: 0 }).message).toContain('Empty');
+    },
+  );
+
+  it('clears a former hero notice before composing the current hero HUD', () => {
+    const harness = boot();
+    const chest = placement('emptyChest').position;
+    harness.placeHero(chest[0], 1.15, chest[2] + 1.5);
+    harness.tap('E');
+    const seat = questFor({ id: 0 });
+    expect(seat.message).toContain('Empty');
+    // The adapter still records the previous hero when possession changes.
+    seat.entity = HERO + 1000;
+    harness.step(1);
+    expect(seat.entity).toBe(HERO);
+    expect(seat.message).toBe('');
+    harness.step(180);
+    expect(seat.message).toBe('');
   });
 
   it('refuses the door without the key and opens it with one', () => {
     const harness = boot();
-    const door = arenaSpawns.door.position;
+    const door = placement('exit').position;
     harness.placeHero(door[0], 1.15, door[2] + 1.5);
-    expect(interactState.prompt).toBe('E: door is locked');
+    expect(questFor({ id: 0 }).prompt).toBe('E: door is locked');
     harness.tap('E');
-    expect(interactables.used[DOOR]).toBe(0);
+    expect(Transform.x[DOOR]).toBeCloseTo(placement('exit').position[0]);
     expect(questState.escaped).toBe(false);
 
     // Go and fetch the key, then come back.
     harness.placeHero(0, 1.15, 1.5);
     harness.tap('E');
     harness.tap('E');
-    expect(questState.keys).toBe(1);
+    expect(inventory.count(0, 'key')).toBe(1);
 
     harness.placeHero(door[0], 1.15, door[2] + 1.5);
-    expect(interactState.prompt).toBe('E: open door');
+    expect(questFor({ id: 0 }).prompt).toBe('E: open door');
     harness.tap('E');
-    expect(interactables.used[DOOR]).toBe(1);
+    expect(Transform.x[DOOR]).toBeGreaterThan(placement('exit').position[0]);
 
     // 2.4 m at 1.6 m/s is 1.5 s; a hundred steps is plenty.
     harness.step(100);
     expect(questState.escaped).toBe(true);
-    expect(Transform.x[DOOR] ?? 0).toBeGreaterThan(arenaSpawns.door.position[0] + 2);
+    expect(Transform.x[DOOR] ?? 0).toBeGreaterThan(placement('exit').position[0] + 2);
 
     const model = hudModel(harness);
     expect(model?.message).toBe('You escaped');
   });
+});
+
+it('loads the actor level and moves the door body through the complete key flow', () => {
+  const harness = boot();
+  const closedX = Transform.x[DOOR];
+  const door = placement('exit');
+  expect(door.class).toBe('Door');
+  expect(door.props?.lockedBy).toBe('key');
+  harness.placeHero(door.position[0], 1.15, door.position[2] + 1.5);
+  harness.tap('E');
+  harness.step(100);
+  expect(Transform.x[DOOR]).toBe(closedX);
+
+  const chest = placement('keyChest');
+  harness.placeHero(chest.position[0], 1.15, chest.position[2] + 1.5);
+  harness.tap('E');
+  harness.tap('E');
+  harness.placeHero(door.position[0], 1.15, door.position[2] + 1.5);
+  harness.tap('E');
+  harness.step(100);
+  expect(Transform.x[DOOR]).toBeCloseTo(closedX + 2.4, 4);
+  expect(harness.bodies.find((body) => body.entity === DOOR)?.x).toBeCloseTo(closedX + 2.4, 4);
 });
 
 describe('dialogue', () => {
@@ -577,10 +659,10 @@ describe('dialogue', () => {
    */
   function talkToTheGuide(): Harness {
     const harness = boot();
-    const guide = arenaSpawns.npcs[0].position;
+    const guide = placement('guide').position;
     harness.placeHero(guide[0], 1.15, guide[2] + 1.2);
-    expect(interactState.target).toBe(GUIDE);
-    expect(interactState.prompt).toBe('E: talk');
+    expect(questFor({ id: 0 }).target).toBe(GUIDE);
+    expect(questFor({ id: 0 }).prompt).toBe('E: talk');
     harness.tap('E');
     return harness;
   }
@@ -637,7 +719,7 @@ describe('dialogue', () => {
 
   it('gives the wanderer its own, shorter script', () => {
     const harness = boot();
-    const wanderer = arenaSpawns.npcs[1].position;
+    const wanderer = placement('wanderer').position;
     // Approach from +X, looking down -X.
     harness.placeHero(wanderer[0], 1.15, wanderer[2] + 1.2);
     harness.tap('E');
@@ -656,20 +738,20 @@ describe('the character commands', () => {
     const spawns = harness.commands.filter((c) => c.tag === 'spawn-character');
     expect(spawns).toHaveLength(3);
     const entities = spawns.map((c) => (c.val as { entity: number }).entity).sort((a, b) => a - b);
-    expect(entities).toEqual([HERO, GUIDE, WANDERER]);
+    expect(entities).toEqual([HERO, GUIDE, WANDERER].sort((a, b) => a - b));
     expect((spawns[0].val as { bundle: number }).bundle).toBeGreaterThan(0);
   });
 
   it('spawns each NPC already turned to its arena yaw', () => {
     boot();
-    const half = arenaSpawns.npcs[0].yaw / 2;
+    const half = ((placement('guide').yaw ?? 0) * Math.PI) / 180 / 2;
     expect(Transform.qy[GUIDE] ?? 0).toBeCloseTo(Math.sin(half), 4);
     expect(Transform.qw[GUIDE] ?? 0).toBeCloseTo(Math.cos(half), 4);
   });
 
   it('sets an expression and a gaze when a line is shown', () => {
     const harness = boot();
-    const guide = arenaSpawns.npcs[0].position;
+    const guide = placement('guide').position;
     harness.placeHero(guide[0], 1.15, guide[2] + 1.2);
     const before = harness.commands.length;
     harness.tap('E');
@@ -698,7 +780,7 @@ describe('the character commands', () => {
 
   it('drops the expression and releases the gaze when the talking stops', () => {
     const harness = boot();
-    const wanderer = arenaSpawns.npcs[1].position;
+    const wanderer = placement('wanderer').position;
     harness.placeHero(wanderer[0], 1.15, wanderer[2] + 1.2);
     harness.tap('E');
     harness.tap('E');

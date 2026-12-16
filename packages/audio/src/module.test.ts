@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { createAssetRegistry } from '@gameable/assets';
 import type { EngineContext } from '@gameable/core';
 
 import { audio } from './module';
@@ -8,6 +9,8 @@ import {
   asAudioContext,
   createFakeAudioBuffer,
   createFakeAudioContext,
+  asMediaElement,
+  createFakeMediaElement,
 } from './testing/fakeAudioContext';
 import type { FakeAudioContext } from './testing/fakeAudioContext';
 
@@ -35,6 +38,10 @@ function setup(
   const ctx = {
     assets: {
       get: (idOrHandle: string | number): unknown => loaded.get(idOrHandle),
+      entry: (idOrHandle: string | number) =>
+        loaded.has(idOrHandle)
+          ? { id: String(idOrHandle), type: idOrHandle === 'arena' ? 'gltf' : 'audio' }
+          : undefined,
       ...(idOf ? { idOf } : {}),
     },
   } as unknown as EngineContext;
@@ -116,7 +123,36 @@ describe('audio module', () => {
 });
 
 describe('audio module: user-gesture unlock', () => {
-  it('resumes on the first pointerdown and then unhooks itself', () => {
+  it('primes music and retries blocked media on gestures after the context is running', async () => {
+    const fake = createFakeAudioContext();
+    fake.setState('running');
+    const target = new EventTarget();
+    const elements = [createFakeMediaElement(), createFakeMediaElement()];
+    let index = 0;
+    const onGesture = vi.fn();
+    const mod = audio({
+      context: asAudioContext(fake),
+      unlockTarget: target,
+      music: { createMediaElement: () => asMediaElement(elements[index++]) },
+      unlock: { onGesture },
+    });
+    const engine = mod.init(setup().ctx);
+    target.dispatchEvent(new Event('pointerdown'));
+    expect(elements.map((element) => element.playCalls)).toEqual([1, 1]);
+    elements[0].rejectNextPlay();
+    engine.music.play({ tracks: [{ url: 'a' }] });
+    await Promise.resolve();
+    expect(engine.music.blocked).toBe(true);
+    target.dispatchEvent(new Event('keydown'));
+    expect(engine.music.blocked).toBe(false);
+    expect(elements[0].paused).toBe(false);
+    expect(onGesture).toHaveBeenCalledTimes(2);
+    mod.dispose();
+    target.dispatchEvent(new Event('touchend'));
+    expect(onGesture).toHaveBeenCalledTimes(2);
+  });
+
+  it('resumes once while continuing to listen for music unlock gestures', () => {
     const { fake, target, ctx, mod } = setup();
     mod.init(ctx);
 
@@ -220,13 +256,102 @@ describe('audio module: decodeAsset', () => {
     expect(mod.decodedAsset('sfx.shot')).toBeUndefined();
   });
 
+  it.each(['sfx.waka', 1])(
+    'loads declared audio on first decode via %s',
+    async (idOrHandle) => {
+      const { fake, ctx, mod } = setup();
+      const bytes = new ArrayBuffer(16);
+      let finishLoad!: (bytes: ArrayBuffer) => void;
+      const load = vi.fn(
+        () =>
+          new Promise<ArrayBuffer>((resolve) => {
+            finishLoad = resolve;
+          }),
+      );
+      const assets = createAssetRegistry({
+        manifest: {
+          version: 1,
+          baseUrl: '/assets/',
+          assets: [{ id: 'sfx.waka', type: 'audio', src: 'waka.mp3' }],
+        },
+        loaders: { audio: load },
+      });
+      mod.init({ ...ctx, assets });
+      expect(assets.get(idOrHandle)).toBeUndefined();
+
+      const first = mod.decodeAsset(idOrHandle);
+      const concurrent = mod.decodeAsset(idOrHandle === 1 ? 'sfx.waka' : 1);
+      expect(concurrent).toBe(first);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(fake.decodeCalls).toHaveLength(0);
+      finishLoad(bytes);
+      const buffer = await first;
+
+      expect(await concurrent).toBe(buffer);
+      expect(assets.get(idOrHandle)).toBe(bytes);
+      expect(fake.decodeCalls).toEqual([bytes]);
+      expect(mod.decodedAsset(1)).toBe(buffer);
+      expect(mod.decodedAsset('sfx.waka')).toBe(buffer);
+      expect(await mod.decodeAsset(idOrHandle)).toBe(buffer);
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(fake.decodeCalls).toHaveLength(1);
+      mod.dispose();
+    },
+  );
+
+  it('rejects unknown ids and non-audio entries without loading them', async () => {
+    const { ctx, mod } = setup();
+    const load = vi.fn(() => Promise.resolve(new ArrayBuffer(16)));
+    const assets = createAssetRegistry({
+      manifest: {
+        version: 1,
+        baseUrl: '/assets/',
+        assets: [{ id: 'arena', type: 'gltf', src: 'arena.glb' }],
+      },
+      loaders: { gltf: load },
+    });
+    mod.init({ ...ctx, assets });
+    await expect(mod.decodeAsset('missing')).rejects.toThrow('unknown asset missing');
+    await expect(mod.decodeAsset(99)).rejects.toThrow('unknown asset 99');
+    await expect(mod.decodeAsset('arena')).rejects.toThrow("asset arena is not type 'audio'");
+    // Even raw bytes from another asset type must not be decoded as audio.
+    await assets.load('arena');
+    await expect(mod.decodeAsset(1)).rejects.toThrow("asset arena is not type 'audio'");
+    expect(load).toHaveBeenCalledTimes(1);
+    mod.dispose();
+  });
+
+  it('retries after a failed load', async () => {
+    const { fake, ctx, mod } = setup();
+    const bytes = new ArrayBuffer(16);
+    const load = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(bytes);
+    const assets = createAssetRegistry({
+      manifest: {
+        version: 1,
+        baseUrl: '/assets/',
+        assets: [{ id: 'sfx.waka', type: 'audio', src: 'waka.mp3' }],
+      },
+      loaders: { audio: load },
+    });
+    mod.init({ ...ctx, assets });
+    await expect(mod.decodeAsset(1)).rejects.toThrow('failed to load "sfx.waka"');
+    expect(mod.decodedAsset(1)).toBeUndefined();
+    await mod.decodeAsset('sfx.waka');
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(fake.decodeCalls).toEqual([bytes]);
+    mod.dispose();
+  });
+
   it('rejects before init, for a missing asset, and for a non-audio asset', async () => {
     const { ctx, mod } = setup(new Map<string | number, unknown>([['arena', { scene: {} }]]));
 
     await expect(mod.decodeAsset(42)).rejects.toThrow('before init');
 
     mod.init(ctx);
-    await expect(mod.decodeAsset(42)).rejects.toThrow('not a loaded audio buffer');
-    await expect(mod.decodeAsset('arena')).rejects.toThrow('not a loaded audio buffer');
+    await expect(mod.decodeAsset(42)).rejects.toThrow('unknown asset 42');
+    await expect(mod.decodeAsset('arena')).rejects.toThrow("asset arena is not type 'audio'");
   });
 });

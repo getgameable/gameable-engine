@@ -12,7 +12,7 @@ server we host. The field has settled the topology: in July 2026 Roblox shipped
 Server Authority, making the server the source of truth for game logic and
 simulation, after a decade of client-owned physics that produced the speed-hack
 class of exploits (spec section 3 lists the sources and what each changed).
-Unreal's dedicated server has always had this shape. The engine already has the
+A dedicated server runs the same simulation with presentation disabled. The engine already has the
 pieces a server needs: one guest export per frame (ADR 0002), a guest that runs
 the same in direct and wasm mode (ADR 0003), and Jolt physics owned by the host.
 

@@ -3,7 +3,7 @@
  * presses keys on, an adapter whose body commands reach the page's Jolt
  * world, a stand-in client guest that walks its own character body, and a
  * second Jolt world that plays the authority for scripted trailers.
- * Not exported from the package.
+ * Available through `gameable/net/testing`.
  */
 import type { EngineModule } from '@gameable/core';
 import { physics, type PhysicsService } from '@gameable/physics-jolt';
@@ -146,6 +146,7 @@ export class WalkerStub implements Sandbox {
     localCommands: [],
     camera: GUEST_CAMERA,
     hud: undefined,
+    ui: undefined,
   };
   private readonly w = keyIndex('W');
 

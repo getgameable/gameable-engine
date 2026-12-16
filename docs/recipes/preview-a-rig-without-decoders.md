@@ -44,7 +44,7 @@ are right.
    const splat = await createAnimatedSplat(ctx.renderer, { capacity: 32768 });
    ctx.scene.add(splat.object3D);
 
-   const pack = new Uint8Array(await (await fetch('/generated/myra_head.aosrig')).arrayBuffer());
+   const pack = new Uint8Array(await (await fetch('generated/myra_head.aosrig')).arrayBuffer());
    const backend = new GnmRigBackend({ packFile: 'myra_head.aosrig' });
 
    const preview = await createRigPreview({

@@ -26,14 +26,14 @@ import type { AosRigMouth, AosRigMouthGroup, AosRigPack } from '../rig/gnm/gnmPa
 import { halfToFloat } from '../rig/gnm/gnmPack.js';
 
 /** How far back along the camera's rays the window's depth is pushed (metres). */
-export const WINDOW_PUSH_M = 0.0015;
+export const WINDOW_PUSH_M = 0.01; // studio mouthInside.ts WALL_PUSH_M: preserve the lips in front of the wall
 /** The face's points fade in over this depth behind the lips' line, not at a step (metres). */
 export const WALL_SOFT_M = 0.003;
 /** How much of the rim's width the window keeps. */
 export const WINDOW_SIDE = 0.82;
 /**
  * The inside starts to show once the lips' points are this far apart in the middle (metres),
- * and shows fully from `OPEN_FULL_M`. Measured on Tala's speech in the game (2026-09-25, the
+ * and shows fully from `OPEN_FULL_M`. Measured on Tala's speech in the game (the
  * recorded intro and live lines, 3,428 speaking frames): the lips' points part 2.3 mm at the
  * 25th percentile, 3.4 mm at the median, 5.3 mm at the 75th; so the inside starts at 2 mm
  * (four frames in five) and is whole from 3.5 mm (the wider half). A page may tune a
@@ -42,12 +42,28 @@ export const WINDOW_SIDE = 0.82;
 export const OPEN_START_M = 0.002;
 /** And shows fully from this far apart. */
 export const OPEN_FULL_M = 0.0035;
+/**
+ * The drawn window (`lipOpeningPoints`) shows once the lips are this far apart past rest on average across the mouth
+ * (metres): the studio's own rule (webapp viewer/mouthInside.ts WINDOW_OPEN_M), so a mouth that has just closed
+ * after a "b" shows nothing.
+ */
+export const DRAWN_OPEN_START_M = 0.001;
+/** And shows fully from this far apart. */
+export const DRAWN_OPEN_FULL_M = 0.002;
 /** The soft rim's width, as a fraction of the view's height (10 px at a 1024 view). */
 export const FEATHER_OF_VIEW = 10 / 1024;
 /** A lip's edge: its points within this of the lip's point nearest the lip line, at rest (metres). */
 export const EDGE_BAND_M = 0.002;
 /** A station of the window takes its lip's edge points this far either side of it across the mouth. */
 export const STATION_REACH_M = 0.0025;
+/** The drawn lips: a lip point counts within this of the lip line at rest (metres), as a person sees the lips. */
+export const DRAWN_REACH_M = 0.008;
+/** And when it is among the front-most this deep of its 1 mm band of height (metres): the points that are seen. */
+export const DRAWN_FRONT_M = 0.003;
+/** And when it is at least this opaque. */
+export const DRAWN_OPACITY = 0.3;
+/** The drawn window is smoothed along each lip over this many stations either side. */
+export const DRAWN_SMOOTH = 1;
 /** A point moves with the jaw (lower lip) when the jaw probe takes it at least this far of the lower teeth. */
 export const JAW_FOLLOW = 0.5;
 /** Light reaching the inside falls to its floor this far behind the lips (metres). */
@@ -472,7 +488,13 @@ export function createVertexExpression(
 
 /** Enough of `bindings.bin` and `character.ply` to find and move the lips' own points. */
 export interface FaceSplats {
+  /** Largest rest sigma in metres, for conservative footprint membership at load. */
+  maxSigma?(i: number): number;
   count: number;
+  /** Rest PLY shape, used only to recover the dark sheet's inside-row evidence. */
+  shape?(row: number, rotation: Float32Array, sizes: Float32Array): void;
+  /** Rest DC luma, used only to locate the dark sheet's anatomical seam. */
+  luma?(row: number): number;
   /** Rest centre of splat `i`, the character frame, into `out`. */
   position(i: number, out: [number, number, number]): void;
   /** Its opacity, 0..1. */
@@ -517,6 +539,19 @@ export interface LipEdges extends BoundPoints {
   middle: Uint8Array;
   /** How many edge points each lip has, and how many candidates were looked at. */
   counts: { upper: number; lower: number; candidates: number };
+  /**
+   * The drawn lips (`lipOpeningPoints`, the default window): per station, the visible lip points across its
+   * width on its own side of the lip line, whose median move moves it. Absent on a character built before.
+   */
+  drawn?: {
+    points: BoundPoints;
+    /** Per station, where its points start in `list` (stations + 1 entries). */
+    start: Uint32Array;
+    /** Indices into `points`. */
+    list: Uint32Array;
+    /** Per station without points of its own, the station of its lip it borrows from (itself otherwise). */
+    borrow: Uint16Array;
+  };
 }
 
 const dot3 = (a: ArrayLike<number>, b: ArrayLike<number>, ao = 0, bo = 0): number =>
@@ -529,6 +564,7 @@ function unit(x: number, y: number, z: number): [number, number, number] {
 
 /**
  * Move bound face points to where the expression puts them, exactly as `boundSplatNode.ts`
+ * (and the WGSL path's `bound_splat.wgsl`)
  * does before the body's skinning: `p' = mix(p, a' + [e1' e2' n'] inv (p - origin), blend)`.
  *
  * @param e The points.
@@ -786,7 +822,8 @@ export function buildLipEdges(o: {
   };
   const cand: number[] = [];
   const ct: number[] = [],
-    ch: number[] = [];
+    ch: number[] = [],
+    cf: number[] = [];
   const p: [number, number, number] = [0, 0, 0];
   for (let i = 0; i < splats.count; i++) {
     if (!(splats.bindings[i * 28 + 11] > 0)) continue;
@@ -805,6 +842,7 @@ export function buildLipEdges(o: {
     cand.push(i);
     ct.push(t);
     ch.push(h);
+    cf.push(f);
   }
   const nc = cand.length;
   const all = gather(cand, splats);
@@ -901,6 +939,86 @@ export function buildLipEdges(o: {
     }
     for (let c = 0; c < 3; c++) base[k * 3 + c] = rimRest[k * 3 + c] + (hm - hr) * up[c];
   }
+  // the drawn lips (the default window): per station, the lip points across its width that are seen (the
+  // front-most 3 mm of each 1 mm band of height), within 8 mm of the lip line, opaque enough, on its own side
+  // of the line at rest; the station moves by their median move, as the lips a person sees part
+  const lineT: number[] = [],
+    lineH: number[] = [];
+  for (const k of order) {
+    if (lip[k] === 2) continue;
+    lineT.push(rt[k]);
+    lineH.push(
+      (base[k * 3] - c0[0]) * up[0] +
+        (base[k * 3 + 1] - c0[1]) * up[1] +
+        (base[k * 3 + 2] - c0[2]) * up[2],
+    );
+  }
+  const lineAt = (t: number): number => {
+    if (t <= lineT[0]) return lineH[0];
+    for (let q = 1; q < lineT.length; q++)
+      if (t <= lineT[q]) {
+        const span = lineT[q] - lineT[q - 1];
+        return span > 1e-9
+          ? lineH[q - 1] + ((t - lineT[q - 1]) / span) * (lineH[q] - lineH[q - 1])
+          : lineH[q];
+      }
+    return lineH[lineH.length - 1];
+  };
+  const drawnOf: number[][] = [];
+  const drawnUsed = new Set<number>();
+  for (let k = 0; k < nr; k++) {
+    const mine: number[] = [];
+    if (lip[k] !== 2) {
+      const near: number[] = [];
+      for (let j = 0; j < nc; j++) {
+        if (Math.abs(ct[j] - rt[k]) > STATION_REACH_M) continue;
+        if (splats.opacity(cand[j]) < DRAWN_OPACITY) continue;
+        const rel = ch[j] - lineAt(ct[j]);
+        if (Math.abs(rel) > DRAWN_REACH_M || (lip[k] === 0) !== rel > 0) continue;
+        near.push(j);
+      }
+      const front = new Map<number, number>();
+      for (const j of near) {
+        const b = Math.floor((ch[j] - lineAt(ct[j])) / 0.001);
+        front.set(b, Math.max(front.get(b) ?? -Infinity, cf[j]));
+      }
+      for (const j of near) {
+        const b = Math.floor((ch[j] - lineAt(ct[j])) / 0.001);
+        if (cf[j] > (front.get(b) ?? 0) - DRAWN_FRONT_M) mine.push(j);
+      }
+    }
+    drawnOf.push(mine);
+    for (const j of mine) drawnUsed.add(j);
+  }
+  const drawnIds = Array.from(drawnUsed).sort((a, b) => a - b);
+  const drawnIndex = new Map(drawnIds.map((j, i) => [j, i]));
+  const drawnStart = new Uint32Array(nr + 1);
+  for (let k = 0; k < nr; k++) drawnStart[k + 1] = drawnStart[k] + drawnOf[k].length;
+  const drawnList = new Uint32Array(drawnStart[nr]);
+  for (let k = 0; k < nr; k++)
+    drawnOf[k].forEach((j, q) => (drawnList[drawnStart[k] + q] = drawnIndex.get(j) ?? 0));
+  const drawnBorrow = new Uint16Array(nr);
+  for (let k = 0; k < nr; k++) {
+    drawnBorrow[k] = k;
+    if (lip[k] === 2 || drawnOf[k].length) continue;
+    let bd = Infinity;
+    for (let j = 0; j < nr; j++)
+      if (lip[j] === lip[k] && drawnOf[j].length && Math.abs(rt[j] - rt[k]) < bd) {
+        bd = Math.abs(rt[j] - rt[k]);
+        drawnBorrow[k] = j;
+      }
+  }
+  const drawn = drawnIds.length
+    ? {
+        points: gather(
+          drawnIds.map((j) => cand[j]),
+          splats,
+        ),
+        start: drawnStart,
+        list: drawnList,
+        borrow: drawnBorrow,
+      }
+    : undefined;
   // the edge points only
   const used = Array.from(new Set(pairs.map(([j]) => j))).sort((a, b) => a - b);
   const index = new Map(used.map((j, i) => [j, i]));
@@ -925,6 +1043,7 @@ export function buildLipEdges(o: {
     borrow,
     middle,
     counts: { upper: upperCount, lower: lowerCount, candidates: nc },
+    ...(drawn ? { drawn } : {}),
   };
 }
 
@@ -987,6 +1106,102 @@ export function lipEdgePoints(
     nl = 0;
   for (let k = 0; k < nr; k++) {
     if (!e.middle[k] || e.lip[k] === 2) continue;
+    const h = dot3(out, e.up, k * 3) - dot3(e.base, e.up, k * 3);
+    if (e.lip[k] === 0) {
+      hu += h;
+      nu++;
+    } else {
+      hl += h;
+      nl++;
+    }
+  }
+  return (nu ? hu / nu : 0) - (nl ? hl / nl : 0);
+}
+
+/**
+ * The window's points this frame from the drawn lips (the default window): each station at its rest point moved by
+ * the move of its own lip's seen points across its width, their median along the face's up (the rest of the move
+ * their mean), so the window's upper and lower edges part as the lips a person sees part, strip by strip across the
+ * whole mouth; borrowed from the nearest station of its lip when it has none; the corners halfway between their
+ * neighbours; smoothed along each lip over three stations (`DRAWN_SMOOTH`).
+ *
+ * @param e The edges, with `drawn`.
+ * @param moved x y z per drawn point, now (`moveBoundPoints` on `e.drawn.points`).
+ * @param out x y z per station, written.
+ * @param scratch At least 7 x stations numbers.
+ * @returns How far apart the lips are, past rest, on average across the mouth (metres), as the studio measures
+ *   whether its window shows.
+ */
+export function lipOpeningPoints(
+  e: LipEdges,
+  moved: Float64Array,
+  out: Float64Array,
+  scratch: Float64Array,
+): number {
+  const d = e.drawn;
+  if (!d) return lipEdgePoints(e, moved, out, scratch);
+  const nr = e.lip.length;
+  const acc = scratch.subarray(0, nr * 3);
+  const sm = scratch.subarray(nr * 3, nr * 6);
+  acc.fill(0);
+  const rest = d.points.rest;
+  const ups: number[] = [];
+  for (let k = 0; k < nr; k++) {
+    const a = d.start[k],
+      b = d.start[k + 1];
+    if (b <= a) continue;
+    ups.length = 0;
+    let mx = 0,
+      my = 0,
+      mz = 0;
+    for (let q = a; q < b; q++) {
+      const j = d.list[q] * 3;
+      const dx = moved[j] - rest[j],
+        dy = moved[j + 1] - rest[j + 1],
+        dz = moved[j + 2] - rest[j + 2];
+      ups.push(dx * e.up[0] + dy * e.up[1] + dz * e.up[2]);
+      mx += dx;
+      my += dy;
+      mz += dz;
+    }
+    const n = b - a;
+    mx /= n;
+    my /= n;
+    mz /= n;
+    ups.sort((p, q) => p - q);
+    const median = n % 2 ? ups[(n - 1) >> 1] : 0.5 * (ups[n / 2 - 1] + ups[n / 2]);
+    // the mean move with its part along up replaced by the median
+    const meanUp = mx * e.up[0] + my * e.up[1] + mz * e.up[2];
+    for (let c = 0; c < 3; c++) acc[k * 3 + c] = [mx, my, mz][c] + (median - meanUp) * e.up[c];
+  }
+  for (let k = 0; k < nr; k++) {
+    const b = d.borrow[k];
+    if (b !== k) for (let c = 0; c < 3; c++) acc[k * 3 + c] = acc[b * 3 + c];
+  }
+  for (let k = 0; k < nr; k++) {
+    if (e.lip[k] !== 2) continue;
+    const a = (k + nr - 1) % nr,
+      b = (k + 1) % nr;
+    for (let c = 0; c < 3; c++) acc[k * 3 + c] = 0.5 * (acc[a * 3 + c] + acc[b * 3 + c]);
+  }
+  for (let k = 0; k < nr; k++) {
+    let n = 0;
+    for (let c = 0; c < 3; c++) sm[k * 3 + c] = 0;
+    for (let s = -DRAWN_SMOOTH; s <= DRAWN_SMOOTH; s++) {
+      const j = (k + s + nr) % nr;
+      if (e.lip[k] !== 2 && e.lip[j] !== e.lip[k] && e.lip[j] !== 2) continue;
+      for (let c = 0; c < 3; c++) sm[k * 3 + c] += acc[j * 3 + c];
+      n++;
+    }
+    for (let c = 0; c < 3; c++) out[k * 3 + c] = e.base[k * 3 + c] + sm[k * 3 + c] / n;
+  }
+  // how far apart, on average across the mouth: each lip's mean offset along up
+  let hu = 0,
+    nu = 0,
+    hl = 0,
+    nl = 0;
+  for (let k = 0; k < nr; k++) {
+    if (e.lip[k] === 2) continue;
     const h = dot3(out, e.up, k * 3) - dot3(e.base, e.up, k * 3);
     if (e.lip[k] === 0) {
       hu += h;
@@ -1403,4 +1618,77 @@ export function windowPoints(
       out[k * 3 + 2] -= g * dz;
     }
   }
+}
+
+/**
+ * The rim's fan: rim point k to k + 1 and the centre (index n), as triangles.
+ *
+ * @param n Rim points.
+ * @returns `n * 3` indices.
+ */
+export function windowFan(n: number): Uint32Array {
+  const out = new Uint32Array(n * 3);
+  for (let k = 0; k < n; k++) {
+    out[k * 3] = n;
+    out[k * 3 + 1] = k;
+    out[k * 3 + 2] = (k + 1) % n;
+  }
+  return out;
+}
+
+/**
+ * Points moved `k` further from `cam` along the ray from it through each one: the picture
+ * does not move by a pixel, only the depth it tells.
+ *
+ * @param src x y z per point.
+ * @param cam The camera, in the points' frame.
+ * @param k Metres.
+ * @param out Same length as `src`, written.
+ * @returns Nothing; `out` is written.
+ */
+export function pushAlongView(
+  src: ArrayLike<number>,
+  cam: { x: number; y: number; z: number },
+  k: number,
+  out: Float32Array,
+): void {
+  for (let j = 0; j < src.length; j += 3) {
+    const dx = src[j] - cam.x,
+      dy = src[j + 1] - cam.y,
+      dz = src[j + 2] - cam.z;
+    const len = Math.hypot(dx, dy, dz);
+    const f = len > 1e-9 ? k / len : 0;
+    out[j] = src[j] + dx * f;
+    out[j + 1] = src[j + 1] + dy * f;
+    out[j + 2] = src[j + 2] + dz * f;
+  }
+}
+
+/**
+ * The studio window's parting: its polygon area divided by its corner-to-corner width.
+ *
+ * @param rim Expressed rim points after subtracting their neutral half-opening, xyz.
+ * @param corners The two corner indices in that rim.
+ * @returns Parting in metres, zero for the neutral collapsed seam.
+ * @example
+ * ```ts
+ * const rim = Float32Array.of(-.02, 0, 0, 0, .004, 0, .02, 0, 0, 0, -.012, 0);
+ * console.log(windowAreaOpening(rim, [0, 2])); // .008 m
+ * ```
+ */
+export function windowAreaOpening(rim: ArrayLike<number>, corners: [number, number]): number {
+  const n = rim.length / 3;
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (let k = 0; k < n; k++) {
+    const j = (k + 1) % n;
+    x += rim[k * 3 + 1] * rim[j * 3 + 2] - rim[k * 3 + 2] * rim[j * 3 + 1];
+    y += rim[k * 3 + 2] * rim[j * 3] - rim[k * 3] * rim[j * 3 + 2];
+    z += rim[k * 3] * rim[j * 3 + 1] - rim[k * 3 + 1] * rim[j * 3];
+  }
+  const a = corners[0] * 3,
+    b = corners[1] * 3;
+  const width = Math.hypot(rim[a] - rim[b], rim[a + 1] - rim[b + 1], rim[a + 2] - rim[b + 2]);
+  return width > 1e-9 ? (0.5 * Math.hypot(x, y, z)) / width : 0;
 }

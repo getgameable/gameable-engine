@@ -1,7 +1,6 @@
 // The one value type that flows between decoder stages.
 //
-// Ported from aos-threejs-poc/src/ogs/graph/types.ts @ cdd63b10 — the NodeTensor
-// half only. The node-graph contract (ports, edges, dirty sources, `evaluate`) is
+// The NodeTensor half only. The node-graph contract (ports, edges, dirty sources, `evaluate`) is
 // DROPPED: it existed so a blueprint editor could rewire the pipeline at runtime, and
 // a game engine has no such editor. What is left is a decoder chain with a fixed
 // shape, which is what every bundle ever ran anyway.

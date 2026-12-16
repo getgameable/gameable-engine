@@ -1,0 +1,1622 @@
+{
+  "version": 1,
+  "about": "Millennial's day as data: every conversation, every spoken line (speaker, line id, words), every choice with its condition, its spoken answer, its effects and where it leads. The rules that read it are rules.ts; the lines files for the recordings are made from this file by scripts/lines.mjs.",
+  "nodes": {
+    "s1_car": {
+      "scene": "s1",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s1.saskia.shit", "Shit."]
+      ]
+    },
+    "s1_window": {
+      "scene": "s1",
+      "cast": ["meg", "granny"],
+      "overheard": true,
+      "say": [
+        ["meg", "s1.meg.window", "Nine seventeen, Granny. Write it down."],
+        ["granny", "s1.granny.window", "I've written nine sixteen. I'll cross it out."]
+      ]
+    },
+    "s1_betsy": {
+      "scene": "s1",
+      "cast": ["betsy", "saskia"],
+      "say": [
+        ["betsy", "s1.betsy.late", "Late again."],
+        ["betsy", "s1.betsy.watched", "Don't. I've had a whole cigarette's worth of watching you park."]
+      ],
+      "choices": [
+        {
+          "id": "samples",
+          "intent": "Evade",
+          "text": "I was getting samples from the car.",
+          "say": [
+            ["saskia", "s1.saskia.samples", "I've been in since nine. I just nipped out to the car for samples."],
+            ["betsy", "s1.betsy.samples", "Samples. In your car. How enterprising."]
+          ],
+          "do": {
+            "set": { "arrival": "samples", "sampleBox": "owed", "boxOwner": "saskia" },
+            "know": { "betsy": ["late"] },
+            "task": ["+sampleBox"]
+          },
+          "next": "s1_betsy_go"
+        },
+        {
+          "id": "admit",
+          "intent": "Admit",
+          "text": "Fine, I'm late. Want your sample box brought in?",
+          "say": [
+            ["saskia", "s1.saskia.admit", "Fine. I'm late. Want me to bring your sample box in from your car?"],
+            ["betsy", "s1.betsy.admit", "Now that is a useful young woman. It's in my boot. Don't drop it."]
+          ],
+          "do": {
+            "set": { "arrival": "admitted", "sampleBox": "owed", "boxOwner": "betsy" },
+            "know": { "betsy": ["late"] },
+            "task": ["+sampleBox"]
+          },
+          "next": "s1_betsy_go"
+        },
+        {
+          "id": "front",
+          "intent": "Lie",
+          "text": "Late? I came in the front ages ago.",
+          "say": [
+            ["saskia", "s1.saskia.front", "Late? I came in the front ages ago. I'm only out here for the air."],
+            ["betsy", "s1.betsy.front", "The front. Where Granny sits. Writing down everything."]
+          ],
+          "do": {
+            "set": { "arrival": "front_claim" },
+            "know": { "betsy": ["late"] }
+          },
+          "next": "s1_betsy_go"
+        }
+      ]
+    },
+    "s1_betsy_go": {
+      "scene": "s1",
+      "cast": ["betsy", "saskia"],
+      "say": [
+        ["betsy", "s1.betsy.go", "Go on, then. Meg's been asking."]
+      ],
+      "do": { "event": "backDoorOpen" }
+    },
+    "s1_front": {
+      "scene": "s1",
+      "cast": ["meg", "granny", "saskia"],
+      "say": [
+        ["meg", "s1.meg.front", "Interesting. You are arriving."],
+        ["granny", "s1.granny.front", "Nine eighteen. I've written it down. In pen."]
+      ],
+      "choices": [
+        {
+          "id": "admit",
+          "intent": "Admit",
+          "text": "Traffic. Sorry.",
+          "say": [
+            ["saskia", "s1.saskia.front_admit", "Traffic. I'm sorry. It won't happen again."],
+            ["meg", "s1.meg.front_admit", "It happens every week. Desk. Now."]
+          ],
+          "do": {
+            "set": { "arrival": "front_admit" },
+            "add": { "suspicion": 5 },
+            "know": { "meg": ["late"], "granny": ["late"] }
+          },
+          "next": "s1_end_front"
+        },
+        {
+          "id": "lie",
+          "intent": "Lie",
+          "text": "I was in earlier. I just popped out.",
+          "say": [
+            ["saskia", "s1.saskia.front_lie", "I was in earlier. I just popped out to the car."],
+            ["meg", "s1.meg.chair", "Interesting. Your chair has been here all morning. You have not."]
+          ],
+          "do": {
+            "set": { "arrival": "front_lie" },
+            "add": { "suspicion": 15 },
+            "know": { "meg": ["late", "lied_arrival"], "granny": ["late"] }
+          },
+          "next": "s1_end_front"
+        },
+        {
+          "id": "suit",
+          "intent": "Redirect",
+          "text": "Is that a new suit?",
+          "say": [
+            ["saskia", "s1.saskia.suit", "Meg. Is that a new suit? It's very... navy."],
+            ["meg", "s1.meg.suit", "It's the same suit. You're on my list. Desk."]
+          ],
+          "do": {
+            "set": { "arrival": "front_flattery" },
+            "add": { "suspicion": 10 },
+            "know": { "meg": ["late"], "granny": ["late"] }
+          },
+          "next": "s1_end_front"
+        }
+      ]
+    },
+    "s1_end_front": {
+      "scene": "s1",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s1.meg.customers", "Customers at ten. Try to be here for those as well."]
+      ],
+      "do": { "event": "endScene1" }
+    },
+    "s1_race_start": {
+      "scene": "s1",
+      "cast": ["meg"],
+      "overheard": true,
+      "say": [
+        ["meg", "s1.meg.race", "Right. Let's see whose chair is warm."]
+      ]
+    },
+    "s1_block": {
+      "scene": "s1",
+      "cast": ["jimmy", "nigel", "saskia"],
+      "say": [
+        ["jimmy", "s1.jimmy.blacks", "Saskia. Look at these two blacks. Look at them."],
+        ["nigel", "s1.nigel.binders", "Coming through! Forty binders! Thirty-eight. Forty."]
+      ],
+      "choices": [
+        {
+          "id": "hurry",
+          "intent": "Hurry",
+          "text": "Hurry through. Nigel is in the way.",
+          "say": [
+            ["nigel", "s1.nigel.fall", "Oh. Oh no. Oh, the binders."]
+          ],
+          "do": {
+            "set": { "raceMethod": "shove", "nigelKnocked": true },
+            "add": { "nigelTrust": -1 },
+            "task": ["+binders"],
+            "event": "shove"
+          }
+        },
+        {
+          "id": "argue",
+          "intent": "Redirect",
+          "text": "Tell Jimmy that Nigel thinks his black is grey.",
+          "say": [
+            ["saskia", "s1.saskia.grey", "Jimmy, Nigel says your black looks a bit grey."],
+            ["jimmy", "s1.jimmy.notsame", "It's not the same black. Please stop saying that. Nigel!"],
+            ["nigel", "s1.nigel.charcoal", "I never said grey! I said charcoal-adjacent!"]
+          ],
+          "do": {
+            "set": { "raceMethod": "argument", "jimmyMood": "irritated" },
+            "event": "argument"
+          }
+        },
+        {
+          "id": "stockroom",
+          "intent": "Go round",
+          "text": "Go round through the stockroom.",
+          "say": [],
+          "do": {
+            "set": { "raceMethod": "stockroom" },
+            "event": "stockroomRoute"
+          }
+        }
+      ]
+    },
+    "s1_meg_spill": {
+      "scene": "s1",
+      "cast": ["meg", "nigel"],
+      "overheard": true,
+      "say": [
+        ["meg", "s1.meg.spill", "Nigel. Why is the floor alphabetical?"]
+      ]
+    },
+    "s1_meg_argue": {
+      "scene": "s1",
+      "cast": ["meg", "jimmy"],
+      "overheard": true,
+      "say": [
+        ["meg", "s1.meg.argue", "Is this about black again?"]
+      ]
+    },
+    "s1_desk_won": {
+      "scene": "s1",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s1.meg.here", "You're here."],
+        ["meg", "s1.meg.where", "Where were you at nine?"]
+      ],
+      "next": "s1_check"
+    },
+    "s1_desk_lost": {
+      "scene": "s1",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s1.meg.chair_all", "Interesting. Your chair has been here all morning."],
+        ["meg", "s1.meg.not", "You have not."]
+      ],
+      "do": {
+        "add": { "suspicion": 10 },
+        "know": { "meg": ["late"] }
+      },
+      "next": "s1_check"
+    },
+    "s1_check": {
+      "scene": "s1",
+      "cast": ["meg", "saskia"],
+      "say": [],
+      "choices": [
+        {
+          "id": "samples",
+          "intent": "Stick to it",
+          "text": "Getting samples from the car.",
+          "if": ["arrival=samples"],
+          "say": [
+            ["saskia", "s1.saskia.check_samples", "Getting samples from the car. For the counter."],
+            ["meg", "s1.meg.check_samples", "Then I'll see samples on that counter by lunch."]
+          ],
+          "do": {
+            "know": { "meg": ["claims_samples"] }
+          },
+          "next": "s1_end"
+        },
+        {
+          "id": "betsy",
+          "intent": "Half true",
+          "text": "Helping Betsy with her sample box.",
+          "if": ["arrival=admitted"],
+          "say": [
+            ["saskia", "s1.saskia.check_betsy", "Helping Betsy. Her sample box."],
+            ["meg", "s1.meg.check_betsy", "Betsy. Fine. I'll ask her."]
+          ],
+          "do": {
+            "know": { "meg": ["claims_betsy"] }
+          },
+          "next": "s1_end"
+        },
+        {
+          "id": "front",
+          "intent": "Stick to it",
+          "text": "I came in the front. Ages ago.",
+          "if": ["arrival=front_claim"],
+          "say": [
+            ["saskia", "s1.saskia.check_front", "I came in the front. Ages ago."],
+            ["meg", "s1.meg.check_front", "Did you. Granny keeps a log. I'll read it."]
+          ],
+          "do": {
+            "know": { "meg": ["claims_front"] },
+            "task": ["+log"]
+          },
+          "next": "s1_end"
+        },
+        {
+          "id": "admit",
+          "intent": "Admit",
+          "text": "Okay. I was late. Traffic.",
+          "say": [
+            ["saskia", "s1.saskia.check_admit", "Okay. I was late. Traffic."],
+            ["meg", "s1.meg.check_admit", "Honesty. Unsettling. Noted."]
+          ],
+          "do": {
+            "set": { "arrival": "admitted_meg" },
+            "add": { "suspicion": 5 },
+            "know": { "meg": ["late"] }
+          },
+          "next": "s1_end"
+        }
+      ]
+    },
+    "s1_end": {
+      "scene": "s1",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s1.meg.customers", "Customers at ten. Try to be here for those as well."]
+      ],
+      "do": { "event": "endScene1" }
+    },
+    "s2_granny": {
+      "scene": "s2",
+      "cast": ["granny", "saskia"],
+      "say": [
+        ["granny", "s2.granny.line2", "There's a gentleman on line two about a late order."],
+        ["granny", "s2.granny.breathing", "He breathes very loudly. I've made a note of the breathing."]
+      ],
+      "choices": [
+        {
+          "id": "take",
+          "intent": "Do it yourself",
+          "text": "Take the call.",
+          "say": [
+            ["saskia", "s2.saskia.hello", "Spectrum Graphic Supply, Saskia speaking."],
+            ["saskia", "s2.saskia.banners", "The banners. Right. They're late. Yes, I can hear that you're upset."],
+            [
+              "saskia",
+              "s2.saskia.number",
+              "And the proof has the wrong phone number on it. Corrected proof by three. Got it."
+            ]
+          ],
+          "do": {
+            "add": { "patience": -10 },
+            "set": { "tookCall": true }
+          },
+          "next": "s2_confirm"
+        },
+        {
+          "id": "granny",
+          "intent": "Negotiate",
+          "text": "Granny, screen it? I'll sort your message slips.",
+          "say": [
+            [
+              "saskia",
+              "s2.saskia.deal",
+              "Granny. Could you tell him I'm in a meeting? I'll sort your message slips."
+            ],
+            ["granny", "s2.granny.deal", "Alphabetical. By grievance. I'll tell him you're in the toilet."],
+            ["saskia", "s2.saskia.meeting", "Meeting. Please say meeting."]
+          ],
+          "do": {
+            "set": { "callback": "screened", "grannyDeal": true },
+            "task": ["+slips", "+callback"]
+          }
+        },
+        {
+          "id": "nigel",
+          "intent": "Pass it on",
+          "text": "Send it to Nigel. He loves phones.",
+          "say": [
+            ["saskia", "s2.saskia.nigel", "Put him through to Nigel. Nigel loves phones."],
+            ["nigel", "s2.nigel.today", "Hello, Spectrum! Banners? Today! Definitely today! You're welcome!"]
+          ],
+          "do": {
+            "set": { "callback": "open", "falsePromise": "open", "proofKnown": true },
+            "know": { "nigel": ["promised_today"] },
+            "task": ["+callback", "+apology", "+tellJimmy"]
+          }
+        },
+        {
+          "id": "brief",
+          "intent": "Pass it on, properly",
+          "text": "Brief Nigel first, then let him take it.",
+          "if": ["nigelTrust>=2"],
+          "say": [
+            [
+              "saskia",
+              "s2.saskia.brief",
+              "Nigel. The banners man. Late order, wrong number on the proof. Check dispatch, call him back. Promise nothing."
+            ],
+            [
+              "nigel",
+              "s2.nigel.brief",
+              "Check dispatch. Call back. Promise nothing. Oh, I like this. I'm writing it on my hand."
+            ]
+          ],
+          "do": {
+            "set": { "callback": "nigel", "proofKnown": true, "nigelBriefed": true },
+            "task": ["+tellJimmy"],
+            "event": "nigelCallback"
+          }
+        }
+      ]
+    },
+    "s2_confirm": {
+      "scene": "s2",
+      "cast": ["saskia"],
+      "say": [],
+      "choices": [
+        {
+          "id": "proper",
+          "intent": "Promise what is true",
+          "text": "Corrected proof by three. You'll ring back with a date.",
+          "say": [
+            [
+              "saskia",
+              "s2.saskia.confirm",
+              "Corrected proof by three, and I'll ring you back with the delivery date. Promise."
+            ]
+          ],
+          "do": {
+            "set": { "callback": "open", "proofKnown": true },
+            "task": ["+callback", "+tellJimmy"]
+          }
+        },
+        {
+          "id": "today",
+          "intent": "Make it go away",
+          "text": "Promise him the banners today.",
+          "say": [
+            ["saskia", "s2.saskia.today", "Today. They'll be with you today. Bye now."]
+          ],
+          "do": {
+            "set": { "callback": "open", "falsePromise": "open", "proofKnown": true },
+            "task": ["+callback", "+apology", "+tellJimmy"]
+          }
+        }
+      ]
+    },
+    "s2_dispatch": {
+      "scene": "s2",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s2.saskia.dispatch", "Banners. Spectrum order four four one. Ships Friday. Of course it does."]
+      ],
+      "do": {
+        "set": { "dispatchChecked": true }
+      }
+    },
+    "s2_callback": {
+      "scene": "s2",
+      "cast": ["saskia"],
+      "say": [
+        ["saskia", "s2.saskia.callback", "It's Saskia from Spectrum. Your banners ship Friday, first thing."]
+      ],
+      "choices": [
+        {
+          "id": "sorry",
+          "intent": "Apologise",
+          "text": "And apologise for the promise of today.",
+          "if": ["falsePromise=open"],
+          "say": [
+            ["saskia", "s2.saskia.sorry", "And I'm sorry about 'today'. That was a mistake. Ours."]
+          ],
+          "do": {
+            "set": { "callback": "resolved", "falsePromise": "fixed" },
+            "task": ["-callback", "-apology"],
+            "add": { "suspicion": -5 },
+            "event": "workDone"
+          }
+        },
+        {
+          "id": "done",
+          "intent": "Finish",
+          "text": "And the corrected proof comes this afternoon.",
+          "say": [
+            ["saskia", "s2.saskia.proof_soon", "And the corrected proof comes to you this afternoon."]
+          ],
+          "do": {
+            "set": { "callback": "resolved" },
+            "task": ["-callback"],
+            "add": { "suspicion": -5 },
+            "event": "workDone"
+          }
+        }
+      ]
+    },
+    "s2_tell_jimmy": {
+      "scene": "s2",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        [
+          "saskia",
+          "s2.saskia.jimmy",
+          "Jimmy. The banners proof. Wrong phone number. The customer wants a fix by three."
+        ],
+        ["jimmy", "s2.jimmy.number", "The number. Not the black. Nobody ever notices the black."],
+        ["jimmy", "s2.jimmy.after", "Fine. After lunch. If I survive lunch."]
+      ],
+      "do": {
+        "set": { "jimmyTold": true },
+        "task": ["-tellJimmy"]
+      }
+    },
+    "s2_binders": {
+      "scene": "s2",
+      "cast": ["nigel", "saskia"],
+      "say": [
+        ["saskia", "s2.saskia.binders", "Nigel. Sorry about the binders. Let me help."],
+        ["nigel", "s2.nigel.recount", "Oh. That's okay. I've re-counted them. Forty-one. There's a new one."]
+      ],
+      "do": {
+        "add": { "nigelTrust": 2 },
+        "set": { "nigelHelped": true },
+        "task": ["-binders"]
+      }
+    },
+    "s2_box_pick": {
+      "scene": "s2",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s2.saskia.box", "One sample box. Heavier than my whole career."]
+      ],
+      "do": {
+        "set": { "carrying": true }
+      }
+    },
+    "s2_box_betsy": {
+      "scene": "s2",
+      "cast": ["betsy", "saskia"],
+      "say": [
+        ["betsy", "s2.betsy.thanks", "You didn't drop it. I'll remember that. I remember everything."]
+      ],
+      "do": {
+        "set": { "sampleBox": "delivered", "betsyFavor": "earned", "carrying": false },
+        "task": ["-sampleBox"],
+        "add": { "suspicion": -5 }
+      }
+    },
+    "s2_box_samples": {
+      "scene": "s2",
+      "cast": ["betsy", "saskia"],
+      "say": [
+        ["betsy", "s2.betsy.samples", "Look at that. Actual samples. I'd almost believe you."]
+      ],
+      "do": {
+        "set": { "sampleBox": "delivered", "carrying": false },
+        "task": ["-sampleBox"],
+        "add": { "suspicion": -5 }
+      }
+    },
+    "s2_slips": {
+      "scene": "s2",
+      "cast": ["granny", "saskia"],
+      "say": [
+        ["granny", "s2.granny.slips", "Perfect. Even the angry ones are in order."],
+        ["granny", "s2.granny.owe", "I owe you one, dear. I'll write that down too."]
+      ],
+      "do": {
+        "set": { "grannyFavor": "earned" },
+        "task": ["-slips"]
+      }
+    },
+    "s2_log": {
+      "scene": "s2",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s2.meg.log", "Granny's log. Nine eighteen. Saskia: not here."],
+        ["meg", "s2.meg.log2", "Nine twenty. Still not here. Underlined."]
+      ],
+      "choices": [
+        {
+          "id": "admit",
+          "intent": "Admit",
+          "text": "Fine. I came in the back. Late.",
+          "say": [
+            ["saskia", "s2.saskia.log_admit", "Fine. I came in the back. Late."],
+            ["meg", "s2.meg.log_admit", "Thank you. That's going on the list."]
+          ],
+          "do": {
+            "add": { "suspicion": 15 },
+            "task": ["-log"],
+            "know": { "meg": ["late", "lied_arrival"] }
+          }
+        },
+        {
+          "id": "blame",
+          "intent": "Double down",
+          "text": "Granny's pen runs fast.",
+          "say": [
+            ["saskia", "s2.saskia.log_blame", "Granny's pen runs fast."],
+            ["meg", "s2.meg.log_blame", "Her pen is a precision instrument."]
+          ],
+          "do": {
+            "add": { "suspicion": 20 },
+            "task": ["-log"],
+            "know": { "meg": ["late", "lied_arrival"] }
+          }
+        }
+      ]
+    },
+    "s2_nigel_done": {
+      "scene": "s2",
+      "cast": ["nigel", "saskia"],
+      "say": [
+        ["nigel", "s2.nigel.done", "I rang the banners man. Friday. I promised nothing. He was confused, but happy."]
+      ],
+      "do": {
+        "set": { "callback": "resolved" },
+        "add": { "suspicion": -5 },
+        "event": "workDone"
+      }
+    },
+    "s2_friend": {
+      "scene": "s2",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s2.saskia.out", "I can get out. I will get out. Watch me."]
+      ]
+    },
+    "s5_gav": {
+      "scene": "s5",
+      "cast": ["nigel", "saskia"],
+      "overheard": true,
+      "say": [
+        ["nigel", "s5.nigel.gav", "Is that Gav? Tell Gav I said hello. And safe flying."]
+      ]
+    },
+    "s3_open": {
+      "scene": "s3",
+      "cast": ["meg", "boss"],
+      "overheard": true,
+      "say": [
+        ["meg", "s3.meg.door", "Forty minutes. Not forty-one."],
+        [
+          "boss",
+          "s3.boss.oat",
+          "Who ordered oat milk? Why are we ordering this? Because I approved it is not a reason."
+        ]
+      ]
+    },
+    "s3_hear_nigel": {
+      "scene": "s3",
+      "cast": ["nigel"],
+      "overheard": true,
+      "say": [
+        ["nigel", "s3.nigel.overheard", "And that's when I realised I'm basically the mature one in my flat."]
+      ]
+    },
+    "s3_hear_bg": {
+      "scene": "s3",
+      "cast": ["betsy", "granny"],
+      "overheard": true,
+      "say": [
+        ["betsy", "s3.betsy.overheard", "A conservatory, Granny. Facing north. Who faces a conservatory north?"],
+        ["granny", "s3.granny.overheard", "And I said to her, Maureen, that's not a husband, that's a hobby."]
+      ]
+    },
+    "s3_hear_jimmy": {
+      "scene": "s3",
+      "cast": ["jimmy"],
+      "overheard": true,
+      "say": [
+        ["jimmy", "s3.jimmy.overheard", "It's kerned like a ransom note. Like a ransom note!"]
+      ]
+    },
+    "s3_callback_heard": {
+      "scene": "s3",
+      "cast": ["granny", "saskia"],
+      "say": [
+        [
+          "granny",
+          "s3.granny.today",
+          "Your banners man rang again. He says the boy promised him today. I've written 'today' with a little skull."
+        ]
+      ]
+    },
+    "s3_screen_heard": {
+      "scene": "s3",
+      "cast": ["granny", "saskia"],
+      "say": [
+        [
+          "granny",
+          "s3.granny.meeting",
+          "I told your banners man you were in a meeting. He asked which meeting. I said a long one."
+        ]
+      ]
+    },
+    "s3_samples_missing": {
+      "scene": "s3",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s3.meg.no_samples", "I looked at the counter. No samples."],
+        ["meg", "s3.meg.interesting", "Interesting."]
+      ],
+      "do": {
+        "add": { "suspicion": 15 },
+        "task": ["-sampleBox"],
+        "set": { "sampleBox": "failed" },
+        "know": { "meg": ["no_samples"] }
+      }
+    },
+    "s3_betsy_asked": {
+      "scene": "s3",
+      "cast": ["meg", "betsy"],
+      "say": [
+        ["meg", "s3.meg.ask_betsy", "Betsy. Was Saskia helping you this morning?"],
+        ["betsy", "s3.betsy.no_box", "My box is still in my boot, Meg. So, no."]
+      ],
+      "do": {
+        "add": { "suspicion": 15 },
+        "know": { "meg": ["no_box"] }
+      }
+    },
+    "s3_nigel": {
+      "scene": "s3",
+      "cast": ["nigel", "saskia"],
+      "say": [
+        ["nigel", "s3.nigel.saved", "Oh. I saved you a seat. I've been saving it since eleven."],
+        [
+          "nigel",
+          "s3.nigel.band",
+          "My band had practice. We're called Damp Biscuit. We have four fans and one of them is my mum."
+        ],
+        ["nigel", "s3.nigel.mature", "My flatmates say I'm very mature. They're nineteen."],
+        ["nigel", "s3.nigel.survey", "Do you have a boyfriend? Not for me. It's for a survey. An office survey."]
+      ],
+      "choices": [
+        {
+          "id": "boundary",
+          "intent": "Kind and clear",
+          "text": "You're sweet, Nigel, but no.",
+          "say": [
+            [
+              "saskia",
+              "s3.saskia.boundary",
+              "Nigel. You're sweet. But I'm not looking. Not with you, not with anyone here."
+            ],
+            ["nigel", "s3.nigel.boundary", "Oh. Right. Good. Very clear. I'll put 'no' on the survey."],
+            ["nigel", "s3.nigel.friends", "We're still lunch friends, though?"],
+            ["saskia", "s3.saskia.friends", "Lunch friends. Yes."]
+          ],
+          "do": {
+            "set": { "lunchBoundary": "clear" },
+            "add": { "nigelTrust": 1, "patience": -5 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "ramble",
+          "intent": "Avoid",
+          "text": "Eat. Nod. Let him talk.",
+          "say": [
+            ["saskia", "s3.saskia.mm", "Mm."],
+            ["nigel", "s3.nigel.maybe", "Is that a yes? Is that a yes? I'll put 'maybe'."]
+          ],
+          "do": {
+            "set": { "lunchBoundary": "ramble" },
+            "add": { "patience": -10 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "partner",
+          "intent": "Lie",
+          "text": "Invent a boyfriend.",
+          "say": [
+            ["saskia", "s3.saskia.pilot", "I have a boyfriend. He's a pilot. Flies a lot. Very tall."],
+            ["nigel", "s3.nigel.name", "Oh. A pilot. What's his name?"],
+            ["saskia", "s3.saskia.gav", "Gav."]
+          ],
+          "do": {
+            "set": { "lunchBoundary": "partner", "fakePartner": true },
+            "add": { "patience": -5 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "humiliate",
+          "intent": "Shut it down in front of everyone",
+          "text": "The whole kitchen can hear you, Nigel.",
+          "say": [
+            [
+              "saskia",
+              "s3.saskia.loud",
+              "Nigel, the whole kitchen can hear you asking me out. Including the microwave."
+            ],
+            ["nigel", "s3.nigel.sorry", "Oh. Okay. Sorry."]
+          ],
+          "do": {
+            "set": { "lunchBoundary": "humiliated" },
+            "add": { "nigelTrust": -3 }
+          },
+          "next": "s3_leave"
+        }
+      ]
+    },
+    "s3_bg": {
+      "scene": "s3",
+      "cast": ["betsy", "granny", "saskia"],
+      "say": [
+        ["betsy", "s3.betsy.sit", "Sit. We were discussing Maureen's conservatory."],
+        ["granny", "s3.granny.fridge", "North-facing. Cold as a fridge. She grows nothing in it but resentment."],
+        ["betsy", "s3.betsy.1998", "Her daughter's husband sells conservatories. Couldn't sell me one in 1998."],
+        ["granny", "s3.granny.van", "You've stopped nodding, dear. Are you still seeing that man with the van?"]
+      ],
+      "choices": [
+        {
+          "id": "listen",
+          "intent": "Listen",
+          "text": "Keep nodding. Hear all of it.",
+          "say": [
+            ["saskia", "s3.saskia.no_van", "There is no man with a van. Go on about 1998."],
+            [
+              "betsy",
+              "s3.betsy.clive",
+              "The Henderson account. Clive said our paper was thin. I said, so is your hair, Clive."
+            ],
+            [
+              "granny",
+              "s3.granny.clamped",
+              "And since we're sharing: Meg's car's been clamped. She'll be on the phone to the council at four. Furious."
+            ]
+          ],
+          "do": {
+            "set": { "megClamped": true, "bgListened": true },
+            "add": { "patience": -10 },
+            "know": { "saskia": ["meg_busy_four"] }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "work",
+          "intent": "Steer to work",
+          "text": "Anything happening this afternoon? With Meg?",
+          "say": [
+            ["saskia", "s3.saskia.work", "Speaking of disputes. Anything happening this afternoon? With Meg?"],
+            ["betsy", "s3.betsy.toner", "The toner rep comes at four. Meg's had a vendetta since the cyan incident."],
+            ["granny", "s3.granny.boss_office", "She'll be in Boss Man's office for ten minutes, shouting quietly."]
+          ],
+          "do": {
+            "set": { "tonerRep": true },
+            "add": { "patience": -5 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "fake",
+          "intent": "Escape",
+          "text": "Fake a phone call and leave.",
+          "say": [
+            ["saskia", "s3.saskia.fake", "Oh, that's my phone. Work. Sorry. Very urgent."],
+            ["granny", "s3.granny.face_down", "Your phone's face down, dear. And it's upside down."]
+          ],
+          "do": {
+            "set": { "grannyCold": true },
+            "add": { "patience": 5 },
+            "know": { "granny": ["fake_call"] }
+          },
+          "next": "s3_leave"
+        }
+      ]
+    },
+    "s3_jimmy": {
+      "scene": "s3",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        ["jimmy", "s3.jimmy.look", "Sit. No, look first. Look at this."],
+        [
+          "jimmy",
+          "s3.jimmy.font",
+          "My morning has been ruined by a font. One font. It's called Sincerity Bold and it is lying."
+        ],
+        ["jimmy", "s3.jimmy.leg", "See the R? The leg's too long. It's walking away from the word."]
+      ],
+      "choices": [
+        {
+          "id": "engage",
+          "intent": "Listen properly",
+          "text": "Show me. Why does the leg matter?",
+          "say": [
+            ["saskia", "s3.saskia.engage", "Okay. Show me. Why does the leg matter?"],
+            [
+              "jimmy",
+              "s3.jimmy.thanks",
+              "Because nobody asks! Thank you. Right. The banners proof? Ten minutes. For you."
+            ]
+          ],
+          "do": {
+            "set": { "jimmyHelp": true, "jimmyMood": "friendly" },
+            "add": { "patience": -10 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "agree",
+          "intent": "Pretend",
+          "text": "Yeah. Totally. Awful R.",
+          "say": [
+            ["saskia", "s3.saskia.agree", "Yeah. Totally. Awful R."],
+            ["jimmy", "s3.jimmy.which", "So which one's worse? Left or right?"],
+            ["saskia", "s3.saskia.left", "The... left?"],
+            ["jimmy", "s3.jimmy.same", "They're the same one. I was testing you. You failed."]
+          ],
+          "do": {
+            "set": { "jimmyMood": "irritated" },
+            "add": { "patience": -5 }
+          },
+          "next": "s3_leave"
+        },
+        {
+          "id": "boss",
+          "intent": "Redirect",
+          "text": "Tell him Boss Man chose the font.",
+          "say": [
+            ["saskia", "s3.saskia.boss_font", "You know Boss Man picked that font. Personally."],
+            ["jimmy", "s3.jimmy.going_in", "He what? Right. Right. I'm going in there. After lunch. With printouts."]
+          ],
+          "do": {
+            "set": { "jimmyVsBoss": true }
+          },
+          "next": "s3_leave"
+        }
+      ]
+    },
+    "s3_leave": {
+      "scene": "s3",
+      "cast": ["saskia"],
+      "say": [],
+      "choices": [
+        {
+          "id": "back",
+          "intent": "Back to work",
+          "text": "Back to your desk.",
+          "say": [],
+          "do": {
+            "set": { "longLunch": false },
+            "event": "endLunch"
+          }
+        },
+        {
+          "id": "betsy",
+          "intent": "Spend a favour",
+          "text": "Long lunch outside. Betsy covers.",
+          "if": ["betsyFavor=earned"],
+          "say": [
+            ["saskia", "s3.saskia.ask_betsy", "Betsy. If anyone asks, I'm with a customer."],
+            ["betsy", "s3.betsy.cover", "I said you were out. I didn't say doing what."]
+          ],
+          "do": {
+            "set": { "longLunch": true, "lunchCover": "betsy", "betsyFavor": "used" },
+            "add": { "patience": 30 },
+            "event": "longLunch"
+          }
+        },
+        {
+          "id": "nigel",
+          "intent": "Ask a friend",
+          "text": "Long lunch outside. Nigel covers.",
+          "if": ["nigelTrust>=2"],
+          "say": [
+            ["saskia", "s3.saskia.ask_nigel", "Nigel. If Meg asks, I'm at the post office with the banner tubes."],
+            ["nigel", "s3.nigel.cover", "Post office. Banner tubes. I'll say it exactly like that. Maybe slower."]
+          ],
+          "do": {
+            "set": { "longLunch": true, "lunchCover": "nigel" },
+            "add": { "patience": 30 },
+            "event": "longLunch"
+          }
+        },
+        {
+          "id": "nocover",
+          "intent": "Risk it",
+          "text": "Long lunch outside. Say it was a work call.",
+          "say": [],
+          "do": {
+            "set": { "longLunch": true, "lunchCover": "none" },
+            "add": { "patience": 30 },
+            "event": "longLunch"
+          }
+        }
+      ]
+    },
+    "s3_return_none": {
+      "scene": "s3",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s3.meg.where_lunch", "An hour and ten minutes. Where?"],
+        ["saskia", "s3.saskia.work_call", "Work call. A customer."],
+        ["meg", "s3.meg.no_call", "Granny logs every call. There wasn't one."]
+      ],
+      "do": {
+        "add": { "suspicion": 15 },
+        "know": { "meg": ["long_lunch", "lied_lunch"] }
+      }
+    },
+    "s3_return_covered": {
+      "scene": "s3",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s3.meg.covered", "I'm told you were out on business. Hm."]
+      ]
+    },
+    "s4_boss": {
+      "scene": "s4",
+      "cast": ["boss", "saskia"],
+      "say": [
+        ["boss", "s4.boss.enthusiasm", "Saskia. My office has run out of enthusiasm. I need some."],
+        ["boss", "s4.boss.envelopes", "We're reordering the envelopes. Same envelopes. I want everyone excited."],
+        [
+          "boss",
+          "s4.boss.reason",
+          "Why are we ordering this? Because I approved it is not a reason. Find me a reason."
+        ]
+      ],
+      "choices": [
+        {
+          "id": "yay",
+          "intent": "Play along",
+          "text": "Envelopes! Love that for us.",
+          "say": [
+            ["saskia", "s4.saskia.yay", "Envelopes. Wow. Love that for us."],
+            ["boss", "s4.boss.better", "Better. Not good. Better."]
+          ],
+          "do": {
+            "add": { "patience": -15 }
+          },
+          "next": "s4_offer"
+        },
+        {
+          "id": "meg",
+          "intent": "Redirect",
+          "text": "Meg's the real envelope person.",
+          "say": [
+            ["saskia", "s4.saskia.meg", "Meg's been dying to talk about envelopes."],
+            ["boss", "s4.boss.meg", "Has she. Meg! Envelopes!"]
+          ],
+          "do": {
+            "add": { "patience": -8 }
+          },
+          "next": "s4_offer"
+        },
+        {
+          "id": "sharp",
+          "intent": "Say what you think",
+          "text": "Nobody is excited. Not even the envelopes.",
+          "if": ["patience<=25"],
+          "say": [
+            ["saskia", "s4.saskia.sharp", "They're envelopes. Nobody is excited. Not even the envelopes."],
+            ["boss", "s4.boss.honest", "That's honest. I don't like it. Go away."]
+          ],
+          "do": {
+            "add": { "suspicion": 5 }
+          },
+          "next": "s4_offer"
+        }
+      ]
+    },
+    "s4_offer": {
+      "scene": "s4",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s4.saskia.need", "I need five minutes. Bathroom. Now."]
+      ]
+    },
+    "s4_bath": {
+      "scene": "s4",
+      "cast": ["saskia"],
+      "say": [],
+      "choices": [
+        {
+          "id": "smoke",
+          "intent": "Unwind, riskily",
+          "text": "A little smoke with the window open.",
+          "say": [
+            ["saskia", "s4.saskia.smoke", "Just a little one. Window open. Totally invisible."]
+          ],
+          "do": {
+            "set": { "bathroom": "smoke", "relaxed": true, "smell": true },
+            "add": { "patience": 30 }
+          },
+          "next": "s4_conceal"
+        },
+        {
+          "id": "breathe",
+          "intent": "Rest",
+          "text": "Just breathe for five minutes.",
+          "say": [
+            ["saskia", "s4.saskia.breathe", "In. Out. Don't think about envelopes."]
+          ],
+          "do": {
+            "set": { "bathroom": "breather" },
+            "add": { "patience": 10 },
+            "event": "endBath"
+          }
+        },
+        {
+          "id": "work",
+          "intent": "Get on with it",
+          "text": "Straight back to work.",
+          "say": [
+            ["saskia", "s4.saskia.work", "No. Proof. Then freedom."]
+          ],
+          "do": {
+            "set": { "bathroom": "work", "earlyStart": true },
+            "event": "endBath"
+          }
+        }
+      ]
+    },
+    "s4_conceal": {
+      "scene": "s4",
+      "cast": ["saskia"],
+      "say": [],
+      "choices": [
+        {
+          "id": "wave",
+          "intent": "Air it out",
+          "text": "Wave it out of the window.",
+          "say": [
+            ["saskia", "s4.saskia.wave", "Out you go. Fly free."]
+          ],
+          "do": {
+            "set": { "smell": "strong" },
+            "event": "endBath"
+          }
+        },
+        {
+          "id": "spray",
+          "intent": "Cover it",
+          "text": "Spray the air freshener.",
+          "say": [
+            ["saskia", "s4.saskia.spray", "Ocean Breeze. No ocean has ever smelled like this."]
+          ],
+          "do": {
+            "set": { "smell": "faint" },
+            "event": "endBath"
+          }
+        }
+      ]
+    },
+    "s4_granny_window": {
+      "scene": "s4",
+      "cast": ["granny", "saskia"],
+      "say": [
+        ["granny", "s4.granny.window", "Somebody left the bathroom window open. I've written down who."]
+      ],
+      "do": {
+        "know": { "granny": ["window"] }
+      }
+    },
+    "s4_meg_smell": {
+      "scene": "s4",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s4.meg.festival", "Why does this corridor smell like a music festival?"],
+        ["meg", "s4.meg.stay", "Saskia. Come here. No. Stay there."]
+      ],
+      "do": {
+        "set": { "smellCaught": true },
+        "know": { "meg": ["smell"] }
+      }
+    },
+    "s4_jimmy_relaxed": {
+      "scene": "s4",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        ["jimmy", "s4.jimmy.right", "Saskia. The black. Is the black right?"],
+        ["saskia", "s4.saskia.well", "Jimmy. That black is so deep. It's like a well. A friendly well."],
+        ["jimmy", "s4.jimmy.nicest", "That's the nicest thing anyone has ever said about black."]
+      ],
+      "do": {
+        "set": { "jimmyMood": "friendly" }
+      }
+    },
+    "s5_proof": {
+      "scene": "s5",
+      "cast": ["jimmy", "boss", "saskia"],
+      "say": [
+        ["jimmy", "s5.jimmy.wrong", "The customer is wrong. The customer is always wrong. That's the saying."],
+        ["boss", "s5.boss.gold", "Forget the number. Make the logo bigger. And gold. I want it to feel expensive."],
+        ["jimmy", "s5.jimmy.carpet", "It's a banner for a carpet warehouse."],
+        ["boss", "s5.boss.expensive", "An expensive carpet warehouse."]
+      ],
+      "choices": [
+        {
+          "id": "mediate",
+          "intent": "Mediate",
+          "text": "Let's read what the customer actually asked for.",
+          "say": [
+            ["saskia", "s5.saskia.mediate", "Let's look at what he actually asked for. On paper."]
+          ],
+          "do": { "event": "proofTask" }
+        },
+        {
+          "id": "favor",
+          "intent": "Spend Jimmy's goodwill",
+          "text": "Jimmy, you said ten minutes. For me.",
+          "if": ["jimmyHelp"],
+          "say": [
+            ["saskia", "s5.saskia.favor", "Jimmy. Lunch. The R. You said ten minutes."],
+            [
+              "jimmy",
+              "s5.jimmy.fast",
+              "I did say that. Number fixed, logo left alone. Sent. Don't tell anyone I'm fast."
+            ]
+          ],
+          "do": {
+            "set": { "proof": "approved", "jimmyHelp": false, "proofBy": "jimmy" },
+            "task": ["-proof"],
+            "add": { "suspicion": -5 },
+            "event": "workDone"
+          }
+        },
+        {
+          "id": "boss",
+          "intent": "Obey the boss",
+          "text": "Gold logo. Boss Man's call.",
+          "say": [
+            ["saskia", "s5.saskia.gold", "Gold logo. Bigger. Boss Man's call."],
+            ["boss", "s5.boss.vision", "Finally. Somebody with vision."],
+            ["jimmy", "s5.jimmy.told", "He's going to hate it. Sending."]
+          ],
+          "do": {
+            "set": { "proof": "objected" },
+            "add": { "patience": -10 },
+            "event": "customerObjects"
+          }
+        }
+      ]
+    },
+    "s5_boss_font": {
+      "scene": "s5",
+      "cast": ["boss", "saskia"],
+      "say": [
+        ["boss", "s5.boss.font", "And Jimmy says you said I chose that font. I did choose it. That isn't the point."]
+      ],
+      "do": {
+        "add": { "patience": -5 }
+      }
+    },
+    "s5_revise": {
+      "scene": "s5",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        ["jimmy", "s5.jimmy.again", "Not that one. Right. Again. Slower."]
+      ],
+      "do": {
+        "add": { "patience": -10 },
+        "event": "proofTask"
+      }
+    },
+    "s5_objection": {
+      "scene": "s5",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        [
+          "jimmy",
+          "s5.jimmy.objection",
+          "He says why is his logo gold, he asked for a phone number. So. We read it properly now."
+        ]
+      ],
+      "do": { "event": "proofTask" }
+    },
+    "s5_approved": {
+      "scene": "s5",
+      "cast": ["jimmy", "saskia"],
+      "say": [
+        ["jimmy", "s5.jimmy.approved", "That's the one. Sending it. He'll approve it. He has no taste."]
+      ],
+      "do": {
+        "set": { "proof": "approved", "proofBy": "saskia" },
+        "task": ["-proof"],
+        "add": { "suspicion": -5 },
+        "event": "workDone"
+      }
+    },
+    "s5_callback_here": {
+      "scene": "s5",
+      "cast": ["saskia"],
+      "say": [
+        [
+          "saskia",
+          "s5.saskia.callback",
+          "It's Saskia from Spectrum. Proof's approved, and your banners ship Friday. Sorry for the muddle."
+        ]
+      ],
+      "do": {
+        "set": { "callback": "resolved", "falsePromise": "fixed" },
+        "task": ["-callback", "-apology"],
+        "add": { "suspicion": -5 },
+        "event": "workDone"
+      }
+    },
+    "s6_bag": {
+      "scene": "s6",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s6.saskia.bag", "Bag. Keys. Dignity. Two out of three."]
+      ],
+      "do": {
+        "set": { "hasBag": true }
+      }
+    },
+    "s6_ask_nigel": {
+      "scene": "s6",
+      "cast": ["nigel", "saskia"],
+      "say": [
+        ["saskia", "s6.saskia.ask_nigel", "Nigel. At four, could you ask Meg a real supply question? A long one."],
+        ["nigel", "s6.nigel.saved", "A real one? I have loads. I've been saving them."]
+      ],
+      "do": {
+        "set": { "exitHelp": "nigel" }
+      }
+    },
+    "s6_ask_betsy": {
+      "scene": "s6",
+      "cast": ["betsy", "saskia"],
+      "say": [
+        ["saskia", "s6.saskia.ask_betsy", "Betsy. Your favour. Could Boss Man have a customer emergency at four?"],
+        ["betsy", "s6.betsy.clive", "Clive Henderson. He's been dying to complain since 1998."]
+      ],
+      "do": {
+        "set": { "betsyFavor": "used", "bossBusy": true, "exitHelpBetsy": true }
+      }
+    },
+    "s6_ask_meg": {
+      "scene": "s6",
+      "cast": ["meg", "saskia"],
+      "say": [
+        [
+          "saskia",
+          "s6.saskia.ask_meg",
+          "Meg. The proof's approved. The callback's done. Can I go at four? I'll do the envelopes tomorrow."
+        ]
+      ],
+      "choices": [
+        {
+          "id": "yes",
+          "intent": "",
+          "text": "Wait for her answer.",
+          "if": ["suspicion<70"],
+          "say": [
+            ["meg", "s6.meg.approved", "Approved. Done."],
+            ["meg", "s6.meg.go", "Fine. Go. I didn't say that. Nobody heard that."]
+          ],
+          "do": {
+            "set": { "permission": true }
+          }
+        },
+        {
+          "id": "no",
+          "intent": "",
+          "text": "Wait for her answer.",
+          "if": ["suspicion>=70"],
+          "say": [
+            ["meg", "s6.meg.no", "With your week? No. Five o'clock."]
+          ],
+          "do": {
+            "set": { "permissionRefused": true }
+          }
+        }
+      ]
+    },
+    "s6_meg_notdone": {
+      "scene": "s6",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s6.meg.notdone", "It isn't finished. You know where your desk is."]
+      ]
+    },
+    "s6_nigel_distract": {
+      "scene": "s6",
+      "cast": ["nigel", "meg"],
+      "overheard": true,
+      "say": [
+        ["nigel", "s6.nigel.a4", "Meg! Is A4 the same as letter? Asking for a customer. And for me."],
+        ["meg", "s6.meg.explain", "Nigel. Sit down. No. Explain."]
+      ]
+    },
+    "s6_nigel_expose": {
+      "scene": "s6",
+      "cast": ["nigel", "saskia"],
+      "overheard": true,
+      "say": [
+        ["nigel", "s6.nigel.leaving", "Saskia! Are you leaving? Saskia's leaving! Bye, Saskia!"]
+      ],
+      "do": {
+        "set": { "exposedBy": "nigel" },
+        "event": "alarm"
+      }
+    },
+    "s6_boss_clive": {
+      "scene": "s6",
+      "cast": ["boss"],
+      "overheard": true,
+      "say": [
+        ["boss", "s6.boss.clive", "Clive? Clive Henderson? Put him through. Nobody disturb me."]
+      ]
+    },
+    "s6_boss_request": {
+      "scene": "s6",
+      "cast": ["boss", "saskia"],
+      "say": [
+        [
+          "boss",
+          "s6.boss.count",
+          "Saskia. Before you go anywhere. I need a hundred envelopes counted. By hand. With feeling."
+        ]
+      ],
+      "choices": [
+        {
+          "id": "count",
+          "intent": "Do it",
+          "text": "Count them. Quickly.",
+          "say": [
+            ["saskia", "s6.saskia.count", "One. Two. Feelings. Three."]
+          ],
+          "do": { "event": "loseTime30" }
+        },
+        {
+          "id": "tomorrow",
+          "intent": "Negotiate",
+          "text": "First thing tomorrow, with twice the feeling.",
+          "if": ["suspicion<70"],
+          "say": [
+            ["saskia", "s6.saskia.tomorrow", "First thing tomorrow. With twice the feeling."],
+            ["boss", "s6.boss.tomorrow", "Twice. I'm writing that down. Go on."]
+          ]
+        }
+      ]
+    },
+    "s6_granny_pass": {
+      "scene": "s6",
+      "cast": ["granny", "saskia"],
+      "say": [
+        ["granny", "s6.granny.dentist", "Off to your dentist, dear? I'll write 'dentist'. I'll even spell it right."]
+      ],
+      "do": {
+        "set": { "exitHelpGranny": true }
+      }
+    },
+    "s6_granny_intercept": {
+      "scene": "s6",
+      "cast": ["granny", "saskia"],
+      "say": [
+        [
+          "granny",
+          "s6.granny.message",
+          "Saskia. A message. Meg wants to see you before you go anywhere. I've underlined 'anywhere'."
+        ]
+      ],
+      "do": { "event": "loseTime15" }
+    },
+    "s6_meg_catch": {
+      "scene": "s6",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "s6.meg.where", "Where are you going?"]
+      ],
+      "choices": [
+        {
+          "id": "printer",
+          "intent": "Lie",
+          "text": "Stockroom. Paper. For the printer.",
+          "say": [
+            ["saskia", "s6.saskia.paper", "Stockroom. Paper. For the printer."],
+            ["meg", "s6.meg.box", "Then take this box with you. And come straight back."]
+          ],
+          "do": { "event": "loseTime30" }
+        },
+        {
+          "id": "honest",
+          "intent": "Admit",
+          "text": "Leaving. Early. Sorry.",
+          "say": [
+            ["saskia", "s6.saskia.leaving", "Leaving. Early. I'm sorry."],
+            ["meg", "s6.meg.walked", "You were about to walk out at four without a word."]
+          ],
+          "do": {
+            "add": { "suspicion": 20 },
+            "know": { "meg": ["walkout"] },
+            "event": "loseTime15"
+          }
+        }
+      ]
+    },
+    "s6_gate_proof": {
+      "scene": "s6",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s6.saskia.gate_proof", "The proof. If I walk out without it, I won't have a job to skip."]
+      ]
+    },
+    "s6_gate_callback": {
+      "scene": "s6",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s6.saskia.gate_callback", "The callback. He'll ring Meg. Meg will ring me. At the concert."]
+      ]
+    },
+    "s6_gate_both": {
+      "scene": "s6",
+      "cast": ["saskia"],
+      "overheard": true,
+      "say": [
+        ["saskia", "s6.saskia.gate_both", "No proof, no callback. Walking out now is just being fired slowly."]
+      ]
+    },
+    "warn": {
+      "scene": "any",
+      "cast": ["meg", "saskia"],
+      "say": [
+        ["meg", "w.meg.formal", "Saskia. A word. This is a formal warning."],
+        ["meg", "w.meg.pen", "One more thing and it goes to Boss Man. In writing. In pen."]
+      ],
+      "do": {
+        "set": { "warningGiven": true }
+      }
+    },
+    "confront": {
+      "scene": "any",
+      "cast": ["meg", "boss", "saskia"],
+      "say": [
+        ["meg", "c.meg.boss", "Boss Man. Saskia. Now."],
+        ["boss", "c.boss.list", "Saskia. Meg has a list. It's a long list. It has a bookmark."]
+      ],
+      "evidence": {
+        "lied_arrival": ["meg", "c.meg.ev_arrival", "You were late, and you lied about it."],
+        "no_samples": ["meg", "c.meg.ev_samples", "There were no samples. There were never going to be samples."],
+        "no_box": ["meg", "c.meg.ev_box", "Betsy's box never left her boot."],
+        "lied_lunch": ["meg", "c.meg.ev_lunch", "An hour and ten minutes at lunch. And no call."],
+        "smell": ["meg", "c.meg.ev_smell", "The corridor smelled like a festival. It was you."],
+        "walkout": ["meg", "c.meg.ev_walkout", "And you tried to walk out at four without a word."],
+        "promised_today": ["meg", "c.meg.ev_promise", "And the banners man was promised today."]
+      },
+      "choices": [
+        {
+          "id": "proof",
+          "intent": "Show your evidence",
+          "text": "The proof's approved. Read the customer's message.",
+          "if": ["proof=approved", "!warningUsed"],
+          "say": [
+            ["saskia", "c.saskia.proof", "The proof's approved. The customer's happy. Read his message."],
+            ["meg", "c.meg.save", "Hm. Fine. Don't make me count again."],
+            ["boss", "c.boss.save", "Good. Great. Back to work. Enthusiastically."]
+          ],
+          "do": {
+            "set": { "suspicion": 75, "warningUsed": true },
+            "event": "rescued"
+          }
+        },
+        {
+          "id": "betsy",
+          "intent": "Call in a favour",
+          "text": "Ask Betsy to vouch for you.",
+          "if": ["betsyFavor=earned", "!warningUsed"],
+          "say": [
+            ["saskia", "c.saskia.betsy", "Ask Betsy. She'll tell you where I was."],
+            ["betsy", "c.betsy.vouch", "She was with me. I said she was out. I didn't say doing what."],
+            ["meg", "c.meg.save", "Hm. Fine. Don't make me count again."]
+          ],
+          "do": {
+            "set": { "suspicion": 75, "warningUsed": true, "betsyFavor": "used" },
+            "event": "rescued"
+          }
+        },
+        {
+          "id": "granny",
+          "intent": "Call in a favour",
+          "text": "Ask Granny to check her log.",
+          "if": ["grannyFavor=earned", "!warningUsed"],
+          "say": [
+            ["saskia", "c.saskia.granny", "Granny. Read them the afternoon."],
+            [
+              "granny",
+              "c.granny.vouch",
+              "Two o'clock, proof. Three o'clock, callback. She's had a very busy afternoon. I've underlined busy."
+            ],
+            ["meg", "c.meg.save", "Hm. Fine. Don't make me count again."]
+          ],
+          "do": {
+            "set": { "suspicion": 75, "warningUsed": true, "grannyFavor": "used" },
+            "event": "rescued"
+          }
+        },
+        {
+          "id": "sorry",
+          "intent": "Apologise",
+          "text": "I'm sorry. Really.",
+          "say": [
+            ["saskia", "c.saskia.sorry", "I'm sorry. Really."],
+            ["boss", "c.boss.fired", "Saskia, you're fired. Effective after the envelopes."],
+            ["boss", "c.boss.now", "No. Now. Effective now."]
+          ],
+          "do": { "event": "fired" }
+        }
+      ]
+    },
+    "end_pickup": {
+      "scene": "end",
+      "cast": ["saskia"],
+      "say": [
+        ["saskia", "end.saskia.drive", "Drive. Drive, drive, drive."]
+      ]
+    },
+    "end_concert": {
+      "scene": "end",
+      "cast": ["saskia"],
+      "say": [
+        ["saskia", "end.saskia.this", "Okay. This. This is the job."]
+      ]
+    },
+    "end_missed": {
+      "scene": "end",
+      "cast": ["nigel", "saskia"],
+      "say": [
+        ["nigel", "end.nigel.printer", "Saskia? The printer's making the noise again. The sad one."]
+      ]
+    }
+  }
+}

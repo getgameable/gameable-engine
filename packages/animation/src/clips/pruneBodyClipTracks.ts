@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/src/lib/pruneBodyClipTracks.js @ cdd63b10
 /**
  * pruneBodyClipTracks — strip tracks that can't (or shouldn't) bind to the rig
  * skeleton from a loaded body AnimationClip. Pure (string ops + a Set membership

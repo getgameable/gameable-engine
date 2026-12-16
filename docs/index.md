@@ -20,29 +20,24 @@ That gives you a splat arena you can walk around, three capsule enemies you can
 shoot, an ammo and health HUD, and a win condition — with zero edits and no Git
 LFS. [Install](./start/01-install.md) has the requirements and the options.
 
-Then open `src/game.ts`. It is one `defineGame` call:
+Then open `src/game.ts`. Add custom logic to its `defineGame` systems;
+for example, this minimal game publishes a fire-button pulse to the HUD:
 
 ```ts
-import { defineGame, input, physics, hud } from 'gameable';
+import { defineGame, MOUSE_BUTTONS } from 'gameable';
 
 export default defineGame({
-  assets: './assets.json',
-  world: 'arena',
-  player: { spawn: [0, 1.7, 0], speed: 5, jump: 4.5 },
   systems: [
     (ctx) => {
-      if (input.pressed('fire')) {
-        const hit = physics.raycast(ctx.camera.origin, ctx.camera.forward, 100);
-        if (hit) ctx.damage(hit.entity, 25);
-      }
-      hud.set({ ammo: ctx.player.ammo, health: ctx.player.health });
+      const fire = ctx.input.pressed('Space') || ctx.input.mousePressed(MOUSE_BUTTONS.LEFT);
+      ctx.hud.set({ fire });
     },
   ],
 });
 ```
 
-Edit it, save, and the guest hot-reloads through a snapshot/restore cycle. That
-is the whole loop.
+In direct dev mode, a broken edit keeps the running game and reports the error.
+A good edit reloads the page; state is not kept yet.
 
 ## Where to go next
 

@@ -3,15 +3,16 @@
  *
  * It replaces the host loop there. Each fixed step it opens the step on the
  * adapter, applies what the authority sent (a welcome's world, commands,
- * rows), sends this step's input up (one INPUT frame per fixed step, never
- * before the welcome), and ticks the client-role guest, if there is one, with
- * the authority's messages as `message` events. It never steps or reads
- * physics, the authority's, unless `predict` is on: then the page's own
+ * rows), ticks the client-role guest, if there is one, then sends the input
+ * with its final look (one INPUT frame per fixed step, never before welcome).
+ * The guest receives the authority's messages as `message` events. It never
+ * steps or reads the authority's physics, unless `predict` is on: then the page's own
  * character body is simulated here too (`Predictor`).
  */
-import type { HostContext } from '@gameable/core';
+import type { Engine, HostContext } from '@gameable/core';
 import {
   DEFAULT_MAX_ENTITIES,
+  combineMove,
   type FrameOutput,
   type HostFrameInput,
   type PlayerInput,
@@ -21,10 +22,12 @@ import { copyInputState, GuestLoop, type LoopEngine, type Sandbox } from '@gamea
 import type { ClientLoopAdapter } from './ClientLoopAdapter.js';
 import type { ClientLoopOptions } from './ClientLoopOptions.js';
 import { applyGuestOutput } from './guestOutput.js';
+import { emitDiagnostic } from './diagnostic.js';
 import { LocalIds } from './LocalIds.js';
 import { LocalLane } from './LocalLane.js';
 import type { NetService } from './NetService.js';
 import { Predictor } from './Predictor.js';
+import { prepareLookInput } from './prepareLookInput.js';
 import { ReplicaWriter } from './ReplicaWriter.js';
 
 export type { ClientLoopOptions } from './ClientLoopOptions.js';
@@ -45,6 +48,8 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
   private fixedHz = 60;
   private guestStarted = false;
   private seq = 0;
+  private readonly move = { x: 0, y: 0 };
+  private readonly control = { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 };
   private predictor: Predictor | null = null;
   private offPredict: (() => void) | null = null;
 
@@ -145,7 +150,7 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
     }
   }
 
-  /** Read this step's input and send it: one INPUT frame per fixed step. */
+  /** Prepare this step's input before the guest and prediction read it. */
   protected readInput(): void {
     if (this.dead) return;
     const input = this.input;
@@ -153,8 +158,15 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
       if (this.ownsInputConsume) input.consume?.();
       copyInputState(input.state, this.args.inputState);
     }
+    prepareLookInput(this.args.inputState);
     this.seq += 1;
-    this.net.sendInput(this.seq, this.args.inputState);
+    const snapshot = this.args.inputState;
+    combineMove(snapshot, this.move);
+    // Match the wire's snorm16 axes before either guest simulates this sequence.
+    this.control.moveX = Math.fround(Math.round(this.move.x * 32767) / 32767);
+    this.control.moveY = Math.fround(Math.round(this.move.y * 32767) / 32767);
+    this.control.spawn = this.replica.spawn;
+    snapshot.control = this.control;
     this.predictor?.open(this.seq);
   }
 
@@ -182,12 +194,20 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
     if (this.dead) return null;
     const sandbox = this.sandbox;
     if (sandbox === null) {
+      this.net.sendInput(this.seq, this.args.inputState);
       this.replica.applyCamera(undefined);
       return null;
     }
     const out = sandbox.tick(input);
     if (sandbox.dead) this.fail(sandbox.error);
-    else applyGuestOutput(this.adapter, out, this.net, this.replica, this.ids, this.predictor);
+    else {
+      if (out.look != null) {
+        this.control.yaw = out.look.yaw;
+        this.control.pitch = out.look.pitch;
+      }
+      this.net.sendInput(this.seq, this.args.inputState);
+      applyGuestOutput(this.adapter, out, this.net, this.replica, this.ids, this.predictor);
+    }
     return null;
   }
 
@@ -205,6 +225,13 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
       this.options.onDead(error);
       return;
     }
+    emitDiagnostic({
+      code: 'GAMEABLE_CLIENT_STOPPED',
+      severity: 'fatal',
+      phase: 'client',
+      source: '@gameable/net',
+      message: `The game lost its connection to the game room and stopped: ${error?.message ?? 'unknown error'}`,
+    });
     console.error(`gameable: the client loop died: ${error?.message ?? 'unknown error'}`);
   }
 
@@ -217,8 +244,26 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
       role: 'client',
       localPlayer: this.net.localPlayer,
       maxPlayers: this.net.maxPlayers,
+      // The loop's own option, not the game's declared feature: a page can
+      // declare `features.multiplayer.predict` and still never pass it here,
+      // in which case the guest must see false (`ctx.net.predicts`).
+      predict: this.options.predict === true,
     };
     try {
+      // Page engines know the CSS view even when no viewport option was
+      // supplied. Headless clients use the explicit dimensions at DPR 1.
+      const renderer =
+        'renderer' in this.engine
+          ? (this.engine as LoopEngine & Pick<Engine, 'renderer'>).renderer
+          : undefined;
+      const dpr = renderer?.getPixelRatio() ?? 1;
+      const canvas = renderer?.domElement;
+      const width = canvas
+        ? canvas.clientWidth || canvas.width / dpr
+        : (this.options.viewport?.width ?? 0);
+      const height = canvas
+        ? canvas.clientHeight || canvas.height / dpr
+        : (this.options.viewport?.height ?? 0);
       sandbox.init({
         seed: GuestLoop.runSeed(this.options.seed),
         fixedHz: this.fixedHz,
@@ -227,6 +272,12 @@ export class ClientLoop extends GuestLoop<LoopEngine, ClientLoopAdapter, Sandbox
         devMode: this.options.devMode ?? true,
         options: JSON.stringify({ net }),
       });
+      // A headless client with no view has no size to report: never send the guest 0 x 0.
+      if (width > 0 && height > 0)
+        this.adapter.events.push({
+          tag: 'resized',
+          val: { width, height, devicePixelRatio: dpr },
+        });
     } catch (error) {
       this.fail(error instanceof Error ? error : new Error(String(error)));
       return false;

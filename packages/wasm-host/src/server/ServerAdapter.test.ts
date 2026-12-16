@@ -285,6 +285,253 @@ describe('createServerAdapter', () => {
     expect(warnings).toHaveLength(2);
   });
 
+  it("forwards the thing command to a things door, and warns once without one (a made world's things are a page's)", () => {
+    const warnings: string[] = [];
+    const asked: string[] = [];
+    const a = createServerAdapter(fakePhysics(), {
+      warn: (m) => warnings.push(m),
+      things: {
+        thing: (action, thing, x, y, z) => {
+          asked.push(`${action} ${String(thing)} ${String(x)},${String(y)},${String(z)}`);
+        },
+      },
+    });
+    a.beginTick();
+    const drive: Command = {
+      tag: 'thing',
+      val: { action: 'drive', thing: 3, vector: { x: 0.5, y: 0, z: 1 } },
+    };
+    applyOutput(a, out([drive, drive]));
+    expect(asked).toEqual(['drive 3 0.5,0,1', 'drive 3 0.5,0,1']);
+    expect(warnings).toEqual([]);
+    const b = createServerAdapter(fakePhysics(), { warn: (m) => warnings.push(m) });
+    b.beginTick();
+    applyOutput(b, out([drive, drive]));
+    expect(warnings).toHaveLength(1);
+  });
+
+  it("forwards ride to the things door and writes each rider's entity onto its seat after the rows (a seat's first step a teleport)", () => {
+    const warnings: string[] = [];
+    const rides: string[] = [];
+    let snapNext = true;
+    const a = createServerAdapter(fakePhysics(), {
+      warn: (m) => warnings.push(m),
+      things: {
+        thing: () => undefined,
+        ride: (thing, entity, options) => {
+          rides.push(`${String(thing)} ${String(entity)} ${JSON.stringify(options)}`);
+          return true;
+        },
+        riders: (write) => {
+          write(5, 1, 2, 3, 0, 0.7071068, 0, 0.7071068, snapNext);
+          snapNext = false;
+        },
+      },
+    });
+    a.beginTick();
+    applyOutput(
+      a,
+      out([
+        spawn(5),
+        {
+          tag: 'ride',
+          val: { thing: 2, entity: 5, fitKnees: true, seatShift: { x: 0, y: 0.02, z: -0.08 } },
+        },
+      ]),
+    );
+    expect(rides).toEqual(['2 5 {"fitKnees":true,"seatShift":{"x":0,"y":0.02,"z":-0.08}}']);
+    const record = a.world.get(5);
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    const before = record.poseSerial;
+    a.applyBodyRows(new Float32Array(0), 0);
+    expect(Array.from(record.position)).toEqual([1, 2, 3]);
+    expect(Array.from(record.rotation).map((v) => Math.round(v * 1e6) / 1e6)).toEqual([
+      0, 0.707107, 0, 0.707107,
+    ]);
+    expect(record.teleportedAt).toBe(a.world.frame);
+    a.beginTick();
+    a.applyBodyRows(new Float32Array(0), 0);
+    expect(record.poseSerial).toBeGreaterThan(before);
+    expect(record.teleportedAt).toBeLessThan(a.world.frame);
+    expect(warnings).toEqual([]);
+    const b = createServerAdapter(fakePhysics(), { warn: (m) => warnings.push(m) });
+    b.beginTick();
+    applyOutput(b, out([{ tag: 'ride', val: { thing: 2, entity: 5, fitKnees: false } }]));
+    expect(warnings).toHaveLength(1);
+  });
+
+  it('forwards eject, hit and recover to the riders door, writes a thrown rider on its hips after the rows, and says fell and recovered', () => {
+    const warnings: string[] = [];
+    const asked: string[] = [];
+    let thrownNow = false;
+    const a = createServerAdapter(fakePhysics(), {
+      warn: (m) => warnings.push(m),
+      riders: {
+        eject: (entity, linear, angular, centre) => {
+          asked.push(
+            `eject ${String(entity)} ${linear.join(',')} ${angular.join(',')} ${centre === null ? 'hips' : centre.join(',')}`,
+          );
+          thrownNow = true;
+          return true;
+        },
+        hit: (entity, at, direction, strength) => {
+          asked.push(
+            `hit ${String(entity)} ${at.join(',')} ${direction.join(',')} ${String(strength)}`,
+          );
+          return thrownNow;
+        },
+        recover: (entity) => {
+          asked.push(`recover ${String(entity)}`);
+          thrownNow = false;
+          return { position: [4, 0, 6], rotation: [0, 0, 0, 1] };
+        },
+        thrown: (write, say) => {
+          if (!thrownNow) return;
+          write(5, 1, 0.5, 2, 0, 0, 0, 1);
+          say(5, 'fell');
+        },
+      },
+    });
+    a.beginTick();
+    applyOutput(
+      a,
+      out([
+        spawn(5),
+        {
+          tag: 'eject-character',
+          val: { entity: 5, linear: { x: 10, y: 0, z: 0 }, angular: { x: 0, y: 1, z: 0 } },
+        },
+        {
+          tag: 'hit-character',
+          val: {
+            entity: 5,
+            at: { x: 1, y: 1, z: 2 },
+            direction: { x: 1, y: 0, z: 0 },
+            strength: { tag: 'push', val: 270 },
+          },
+        },
+      ]),
+    );
+    expect(asked).toEqual(['eject 5 10,0,0 0,1,0 hips', 'hit 5 1,1,2 1,0,0 270']);
+    const record = a.world.get(5);
+    expect(record).toBeDefined();
+    if (record === undefined) return;
+    a.applyBodyRows(new Float32Array(0), 0);
+    expect(Array.from(record.position)).toEqual([1, 0.5, 2]);
+    expect(
+      a.events.filter((e) => e.tag === 'anim-event').map((e) => JSON.stringify(e.val)),
+    ).toEqual(['{"entity":5,"clip":"ragdoll","name":"fell","time":0}']);
+    a.beginTick();
+    applyOutput(a, out([{ tag: 'recover-character', val: 5 }]));
+    expect(asked[2]).toBe('recover 5');
+    expect(Array.from(record.position)).toEqual([4, 0, 6]);
+    expect(record.teleportedAt).toBe(a.world.frame);
+    // (the events stay on the list until the loop drains them)
+    expect(a.events.filter((e) => e.tag === 'anim-event').map((e) => e.val.name)).toEqual([
+      'fell',
+      'recovered',
+    ]);
+    // A blow on a rider that is not thrown: a page's (the body is drawn there), said once.
+    applyOutput(
+      a,
+      out([
+        {
+          tag: 'hit-character',
+          val: {
+            entity: 5,
+            at: { x: 1, y: 1, z: 2 },
+            direction: { x: 1, y: 0, z: 0 },
+            strength: { tag: 'big' },
+          },
+        },
+      ]),
+    );
+    expect(warnings).toHaveLength(1);
+    const b = createServerAdapter(fakePhysics(), { warn: (m) => warnings.push(m) });
+    b.beginTick();
+    applyOutput(
+      b,
+      out([
+        {
+          tag: 'eject-character',
+          val: { entity: 5, linear: { x: 1, y: 0, z: 0 }, angular: { x: 0, y: 0, z: 0 } },
+        },
+      ]),
+    );
+    expect(warnings).toHaveLength(2);
+  });
+
+  it('forwards a seated move, its stop and its target to the riders door and sends its moments as motion events', () => {
+    const asked: string[] = [];
+    let pendingMoment = false;
+    const a = createServerAdapter(fakePhysics(), {
+      riders: {
+        eject: () => true,
+        hit: () => true,
+        recover: () => null,
+        thrown: () => undefined,
+        seatedMove: (entity, ask) => {
+          asked.push(
+            `move ${String(entity)} ${ask.move} ${ask.side} ${ask.hands} ${String(ask.rate)} ${ask.target?.join(',') ?? 'none'}`,
+          );
+          pendingMoment = true;
+          return true;
+        },
+        stopSeatedMove: (entity) => {
+          asked.push(`stop ${String(entity)}`);
+          return true;
+        },
+        seatedTarget: (entity, target) => {
+          asked.push(`target ${String(entity)} ${target?.join(',') ?? 'none'}`);
+        },
+        moves: (say) => {
+          if (!pendingMoment) return;
+          pendingMoment = false;
+          say(5, {
+            kind: 'contact',
+            name: 'kick',
+            reason: 'out-of-range',
+            limb: 3,
+            point: [1, 2, 3],
+            velocity: [4, 0, 0],
+            facing: 1.5,
+            amount: 0.2,
+          });
+        },
+      },
+    });
+    a.beginTick();
+    applyOutput(
+      a,
+      out([
+        spawn(5),
+        {
+          tag: 'seated-move',
+          val: {
+            entity: 5,
+            move: 'kick',
+            side: 'right',
+            rate: 1,
+            hands: 'hold',
+            hold: false,
+            target: { x: 1, y: 2, z: 3.5 },
+          },
+        },
+        { tag: 'seated-target', val: { entity: 5, target: { x: 1, y: 2, z: 3.4 } } },
+        { tag: 'stop-seated-move', val: 5 },
+      ]),
+    );
+    expect(asked).toEqual(['move 5 kick right hold 1 1,2,3.5', 'target 5 1,2,3.4', 'stop 5']);
+    a.applyBodyRows(new Float32Array(0), 0);
+    const moments = a.events
+      .filter((e) => e.tag === 'motion-event')
+      .map((e) => JSON.stringify(e.val));
+    expect(moments).toEqual([
+      '{"entity":5,"kind":"contact","name":"kick","reason":"out-of-range","limb":3,"object":-1,"point":{"x":1,"y":2,"z":3},"velocity":{"x":4,"y":0,"z":0},"facing":1.5,"amount":0.2}',
+    ]);
+  });
+
   it('snapshot is JSON with plain arrays', () => {
     const a = createServerAdapter(fakePhysics());
     a.beginTick();

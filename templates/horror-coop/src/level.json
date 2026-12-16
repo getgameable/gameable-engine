@@ -1,0 +1,294 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "playerStart",
+      "position": [0, 1.15, 9],
+      "class": "PlayerStart"
+    },
+    {
+      "name": "mode",
+      "position": [0, 0, 0],
+      "class": "Expedition"
+    },
+    {
+      "name": "cargo",
+      "position": [0, 0, 0],
+      "class": "Cargo"
+    },
+    {
+      "name": "noise",
+      "position": [0, 1.15, -8],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "nav",
+      "position": [0, 0, 0],
+      "class": "NavigationBounds",
+      "props": {
+        "halfExtents": [11, 3, 11],
+        "cellSize": 1
+      }
+    },
+    {
+      "name": "mate1",
+      "position": [-1.5, 1.15, 8],
+      "class": "Salvager",
+      "props": {
+        "character": "char.enemy"
+      }
+    },
+    {
+      "name": "mate2",
+      "position": [1.5, 1.15, 8],
+      "class": "Salvager",
+      "props": {
+        "character": "char.enemy"
+      }
+    },
+    {
+      "name": "mateAI1",
+      "position": [0, 0, 0],
+      "class": "AIController",
+      "props": {
+        "possessOnSpawn": "mate1",
+        "moveSpeed": 3.6
+      }
+    },
+    {
+      "name": "mateAI2",
+      "position": [0, 0, 0],
+      "class": "AIController",
+      "props": {
+        "possessOnSpawn": "mate2",
+        "moveSpeed": 3.6
+      }
+    },
+    {
+      "name": "listener",
+      "position": [8, 1.15, -9],
+      "class": "Listener",
+      "props": {
+        "character": "char.enemy"
+      }
+    },
+    {
+      "name": "monsterAI",
+      "position": [0, 0, 0],
+      "class": "AIController",
+      "props": {
+        "possessOnSpawn": "listener",
+        "moveSpeed": 2.4
+      }
+    },
+    {
+      "name": "patrol1",
+      "position": [8, 1.15, -9],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "patrol2",
+      "position": [-8, 1.15, -8],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "patrol3",
+      "position": [7, 1.15, 0],
+      "class": "TargetPoint"
+    },
+    {
+      "name": "breaker",
+      "position": [-3, 1.15, 2],
+      "class": "Lever",
+      "props": {
+        "facingDegrees": 180,
+        "prompt": "E: archive breaker"
+      }
+    },
+    {
+      "name": "archiveDoor",
+      "position": [0, 1.4, -3],
+      "class": "SlidingDoor",
+      "props": {
+        "width": 3,
+        "height": 2.8,
+        "toggledBy": "signal",
+        "opensWhen": ["breaker"],
+        "look": "metal"
+      }
+    },
+    {
+      "name": "entryDoor",
+      "position": [0, 1.4, 4],
+      "class": "HingedDoor",
+      "props": {
+        "width": 3,
+        "height": 2.8,
+        "facingDegrees": 180,
+        "look": "metal"
+      }
+    },
+    {
+      "name": "locker",
+      "position": [-5, 1.15, 1],
+      "class": "Locker"
+    },
+    {
+      "name": "baySign",
+      "position": [0, 2.5, 9],
+      "class": "WorldText",
+      "props": {
+        "text": "ENTRY BAY \u00b7 X TO EXTRACT"
+      }
+    },
+    {
+      "name": "loot0",
+      "position": [-2, 1.15, 1],
+      "class": "Salvage",
+      "props": {
+        "item": "relay",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot1",
+      "position": [2, 1.15, 0],
+      "class": "Salvage",
+      "props": {
+        "item": "spool",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot2",
+      "position": [-4, 1.15, -1],
+      "class": "Salvage",
+      "props": {
+        "item": "relay",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot3",
+      "position": [-3, 1.15, -7],
+      "class": "Salvage",
+      "props": {
+        "item": "core",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot4",
+      "position": [3, 1.15, -8],
+      "class": "Salvage",
+      "props": {
+        "item": "core",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot5",
+      "position": [6, 1.15, -6],
+      "class": "Salvage",
+      "props": {
+        "item": "spool",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "loot6",
+      "position": [-7, 1.15, -7],
+      "class": "Salvage",
+      "props": {
+        "item": "core",
+        "bob": 0,
+        "spin": 30
+      }
+    },
+    {
+      "name": "wall-6.75_4",
+      "position": [-6.75, 1.5, 4],
+      "class": "MeshActor",
+      "props": {
+        "collision": "block",
+        "halfExtents": [5.25, 1.5, 0.15],
+        "asset": "prop.partition",
+        "scale": [10.5, 3, 0.3]
+      }
+    },
+    {
+      "name": "wall6.75_4",
+      "position": [6.75, 1.5, 4],
+      "class": "MeshActor",
+      "props": {
+        "collision": "block",
+        "halfExtents": [5.25, 1.5, 0.15],
+        "asset": "prop.partition",
+        "scale": [10.5, 3, 0.3]
+      }
+    },
+    {
+      "name": "wall-6.75_-3",
+      "position": [-6.75, 1.5, -3],
+      "class": "MeshActor",
+      "props": {
+        "collision": "block",
+        "halfExtents": [5.25, 1.5, 0.15],
+        "asset": "prop.partition",
+        "scale": [10.5, 3, 0.3]
+      }
+    },
+    {
+      "name": "wall6.75_-3",
+      "position": [6.75, 1.5, -3],
+      "class": "MeshActor",
+      "props": {
+        "collision": "block",
+        "halfExtents": [5.25, 1.5, 0.15],
+        "asset": "prop.partition",
+        "scale": [10.5, 3, 0.3]
+      }
+    },
+    {
+      "name": "Receiving",
+      "position": [0, 2.5, 6],
+      "class": "WorldText",
+      "props": {
+        "text": "Receiving"
+      }
+    },
+    {
+      "name": "Sorting",
+      "position": [0, 2.5, 1],
+      "class": "WorldText",
+      "props": {
+        "text": "Sorting"
+      }
+    },
+    {
+      "name": "Archive",
+      "position": [0, 2.5, -7],
+      "class": "WorldText",
+      "props": {
+        "text": "Archive"
+      }
+    },
+    {
+      "class": "MeshActor",
+      "name": "lockerShell",
+      "position": [-5, 1.25, 1],
+      "props": {
+        "asset": "prop.partition",
+        "scale": [1, 2.5, 1],
+        "collision": "block",
+        "halfExtents": [0.5, 1.25, 0.5]
+      }
+    }
+  ]
+}

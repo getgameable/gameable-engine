@@ -22,8 +22,6 @@
 // (partFrameFit.ts) and `neutralResidual` reports what it achieved: maxDisagreement
 // compares corners only against each other, so it reads ~0 even when every vertex is in
 // the wrong frame entirely.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/partBranchVertices.js @ cdd63b10
 
 import { Matrix4, Vector3 } from 'three/webgpu';
 import type { SkinnedMesh } from 'three/webgpu';

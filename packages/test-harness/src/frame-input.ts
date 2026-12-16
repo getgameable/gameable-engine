@@ -40,6 +40,7 @@ export interface FrameInputOverrides {
   input?: MutableInputState;
   /** Packed body rows, stride 15. */
   bodies?: Float32Array;
+  vehicles?: Float32Array;
   /** Reported contacts. */
   contacts?: readonly Contact[];
   /** Host-side events. */
@@ -108,6 +109,7 @@ export function createFrameInput(overrides: FrameInputOverrides = {}): HostFrame
     elapsed: overrides.elapsed ?? Number(frame) * dt,
     input: overrides.input ?? createInputState(),
     bodies: overrides.bodies ?? new Float32Array(0),
+    vehicles: overrides.vehicles ?? new Float32Array(0),
     contacts: overrides.contacts ?? [],
     events: overrides.events ?? [],
     players: overrides.players ?? [],

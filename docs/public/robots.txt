@@ -1,0 +1,5 @@
+# The Gameable Engine documentation. Every crawler may read every page; the sitemap lists them.
+User-agent: *
+Allow: /
+
+Sitemap: https://engine.gameable.com/sitemap.xml

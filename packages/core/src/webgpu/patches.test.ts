@@ -138,6 +138,38 @@ describe('initWebGPUPatches', () => {
     expect(lastLimits().maxStorageBuffersPerShaderStage).toBe(10);
   });
 
+  it('asks for the adapter’s largest storage binding and buffer, never less than the caller', async () => {
+    const target = freshPrototype();
+    initWebGPUPatches({ target });
+    const adapter = new FakeAdapter(64);
+    Object.setPrototypeOf(adapter, target);
+    adapter.limits = {
+      maxStorageBuffersPerShaderStage: 64,
+      maxStorageBufferBindingSize: 2147483644,
+      maxBufferSize: 4294967296,
+    } as FakeAdapter['limits'];
+
+    await adapter.requestDevice({ requiredLimits: { maxBufferSize: 8589934592 } });
+
+    expect(lastLimits().maxStorageBufferBindingSize).toBe(2147483644);
+    expect(lastLimits().maxBufferSize).toBe(8589934592);
+  });
+
+  it('keeps WebGPU’s default buffer limits when asked to', async () => {
+    const target = freshPrototype();
+    initWebGPUPatches({ target, largeBuffers: false });
+    const adapter = new FakeAdapter(64);
+    Object.setPrototypeOf(adapter, target);
+    adapter.limits = {
+      maxStorageBuffersPerShaderStage: 64,
+      maxStorageBufferBindingSize: 2147483644,
+    } as FakeAdapter['limits'];
+
+    await adapter.requestDevice();
+
+    expect(lastLimits().maxStorageBufferBindingSize).toBeUndefined();
+  });
+
   it('leaves requiredFeatures alone by default', async () => {
     const target = freshPrototype();
     initWebGPUPatches({ target });

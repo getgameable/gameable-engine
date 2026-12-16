@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { PlayerRowFlag } from '../protocol/constants.js';
+import { PlayerRowFlag, RowFlag } from '../protocol/constants.js';
 import { PredictPage, TruthServer } from './scriptedAuthority.js';
 
 /** Steps between a seq and its trailer reaching the page. */
@@ -64,6 +64,12 @@ describe('reconciliation', () => {
   it('an honest server: no correction, and the page draws what the server will say', async () => {
     const { drawn, truth, page: p } = await run({ walkFrom: 20, steps: 100 });
     expect(p.net.stats.corrections).toBe(0);
+    const placements = p.adapter.rows.filter(
+      (row) => row.entity === p.net.localEntity && (row.flags & RowFlag.POSITION) !== 0,
+    );
+    // Only the first placement snaps; each predicted tick remains interpolatable.
+    expect(placements.filter((row) => (row.flags & RowFlag.TELEPORT) !== 0)).toHaveLength(1);
+    expect(placements.at(-1)?.flags).toBe(RowFlag.POSITION);
     // Drawn from the first trailer on: seq 1's, pushed after step LAG + 1, read at the next.
     expect(Number.isNaN(drawn.get(LAG + 1)?.[0])).toBe(true);
     for (let seq = LAG + 2; seq <= 100; seq += 1) {
@@ -86,6 +92,15 @@ describe('reconciliation', () => {
       steps: 120,
     });
     expect(p.net.stats.corrections).toBe(1);
+    // Ordinary reconciliation preserves rendering between fixed ticks.
+    expect(
+      p.adapter.rows.filter(
+        (row) =>
+          row.entity === p.net.localEntity &&
+          (row.flags & (RowFlag.POSITION | RowFlag.TELEPORT)) ===
+            (RowFlag.POSITION | RowFlag.TELEPORT),
+      ),
+    ).toHaveLength(1);
     // Before the trailer for seq 50 arrived, the page drew its own prediction.
     expect(gap(drawn.get(55) ?? [], truth.truths.get(55)?.position ?? [])).toBeCloseTo(0.1, 4);
     // From then on it draws the reference run: the server's own world.
@@ -112,6 +127,14 @@ describe('reconciliation', () => {
       PlayerRowFlag.TELEPORT | (truth.truths.get(50)?.flags ?? 0),
     );
     expect(p.net.stats.corrections).toBe(0);
+    expect(
+      p.adapter.rows.filter(
+        (row) =>
+          row.entity === p.net.localEntity &&
+          (row.flags & (RowFlag.POSITION | RowFlag.TELEPORT)) ===
+            (RowFlag.POSITION | RowFlag.TELEPORT),
+      ),
+    ).toHaveLength(2);
     for (let seq = 50 + LAG + 1; seq <= 140; seq += 1) {
       expect(gap(drawn.get(seq) ?? [], truth.truths.get(seq)?.position ?? [])).toBeLessThan(1e-4);
     }

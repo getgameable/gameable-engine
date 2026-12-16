@@ -82,11 +82,30 @@ describe('Room: seats', () => {
     expect(room.players).toHaveLength(2);
   });
 
-  it('refuses another protocol version', () => {
+  it.each([false, true])('refuses an old protocol on join or resume (resume: %s)', (resume) => {
     const { room, ports } = setup();
-    room.handle('a', JSON.stringify({ t: 'hello', v: 0, room: 'ABCD', name: 'A' }));
-    expect(ports.texts('a')[0]).toMatchObject({ t: 'error', code: 'version' });
-    expect(room.players).toEqual([]);
+    let seat: { id: number; secret: string } | undefined;
+    if (resume) {
+      room.handle('held', hello('A'));
+      const welcome = ports.texts('held')[0];
+      if (welcome.t !== 'welcome') throw new Error('no welcome');
+      seat = { id: welcome.player, secret: welcome.secret };
+      room.disconnect('held');
+    }
+    room.handle(
+      'a',
+      JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION - 1, room: 'ABCD', name: 'A', seat }),
+    );
+    expect(ports.texts('a')).toEqual([
+      {
+        t: 'error',
+        code: 'version',
+        detail: 'This game was updated. Reload the page to play.',
+      },
+    ]);
+    expect(ports.dropped).toContainEqual(['a', 'version']);
+    expect(room.players).toHaveLength(resume ? 1 : 0);
+    if (resume) expect(room.players[0].connected).toBe(false);
   });
 
   it('tells the others when someone joins', () => {

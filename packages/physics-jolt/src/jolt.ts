@@ -63,7 +63,9 @@ function defaultWasmUrl(): string {
  * The module is a process-wide singleton: every call returns the same promise,
  * so registering two physics worlds costs one wasm instantiation. Passing a
  * different `wasmUrl` after the singleton exists is a bug and throws rather
- * than silently loading a second copy of the engine.
+ * than silently loading a second copy of the engine. A call that names no
+ * `wasmUrl` after the singleton exists is how a package that only needs the
+ * module (to build a shape) gets it: it returns the one already loaded.
  *
  * @param options Where to fetch the wasm binary from.
  * @returns The initialised Jolt module.
@@ -79,6 +81,7 @@ function defaultWasmUrl(): string {
  * ```
  */
 export function loadJolt(options: LoadJoltOptions = {}): Promise<JoltModule> {
+  if (pending !== null && options.wasmUrl === undefined) return pending;
   const url = options.wasmUrl ?? defaultWasmUrl();
   if (pending !== null) {
     if (pendingUrl !== url) {
@@ -90,7 +93,17 @@ export function loadJolt(options: LoadJoltOptions = {}): Promise<JoltModule> {
     return pending;
   }
   pendingUrl = url;
-  pending = initJolt({ locateFile: () => url });
+  const attempt: Promise<JoltModule> = initJolt({ locateFile: () => url }).catch(
+    (error: unknown) => {
+      // A failed load must not poison the singleton: let a later call retry.
+      if (pending === attempt) {
+        pending = null;
+        pendingUrl = null;
+      }
+      throw error;
+    },
+  );
+  pending = attempt;
   return pending;
 }
 

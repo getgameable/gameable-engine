@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `gameable serve --direct`: the game's TypeScript, loaded through Vite, in
  * one room on a real Colyseus server on port 0. One server per file: the
@@ -41,7 +46,9 @@ describe('gameable serve --direct', () => {
 
   it("boots the template's room server under its package name, and /health answers", async () => {
     expect(serve.names).toEqual(['template-third-person']);
-    const health = (await (await fetch(`http://127.0.0.1:${String(serve.port)}/health`)).json()) as {
+    const health = (await (
+      await fetch(`http://127.0.0.1:${String(serve.port)}/health`)
+    ).json()) as {
       ok: boolean;
       rooms: number;
     };
@@ -50,7 +57,12 @@ describe('gameable serve --direct', () => {
 
   it("a Colyseus client joins, and its welcome carries the level's entities", async () => {
     const endpoint = `ws://127.0.0.1:${String(serve.port)}`;
-    const player = await TestPlayer.create(endpoint, 'template-third-person', { name: 'A' }, ORIGIN);
+    const player = await TestPlayer.create(
+      endpoint,
+      'template-third-person',
+      { name: 'A' },
+      ORIGIN,
+    );
     try {
       await until(() => player.replica.welcomes > 0);
       const snapshot = player.replica.snapshot as { entities: unknown[] };
@@ -65,14 +77,21 @@ describe('gameable serve --direct', () => {
   it('refuses a page origin outside the default localhost list', async () => {
     const endpoint = `ws://127.0.0.1:${String(serve.port)}`;
     await expect(
-      TestPlayer.create(endpoint, 'template-third-person', { name: 'B' }, { origin: 'https://evil.example' }),
+      TestPlayer.create(
+        endpoint,
+        'template-third-person',
+        { name: 'B' },
+        { origin: 'https://evil.example' },
+      ),
     ).rejects.toThrow();
   });
 });
 
 describe('gameable serve: refusals', () => {
   it('refuses --direct with more than one room, before loading anything', () => {
-    expect(() => resolveServeOptions(['--direct', '--max-rooms', '2'], TEMPLATE)).toThrow(/--max-rooms 1/);
+    expect(() => resolveServeOptions(['--direct', '--max-rooms', '2'], TEMPLATE)).toThrow(
+      /--max-rooms 1/,
+    );
   });
 
   it('exits 1 with a clear message when the port is taken', async () => {

@@ -15,7 +15,7 @@
 //   test/fixtures/gnm/myra-200.aosrig       tools/gnm_pack.py --subset 200
 //   test/fixtures/gnm/reference_frames.npz  tools/gnm_reference.py --subset 200
 //
-// Both derive from F:/work/aos/aosRig/assets/myra/{myra.head.npz, myra.aosrig.*}.
+// Both derive from the aosRig checkout's assets/myra/{myra.head.npz, myra.aosrig.*}.
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

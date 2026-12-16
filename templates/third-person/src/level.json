@@ -1,0 +1,98 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "actors": [
+    {
+      "name": "adventure",
+      "position": [0, 0, 0],
+      "class": "Adventure",
+      "tags": ["arena"]
+    },
+    {
+      "name": "playerStart",
+      "position": [0, 1.15, 9],
+      "class": "PlayerStart",
+      "tags": ["arena"]
+    },
+    {
+      "name": "guide",
+      "position": [2.5, 1.05, 4],
+      "yaw": -26.562,
+      "class": "Npc",
+      "tags": ["arena"],
+      "props": {
+        "script": "guide"
+      }
+    },
+    {
+      "name": "wanderer",
+      "position": [-7, 1.05, -4],
+      "yaw": 60.257,
+      "class": "Npc",
+      "tags": ["arena"],
+      "props": {
+        "script": "wanderer"
+      }
+    },
+    {
+      "name": "keyChest",
+      "position": [0, 0.28, 0],
+      "class": "Chest",
+      "tags": ["arena"],
+      "props": {
+        "holdsKey": true,
+        "keySpot": "keyDrop"
+      }
+    },
+    {
+      "name": "emptyChest",
+      "position": [-8.5, 0.28, -8.5],
+      "yaw": -135,
+      "class": "Chest",
+      "tags": ["arena"]
+    },
+    {
+      "name": "exit",
+      "position": [0, 1.2, -10.5],
+      "class": "Door",
+      "tags": ["arena"],
+      "props": {
+        "lockedBy": "key",
+        "openOffset": [2.4, 0, 0],
+        "seconds": 1.5,
+        "once": false
+      }
+    },
+    {
+      "name": "keyDrop",
+      "position": [0, 0.78, 0],
+      "class": "TargetPoint",
+      "tags": ["arena"]
+    },
+    {
+      "name": "key",
+      "position": [0, -10, 0],
+      "class": "Key",
+      "tags": ["arena"],
+      "props": {
+        "enabled": false
+      }
+    },
+    {
+      "name": "exitSign",
+      "position": [0, 2.7, -10.5],
+      "class": "MeshActor",
+      "tags": ["arena"],
+      "props": {
+        "scale": [0.3, 0.08, 0.08],
+        "tint": [0.3, 0.34, 0.42]
+      }
+    },
+    {
+      "class": "TargetPoint",
+      "name": "exitOpen",
+      "position": [2.4, 1.2, -10.5],
+      "tags": ["arena"]
+    }
+  ]
+}

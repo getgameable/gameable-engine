@@ -1,6 +1,6 @@
 {
   "name": "@gameable/cli",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The gameable command line: dev, build, serve, doctor, docs.",
@@ -11,33 +11,46 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./guest-build": {
+      "gameable-source": "./src/lib/guestBuild.ts",
+      "types": "./dist/lib/guestBuild.d.ts",
+      "import": "./dist/lib/guestBuild.js"
+    }
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsdown",
     "sync:wit": "node scripts/sync-wit.mjs",
     "check:wit": "node scripts/sync-wit.mjs --check",
-    "prepack": "tsdown && node scripts/sync-wit.mjs",
-    "postpack": "node scripts/sync-wit.mjs --clean"
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore",
+    "prepare": "tsdown -c tsdown.prepare.config.ts && node scripts/sync-wit.mjs"
   },
   "dependencies": {
-    "@gameable/assets": "0.0.0",
-    "@gameable/net": "0.0.0",
-    "@gameable/rooms": "0.0.0",
-    "@gameable/sdk": "0.0.0",
-    "@gameable/wasm-host": "0.0.0",
+    "@gameable/assets": "0.2.0",
+    "@gameable/net": "0.2.0",
+    "@gameable/rooms": "0.2.0",
+    "@gameable/sdk": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
     "@bytecodealliance/jco": "1.33.0",
-    "componentize-qjs": "0.4.4"
+    "componentize-qjs": "0.4.4",
+    "@gameable/bundle": "0.2.0",
+    "@gameable/presentation": "0.2.0"
   },
   "optionalDependencies": {
-    "@gameable/test-harness": "0.0.0",
+    "@gameable/test-harness": "0.2.0",
     "binaryen": "130.0.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
+  },
+  "bin": {
+    "gameable": "./dist/bin.js"
   }
 }

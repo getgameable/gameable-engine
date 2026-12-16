@@ -1,0 +1,29 @@
+{
+  "owned": [
+    "src/cameraPose.ts",
+    "src/code.ts",
+    "src/drawnFace.ts",
+    "src/instance.ts",
+    "src/look.ts",
+    "src/main.ts",
+    "src/panorama.ts",
+    "src/placeLoad.ts",
+    "src/shown.ts",
+    "src/startPackage.ts",
+    "src/thingFraming.ts",
+    "src/turns.ts",
+    "src/ui.ts",
+    "src/wait/bytes.ts",
+    "src/wait/cloud.ts",
+    "src/wait/drawer.ts",
+    "src/wait/first.ts",
+    "src/wait/numbers.ts",
+    "src/wait/page.ts",
+    "src/wait/ring.ts",
+    "src/wait/shader.ts",
+    "src/wait/state.ts",
+    "src/xr.ts",
+    "src/xrTest.ts"
+  ],
+  "retired": ["src/blink.ts", "src/features.ts", "src/thing.ts"]
+}

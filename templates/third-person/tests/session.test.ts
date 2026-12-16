@@ -91,6 +91,7 @@ describe('the template with features.multiplayer', () => {
   it("joins under the package's name without its scope", () => {
     // The package's own name, not a literal: a scaffolded game is renamed to its directory.
     expect(GAME_NAME).toBe(packageName.replace(/^@[^/]+\//, ''));
+    expect(GAME_NAME).not.toContain('/');
   });
 });
 

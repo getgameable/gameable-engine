@@ -1,6 +1,6 @@
 {
   "name": "@gameable/test-harness",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Mock host, record/replay, determinism and parity helpers for guest modules.",
@@ -10,16 +10,26 @@
       "gameable-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./node": {
+      "gameable-source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
     }
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "dependencies": {
-    "@gameable/sdk": "0.0.0"
+    "@gameable/sdk": "0.2.0",
+    "esbuild": "0.28.2"
   }
 }

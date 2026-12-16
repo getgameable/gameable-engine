@@ -50,4 +50,3 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   verts[o + 2u] = m.z + p.offset.z + cz;
 }
 
-// Ported from aos-threejs-poc/src/ogs/inference/wgsl/vert_transform.wgsl @ cdd63b10

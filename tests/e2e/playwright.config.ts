@@ -57,23 +57,11 @@ export const FPS_BASE_URL = `http://localhost:${String(FPS_PORT)}`;
  */
 const THIRD_PERSON_PORT = 4181;
 
+/** Where the trivia example previews. */
+export const TRIVIA_BASE_URL = 'http://localhost:4182';
+
 /** Where `third-person.spec.ts` points the browser. Its own server, its own origin. */
 export const THIRD_PERSON_BASE_URL = `http://localhost:${String(THIRD_PERSON_PORT)}`;
-
-/** Port the mystery kit previews on. Matches `templates/mystery/vite.config.ts`. */
-const MYSTERY_PORT = 4192;
-
-/** Where `mystery.spec.ts` points both of its pages. */
-export const MYSTERY_BASE_URL = `http://localhost:${String(MYSTERY_PORT)}`;
-
-/**
- * Port `gameable serve --direct` runs the mystery room server on: not the
- * default 8790, so a dev's own room server can stay up beside the suite.
- */
-const MYSTERY_ROOMS_PORT = 8792;
-
-/** The room server the mystery pages join, passed as `?rooms=` (allowed on a local page). */
-export const MYSTERY_ROOMS_URL = `http://127.0.0.1:${String(MYSTERY_ROOMS_PORT)}`;
 
 /**
  * Which sandbox the FPS template is built with for this run.
@@ -101,12 +89,6 @@ const THIRD_PERSON_BUILD =
   TEMPLATE_MODE === 'wasm'
     ? 'npm run build -w templates/third-person'
     : 'npm run build:direct -w templates/third-person';
-
-/** How the mystery example is built before it is previewed. */
-const MYSTERY_BUILD =
-  TEMPLATE_MODE === 'wasm'
-    ? 'npm run build -w templates/mystery'
-    : 'npm run build:direct -w templates/mystery';
 
 /**
  * The flags that get a real WebGPU adapter in headless Chromium.
@@ -151,7 +133,7 @@ export default defineConfig({
     {
       name: 'gpu',
       // Project selection is by file: the WebGL cases live in their own spec.
-      testMatch: /(splat-viewer|fps|third-person|character-showcase|mystery)\.spec\.ts/,
+      testMatch: /(splat-viewer|fps|third-person|character-showcase|playtest|trivia)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         viewport: { width: 800, height: 600 },
@@ -174,6 +156,15 @@ export default defineConfig({
   ],
 
   webServer: [
+    {
+      command: `${TEMPLATE_MODE === 'wasm' ? 'npm run build' : 'npm run build:direct'} -w examples/trivia && npm run preview -w examples/trivia`,
+      cwd: REPO_ROOT,
+      url: TRIVIA_BASE_URL,
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+      stdout: 'pipe',
+      stderr: 'pipe',
+    },
     {
       // Built, not dev-served: this is what a player downloads, and the dev server's module
       // graph hides bundling mistakes. `prebuild` regenerates the synthetic model, so a clean
@@ -222,28 +213,6 @@ export default defineConfig({
       url: THIRD_PERSON_BASE_URL,
       reuseExistingServer: !process.env.CI,
       timeout: 300_000,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
-    {
-      // The mystery page: the client every tab runs, built like the templates.
-      command: `${MYSTERY_BUILD} && npm run preview -w templates/mystery`,
-      cwd: REPO_ROOT,
-      url: MYSTERY_BASE_URL,
-      reuseExistingServer: !process.env.CI,
-      timeout: 300_000,
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
-    {
-      // The mystery room server: `src/game.ts` as-is, one room. `npx gameable`
-      // runs the CLI's built `dist/`, so the CLI is built first; `serve` takes
-      // the game from its working directory.
-      command: `npm run build -w packages/cli && cd templates/mystery && npx gameable serve --direct --port ${String(MYSTERY_ROOMS_PORT)}`,
-      cwd: REPO_ROOT,
-      url: `${MYSTERY_ROOMS_URL}/health`,
-      reuseExistingServer: !process.env.CI,
-      timeout: 180_000,
       stdout: 'pipe',
       stderr: 'pipe',
     },

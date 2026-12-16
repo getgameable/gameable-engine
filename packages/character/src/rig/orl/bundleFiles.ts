@@ -8,8 +8,6 @@
 //
 // (`vendor/riglogic.wasm` is the other half and is the opposite: identity-
 // INDEPENDENT code that ships with the engine. No baked rig is ever committed.)
-//
-// Ported from aos-threejs-poc/src/lib/orl/bundleFiles.js @ cdd63b10
 
 /**
  * Members inside the pack, in the deformer's expected key order.

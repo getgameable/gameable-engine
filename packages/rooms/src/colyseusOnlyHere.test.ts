@@ -97,7 +97,7 @@ describe('Colyseus stays inside @gameable/rooms', () => {
       .filter((file) => COLYSEUS.test(readFileSync(file, 'utf8')))
       .map((file) => relative(ROOT, file));
     expect(offenders).toEqual([]);
-  });
+  }, 30_000); // reads every source file of the repository: 1.6 to 2.8 s alone, over 5 s under load
 
   it('the root and server entries load no three', async () => {
     const root = await import('./index.js');

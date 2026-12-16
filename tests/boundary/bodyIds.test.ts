@@ -67,6 +67,7 @@ describe.skipIf(!BOUNDARY_ENABLED)('body ids, direct and wasm', () => {
         guest: {
           guestModuleUrl: pathToFileURL(guestEntry).href,
           getCoreModule: async (path) => WebAssembly.compile(await readFile(`${guestDir}/${path}`)),
+          getCoreBytes: async (path) => new Uint8Array(await readFile(`${guestDir}/${path}`)),
         },
         maxPlayers: 1,
         seed: 7,

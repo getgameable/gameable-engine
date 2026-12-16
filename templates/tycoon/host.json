@@ -1,0 +1,4 @@
+{
+  "owned": ["src/instance.ts", "src/main.ts", "src/session.ts", "src/solo.ts"],
+  "retired": ["src/sandbox.ts"]
+}

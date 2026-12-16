@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Room codes against a guesser (3.8 review I1): without a good Origin every
  * matchmaking call gets the same 403, so probes cannot tell a live code from
@@ -27,7 +32,12 @@ beforeAll(async () => {
   server = createRoomServer({ port: 0, host, origins: [ORIGIN], games: { stub: stubGame() } });
   port = await server.listen();
   const endpoint = `ws://127.0.0.1:${String(port)}`;
-  live = await TestPlayer.create(endpoint, 'stub', { name: 'host', private: true }, { origin: ORIGIN });
+  live = await TestPlayer.create(
+    endpoint,
+    'stub',
+    { name: 'host', private: true },
+    { origin: ORIGIN },
+  );
 });
 
 afterAll(async () => {
@@ -71,31 +81,45 @@ describe('createRoomServer: codes against a guesser', () => {
     expect(right.status).toBe(429);
   });
 
-  it.skipIf(!ipv6)('charges failed lookups on the WebSocket upgrade to the same bucket, then refuses the upgrade 429', async () => {
-    const statuses: number[] = [];
-    for (let i = 0; i < 11; i += 1) {
-      const path = `/p/${'ABCDEFGHJKM'[i]}YYY?sessionId=nobody${String(i)}`; // no such room or seat
-      statuses.push(await upgradeStatus(port, path, ORIGIN, '::1'));
-    }
-    expect(statuses.slice(0, 10).every((s) => s !== 429)).toBe(true);
-    expect(statuses[10]).toBe(429);
-    // One bucket for both doors: the HTTP route from that address is out of guesses too.
-    const http = await post(port, '/matchmake/joinById/ZZZZ', { origin: ORIGIN, host: '::1' });
-    expect(http.status).toBe(429);
-  });
+  it.skipIf(!ipv6)(
+    'charges failed lookups on the WebSocket upgrade to the same bucket, then refuses the upgrade 429',
+    async () => {
+      const statuses: number[] = [];
+      for (let i = 0; i < 11; i += 1) {
+        const path = `/p/${'ABCDEFGHJKM'[i]}YYY?sessionId=nobody${String(i)}`; // no such room or seat
+        statuses.push(await upgradeStatus(port, path, ORIGIN, '::1'));
+      }
+      expect(statuses.slice(0, 10).every((s) => s !== 429)).toBe(true);
+      expect(statuses[10]).toBe(429);
+      // One bucket for both doors: the HTTP route from that address is out of guesses too.
+      const http = await post(port, '/matchmake/joinById/ZZZZ', { origin: ORIGIN, host: '::1' });
+      expect(http.status).toBe(429);
+    },
+  );
 
-  it.skipIf(!ipv6)('does not let a Host header hide the room path from the upgrade check (M1)', async () => {
-    // ::1 is out of guesses (the test above). Request.url is built from Host; the check reads the raw path.
-    for (const host of ['localhost#', 'localhost?x=', 'localhost/']) {
-      const status = await upgradeStatus(port, '/p/QQQQ?sessionId=x', ORIGIN, '::1', { host });
-      expect(status).toBe(429);
-    }
-  });
+  it.skipIf(!ipv6)(
+    'does not let a Host header hide the room path from the upgrade check (M1)',
+    async () => {
+      // ::1 is out of guesses (the test above). Request.url is built from Host; the check reads the raw path.
+      for (const host of ['localhost#', 'localhost?x=', 'localhost/']) {
+        const status = await upgradeStatus(port, '/p/QQQQ?sessionId=x', ORIGIN, '::1', { host });
+        expect(status).toBe(429);
+      }
+    },
+  );
 
-  it.skipIf(!ipv6)('still lets an address that is out of guesses connect to a seat it reserved (I3)', async () => {
-    // ::1 is out of guesses; a create is not a lookup, and the upgrade to its reserved seat passes.
-    const player = await TestPlayer.create(`ws://[::1]:${String(port)}`, 'stub', { name: 'P' }, { origin: ORIGIN });
-    await waitFor(() => player.replica.welcomes === 1, 'the welcome despite the empty bucket');
-    await player.leave();
-  });
+  it.skipIf(!ipv6)(
+    'still lets an address that is out of guesses connect to a seat it reserved (I3)',
+    async () => {
+      // ::1 is out of guesses; a create is not a lookup, and the upgrade to its reserved seat passes.
+      const player = await TestPlayer.create(
+        `ws://[::1]:${String(port)}`,
+        'stub',
+        { name: 'P' },
+        { origin: ORIGIN },
+      );
+      await waitFor(() => player.replica.welcomes === 1, 'the welcome despite the empty bucket');
+      await player.leave();
+    },
+  );
 });

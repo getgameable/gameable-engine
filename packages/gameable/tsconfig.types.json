@@ -23,7 +23,6 @@
   "exclude": [
     "../**/*.test.ts",
     "../**/*.spec.ts",
-    "../**/testing/**",
     "../create-gameable/**",
     "../gameable/dist/**"
   ]

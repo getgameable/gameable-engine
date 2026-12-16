@@ -534,14 +534,17 @@ function probeLinkMode(cacheRoot: string): 'junction' | 'copy' {
  * @returns Absolute path to `npm-cli.js`.
  */
 export function npmCli(): string {
-  const fromExec = toPosix(
-    join(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  );
-  if (existsSync(fromExec)) return fromExec;
-  const fromLib = toPosix(
-    join(dirname(process.execPath), 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  );
-  if (existsSync(fromLib)) return fromLib;
+  const bin = dirname(process.execPath);
+  const candidates = [
+    // Windows: npm sits beside node.exe
+    join(bin, 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    // Linux and macOS: node is <prefix>/bin/node, npm is <prefix>/lib/node_modules/npm
+    join(bin, '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    join(bin, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return toPosix(resolve(candidate));
+  }
   throw new Error('could not find npm-cli.js next to the node executable');
 }
 

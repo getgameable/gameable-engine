@@ -13,8 +13,7 @@
 // change of pose, not a point, so both sides have to change frame or the rotation
 // axis comes out wrong while the translation looks plausible.
 //
-// Ported from aos-threejs-poc/src/ogs/branch/headRigidDrive.js @ cdd63b10 (the two
-// pure halves; the `?hairclip=` URL override and the standalone clip loader are
+// Only the two pure halves are here (the `?hairclip=` URL override and the standalone clip loader are
 // dropped — a game addresses assets by id).
 
 import { Matrix4 } from 'three/webgpu';

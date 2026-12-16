@@ -1,6 +1,6 @@
 {
   "name": "create-gameable",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "description": "npm create gameable — copies a template and wires up a new game.",
@@ -34,13 +34,15 @@
   "types": "./dist/index.d.ts",
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsdown",
     "sync:templates": "node scripts/sync-templates.mjs",
     "check:templates": "node scripts/sync-templates.mjs --check",
-    "prepack": "tsdown && node scripts/sync-templates.mjs",
-    "postpack": "node scripts/sync-templates.mjs --clean"
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   }
 }

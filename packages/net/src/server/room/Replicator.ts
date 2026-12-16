@@ -129,6 +129,7 @@ export class Replicator {
     const list = this.list;
     for (let i = 0; i < list.length; i += 1) {
       const view = list[i];
+      view.spawn = this.adapter.world.spawnOfPlayer(view.player);
       this.relevance.aim(view, this.adapter.perPlayer.at(view.player));
       this.diff.step(view);
       this.oneShots(view);

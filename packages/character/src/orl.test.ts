@@ -1,11 +1,8 @@
 // The ORL pack container, the deform formula, and the CSR that inverts it for the GPU.
 //
-// Ported from aos-threejs-poc/tests/unit/{orlPack,orlDeformSynthetic,orlCsr}.test.mjs
-// @ cdd63b10, along with the fixture they run on.
-//
-// THE FIXTURE IS SYNTHETIC, and that is the point. Every other ORL numeric gate in the
-// POC needed a real character's baked pack — identity data, never committed — so all of
-// them skipped in CI and the formula that four implementations have to agree on had
+// THE FIXTURE IS SYNTHETIC, and that is the point. Every ORL numeric gate used to need
+// a real character's baked pack — identity data, never committed — so all of them
+// skipped in CI and the formula that four implementations have to agree on had
 // nothing checking it on a push. `test/fixtures/orl/deform-synthetic.json` is a seeded,
 // made-up pack plus five posed cases with expected vertices, produced once by an
 // independent slow reference. It is base64 in JSON rather than a `.bin` because

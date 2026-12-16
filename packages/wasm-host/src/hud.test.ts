@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createDomHud, type HudDocument, type HudElement } from './hud';
 
@@ -34,6 +34,7 @@ class FakeElement implements HudElement {
   append(...nodes: unknown[]): void {
     for (const node of nodes) {
       const child = node as FakeElement;
+      child.remove();
       child.parent = this;
       this.children.push(child);
     }
@@ -173,4 +174,117 @@ describe('createDomHud', () => {
   it('refuses to build without a DOM', () => {
     expect(() => createDomHud({ container: new FakeElement('body') })).toThrow(/no DOM/);
   });
+});
+
+describe('HUD public promises', () => {
+  it('clear hides every model part and accepts the same payload again', () => {
+    const { hud } = makeHud();
+    const payload = JSON.stringify({
+      text: { score: 1 },
+      bars: { hp: { value: 1, max: 2 } },
+      crosshair: true,
+      message: 'Ready',
+    });
+    expect(hud.model).toBeNull();
+    hud.set(payload);
+    hud.clear();
+    expect(hud.model).toBeNull();
+    const root = hud.element as FakeElement;
+    for (const name of ['value', 'key', 'bar', 'crosshair', 'message'])
+      expect(root.find(`aos-hud__${name}`)[0].declarations.get('display')).toBe('none');
+    expect(hud.set(payload)).toBe(true);
+    expect(root.find('aos-hud__value')[0].declarations.get('display')).toBe('');
+    expect(root.find('aos-hud__bar')[0].declarations.get('display')).toBe('');
+    hud.dispose();
+  });
+
+  it.fails('draws text in the current model declaration order', () => {
+    const { hud } = makeHud();
+    try {
+      hud.set(JSON.stringify({ text: { score: 1, hp: 2 } }));
+      hud.set(JSON.stringify({ text: { hp: 3, score: 4 } }));
+      // engine promise broken: retained text rows keep their first insertion order after model reordering.
+      expect((hud.element as FakeElement).find('aos-hud__key').map((e) => e.textContent)).toEqual([
+        'hp',
+        'score',
+      ]);
+    } finally {
+      hud.dispose();
+    }
+  });
+
+  it.fails('draws bars in the current model declaration order', () => {
+    const { hud } = makeHud();
+    try {
+      hud.set(JSON.stringify({ bars: { hp: { value: 1, max: 2 }, mp: { value: 3, max: 4 } } }));
+      hud.set(JSON.stringify({ bars: { mp: { value: 2, max: 4 }, hp: { value: 2, max: 2 } } }));
+      // engine promise broken: retained bars keep their first insertion order after model reordering.
+      expect(
+        (hud.element as FakeElement).find('aos-hud__bar-label').map((e) => e.textContent),
+      ).toEqual(['mp 2/4', 'hp 2/2']);
+    } finally {
+      hud.dispose();
+    }
+  });
+});
+
+it('ignores unknown model keys and honours explicit class, document and global defaults', () => {
+  const { hud } = makeHud();
+  try {
+    const root = hud.element as FakeElement;
+    const count = root.children.length;
+    expect(hud.set(JSON.stringify({ unrelated: 'value' }))).toBe(true);
+    expect(root.children).toHaveLength(count);
+    expect(root.find('aos-hud__value')).toEqual([]);
+  } finally {
+    hud.dispose();
+  }
+  const custom = createDomHud({ document: fakeDocument, className: 'custom' });
+  expect(custom.element.className).toBe('custom');
+  custom.dispose();
+});
+
+it('uses the global document and body when DOM overrides are absent', () => {
+  const body = new FakeElement('body');
+  vi.stubGlobal('document', { ...fakeDocument, body });
+  try {
+    const hud = createDomHud();
+    expect(body.children).toEqual([hud.element]);
+    expect(hud.element.className).toBe('aos-hud');
+    hud.dispose();
+    expect(body.children).toEqual([]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('does not parse or write DOM for unchanged HUD payloads and reuses bars', () => {
+  const { hud } = makeHud();
+  const first = JSON.stringify({ bars: { hp: { value: 2, max: 4 } } });
+  hud.set(first);
+  const root = hud.element as FakeElement;
+  const bar = root.find('aos-hud__bar')[0];
+  const elements: FakeElement[] = [];
+  const walk = (element: FakeElement): void => {
+    elements.push(element);
+    element.children.forEach(walk);
+  };
+  walk(root);
+  const writes = elements.map((element) => vi.spyOn(element.style, 'setProperty'));
+  const parse = vi.spyOn(JSON, 'parse');
+  const create = vi.spyOn(fakeDocument, 'createElement');
+  try {
+    expect(hud.set(first)).toBe(false);
+    expect(hud.set(undefined)).toBe(false);
+    expect(parse).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+    expect(writes.every((write) => write.mock.calls.length === 0)).toBe(true);
+  } finally {
+    parse.mockRestore();
+    create.mockRestore();
+    for (const write of writes) write.mockRestore();
+  }
+  hud.set(JSON.stringify({ bars: { hp: { value: 1, max: 4 } } }));
+  expect(root.find('aos-hud__bar')[0]).toBe(bar);
+  hud.dispose();
 });

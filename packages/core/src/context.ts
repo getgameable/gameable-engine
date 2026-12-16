@@ -12,10 +12,18 @@ import type { PerspectiveCamera, Scene, WebGPURenderer } from 'three/webgpu';
 
 import type { EngineEventMap, Events } from './events.js';
 import { ModuleError, type EngineServices } from './module.js';
+import type { QualityTier } from './quality.js';
 import type { Time } from './time.js';
 
 /** Which three.js backend the renderer should target. */
 export type RendererBackend = 'auto' | 'webgpu' | 'webgl';
+
+/**
+ * Where the splats' points add up each frame (see `EngineRendererOptions.splatBlend`):
+ * `'characters'` (the default) and `'studio'` on the engine's splat layer, `'pass'` in the sRGB
+ * pass hooked into the scene, `'linear'` in linear light with neither.
+ */
+export type SplatBlendMode = 'characters' | 'studio' | 'pass' | 'linear';
 
 /** What the host turned out to be able to do, decided once after `renderer.init()`. */
 export interface EngineCaps {
@@ -36,6 +44,8 @@ export interface EngineCaps {
 
 /** The engine options after defaults were applied. */
 export interface EngineConfig {
+  /** Rendering quality selection. */
+  readonly quality?: QualityTier | 'auto';
   /** Simulation rate in hertz. */
   readonly fixedHz: number;
   /** Length of one fixed step, in seconds: `1 / fixedHz`. */
@@ -48,10 +58,20 @@ export interface EngineConfig {
   readonly antialias: boolean;
   /** Upper bound applied to `devicePixelRatio`. */
   readonly pixelRatioCap: number;
+  /** Whether a headset's eyes were asked for in one pass (see `EngineRendererOptions.multiview`); absent: no. */
+  readonly multiview?: boolean;
+  /** Where the splats' points add up (see `EngineRendererOptions.splatBlend`). */
+  readonly splatBlend: SplatBlendMode;
   /** Whether the debug overlay was created. */
   readonly debug: boolean;
   /** True when the host has no renderer, scene or camera (a server tick). */
   readonly headless: boolean;
+  /**
+   * Whether the engine is ready for a headset or a phone's camera view (`createEngine({ xr: true })`): the loop
+   * runs on the renderer's own clock, which a headset takes over while it shows the scene. Absent: no, and the
+   * engine runs exactly as before the headset work.
+   */
+  readonly xr?: boolean;
 }
 
 /**
@@ -79,6 +99,11 @@ export interface HostContext {
   readonly config: EngineConfig;
   /** What this host can actually do. */
   readonly caps: EngineCaps;
+  /**
+   * Last frame's time split, milliseconds, mutated in place (see `Engine.frameTiming`): measured only on an engine
+   * made with `xr: true` (a headset page's card and log read it); absent otherwise, and no clock is read for it.
+   */
+  readonly frameTiming?: { updateMs: number; renderMs: number; totalMs: number };
 
   /**
    * Publish a service under an id, so other modules can `get` it.

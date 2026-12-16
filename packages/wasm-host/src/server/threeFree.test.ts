@@ -29,7 +29,8 @@ describe('the server import graph', () => {
     expect(typeof server.createSandbox).toBe('function');
     expect(typeof server.applyOutput).toBe('function');
     expect(threeLoads.count).toBe(0);
-  });
+    // (the import graph takes a second or two alone, over five under the whole suites' parallel load)
+  }, 20_000);
 
   it('resolves features through @gameable/core/headless without loading three.js', async () => {
     const { resolveFeatures } = await import('@gameable/core/headless');

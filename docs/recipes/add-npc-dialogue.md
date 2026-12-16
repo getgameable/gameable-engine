@@ -1,5 +1,9 @@
 # Add NPC dialogue
 
+> Scripted lines with fixed choices. For a character the player talks to in their own words (an AI NPC with a
+> persona and a voice, on Convorcher), see [Talk to a character](./talk-to-a-character.md) and the
+> `llms-talking-character.txt` bundle.
+
 ## Goal
 
 A third person in the arena with a script of their own: two lines and a yes/no
@@ -62,7 +66,7 @@ change to the dialogue system.
    }
    ```
 
-4. **Put them in the level.** A point in `src/arena.ts` and an entry in the
+4. **Put them in the level.** A point in `src/level.json` and an entry in the
    `spawns` list in `src/game.ts`, lifted by `NPC_CENTRE` like the others.
 
 That is the whole recipe. Everything else is already done for you:

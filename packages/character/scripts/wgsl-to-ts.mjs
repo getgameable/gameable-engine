@@ -2,10 +2,10 @@
 /**
  * Compile every `.wgsl` under `src/` into `src/generated/<name>.wgsl.ts`.
  *
- * WHY THIS EXISTS. The POC imports shaders as `./x.wgsl?raw`, which is a Vite
+ * WHY THIS EXISTS. Shaders used to be imported as `./x.wgsl?raw`, which is a Vite
  * transform: it fails under `tsc`, under node's test runner and under `tsdown`,
- * which is exactly why the POC has to lazy-import every module that touches a
- * shader and why its shader maths cannot be unit-tested. Generating a plain
+ * which is exactly why every module that touched a shader had to be lazy-imported
+ * and why the shader maths could not be unit-tested. Generating a plain
  * TypeScript module instead makes a shader an ordinary import with no bundler
  * involvement, so `test/wgsl-syntax.test.ts` can read the shipped string.
  *

@@ -1,0 +1,19 @@
+{
+  "name": "@gameable/example-hollow-reign-xr",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Hollow Reign's hero selector for a headset and a phone's room: the four heroes life-size in a stand-in hall, Enter VR on a headset, View in your room on a phone. The game itself is untouched; its hall lives in the game's own repository.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

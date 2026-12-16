@@ -14,9 +14,13 @@ import { defineConfig } from 'vite';
  *
  * The ports are its own, so the end-to-end suite can serve this template, the
  * FPS template and the examples side by side.
+ *
+ * `talk: true` runs the talking-character relay in the dev server: every
+ * `src/<id>.story.yaml` is a character the game can talk to (recipe "Talk to
+ * a character"). With no story files, or no `GAMEABLE_API_KEY`, it does nothing.
  */
 export default defineConfig({
-  plugins: [gameable()],
+  plugins: [gameable({ talk: true })],
   server: { port: 5181 },
   preview: { port: 4181 },
 });

@@ -2,7 +2,9 @@
  * `LoopbackConnection` against a real room: the states it reports, a refusal
  * that ends it, and a leave that is never retried.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { PROTOCOL_VERSION } from '../protocol/constants.js';
 
 import { flush, tinyRoomServer, type LoopbackRoomServer } from './clientTesting.js';
 import { createLoopbackConnection } from './LoopbackConnection.js';
@@ -44,7 +46,7 @@ describe('LoopbackConnection', () => {
     expect(connection.room).toBe('SOLO'); // the code the room's welcome names
     expect(server.inbound.get('c1')?.texts[0]).toEqual({
       t: 'hello',
-      v: 1,
+      v: PROTOCOL_VERSION,
       room: 'SOLO',
       name: 'Ana',
     });
@@ -78,6 +80,42 @@ describe('LoopbackConnection', () => {
     expect(opened).toBe(1);
     first.leave();
   }, 60_000);
+
+  it.each([false, true])(
+    'stops retries after an old-version refusal (resume: %s)',
+    async (resume) => {
+      server = await tinyRoomServer();
+      const handle = server.room.handle.bind(server.room);
+      let outdated = !resume;
+      vi.spyOn(server.room, 'handle').mockImplementation((conn, data) => {
+        if (outdated && typeof data === 'string') {
+          const frame = JSON.parse(data) as { t: string; v?: number };
+          if (frame.t === 'hello') data = JSON.stringify({ ...frame, v: PROTOCOL_VERSION - 1 });
+        }
+        handle(conn, data);
+      });
+      const connect = vi.fn(server.connect);
+      const connection = createLoopbackConnection({ connect, backoff: { baseMs: 1 } });
+      const events = recorder();
+      connection.join({ name: 'Ana' }, events);
+      if (resume) {
+        await flush();
+        expect(connection.state).toBe('open');
+        outdated = true;
+        connection.reconnect('lost');
+      }
+      await flush(50);
+      expect(connection.state).toBe('closed');
+      expect(events.states.at(-1)).toEqual(['closed', 'version']);
+      expect(events.texts.map((text) => JSON.parse(text) as object)).toContainEqual({
+        t: 'error',
+        code: 'version',
+        detail: 'This game was updated. Reload the page to play.',
+      });
+      expect(connect).toHaveBeenCalledTimes(resume ? 2 : 1);
+    },
+    60_000,
+  );
 
   it('reconnect() reopens the transport and resumes the seat: a fresh welcome, same player', async () => {
     server = await tinyRoomServer();

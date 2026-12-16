@@ -84,7 +84,11 @@ export function isPlayers(value: unknown): value is PlayerSummary[] {
     Array.isArray(value) &&
     value.every(
       (p) =>
-        isObject(p) && isId(p.id) && typeof p.name === 'string' && typeof p.connected === 'boolean',
+        isObject(p) &&
+        isId(p.id) &&
+        typeof p.name === 'string' &&
+        typeof p.connected === 'boolean' &&
+        (p.look === undefined || typeof p.look === 'string'),
     )
   );
 }

@@ -1,0 +1,76 @@
+{
+  "holes": [
+    {
+      "name": "First light",
+      "par": 3,
+      "tee": [0, 3.43, -7],
+      "cup": [0, 3.43, 7],
+      "surface": "grass",
+      "waypoint": [0, 3.43, 3]
+    },
+    {
+      "name": "Sand ribbon",
+      "par": 4,
+      "tee": [14, 3.43, -7],
+      "cup": [16, 3.43, 7],
+      "surface": "sand",
+      "waypoint": [14, 3.43, 3]
+    },
+    {
+      "name": "Glass run",
+      "par": 3,
+      "tee": [28, 3.43, -7],
+      "cup": [26, 3.43, 8],
+      "surface": "ice",
+      "waypoint": [28, 3.43, 3]
+    },
+    {
+      "name": "Crossing",
+      "par": 4,
+      "tee": [42, 3.43, -7],
+      "cup": [43, 3.43, 8],
+      "surface": "grass",
+      "waypoint": [42, 3.43, 3]
+    },
+    {
+      "name": "Turning reed",
+      "par": 4,
+      "tee": [56, 3.43, -7],
+      "cup": [55, 3.43, 7],
+      "surface": "grass",
+      "waypoint": [56, 3.43, 3]
+    },
+    {
+      "name": "Little leap",
+      "par": 4,
+      "tee": [70, 3.43, -7],
+      "cup": [70, 3.43, 8],
+      "surface": "grass",
+      "waypoint": [70, 3.43, 3]
+    },
+    {
+      "name": "Open sesame",
+      "par": 4,
+      "tee": [84, 3.43, -7],
+      "cup": [84, 3.43, 7],
+      "surface": "sand",
+      "waypoint": [84, 3.43, 3]
+    },
+    {
+      "name": "Long view",
+      "par": 3,
+      "tee": [98, 3.43, -7],
+      "cup": [100, 3.43, 8],
+      "surface": "ice",
+      "waypoint": [98, 3.43, 3]
+    },
+    {
+      "name": "Home bend",
+      "par": 4,
+      "tee": [112, 3.43, -7],
+      "cup": [110, 3.43, 8],
+      "surface": "grass",
+      "waypoint": [112, 3.43, 3]
+    }
+  ]
+}

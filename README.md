@@ -3,6 +3,10 @@
 **A browser game engine where the world is a gaussian splat, the renderer is
 WebGPU, and all game logic is a WebAssembly component.**
 
+The open-source engine behind [Gameable](https://gameable.com), where a photo or a
+sentence becomes a character you can play and talk to.
+
+[Gameable](https://gameable.com) ·
 [Documentation](https://engine.gameable.com) ·
 [Play the examples](https://engine.gameable.com/play) ·
 [npm](https://www.npmjs.com/package/gameable) ·
@@ -60,12 +64,6 @@ Edit it, save, and the game hot-reloads. That is the whole loop.
 | -------------- | ---------------------------------------------------------------------------------------------- |
 | `fps`          | First-person shooter: splat arena, animated enemies, hitscan weapon, pickups, HUD              |
 | `third-person` | Third-person adventure: follow camera, locomotion states, interactables, dialogue              |
-| `brawl`        | Two to four players, a punch, a dash and a ground slam; first to three knockouts               |
-| `collect`      | Collect pets with friends: coins, eggs that hatch into pets that follow you, trading           |
-| `hangout`      | Up to twelve players on a street of houses: chat, colours, seats and cars                      |
-| `mystery`      | Three to six players, a secret "it", tag-outs, votes and chat                                  |
-| `steal`        | Grab collectibles off a conveyor and steal them from each other's bases; progress persists     |
-| `survive`      | Gather wood by day, build walls, hold the camp against creatures at night                      |
 | `visit`        | A character's own page: where it lives and how people visit, with voice and typed conversation |
 
 The multiplayer templates run in rooms on an authoritative server

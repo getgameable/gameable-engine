@@ -51,7 +51,12 @@ describe('the frozen key table', () => {
         .filter(([code]) => !code.startsWith('Mouse'))
         .map(([, index]) => index),
     );
-    expect(highestKeyboard).toBe(127); // appends start at 128
+    // Gestures occupy 128..134; named touch buttons append at 135..166.
+    expect(highestKeyboard).toBe(166);
+    expect(KEY_NAMES[128]).toBe('Tap');
+    expect(KEY_NAMES[134]).toBe('StickRight');
+    expect(KEY_NAMES[135]).toBe('TouchButton0');
+    expect(KEY_NAMES[166]).toBe('TouchButton31');
     expect(highestKeyboard).toBeLessThan(POINTER_BASE - 1);
     expect(KEY_NAMES[highestKeyboard + 1]).toBe('');
   });

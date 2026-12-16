@@ -8,9 +8,6 @@ import type { Engine } from 'gameable/core';
 import type { EngineAdapterHandle } from 'gameable/host';
 import type { CharacterBridge } from 'gameable/host/characters';
 
-/** The entity the declarative `player` block spawns on a page without multiplayer. */
-export const HERO = 1;
-
 /** Highest entity id `__AOS_TEST__.characters()` scans. This game spawns a dozen. */
 const MAX_REPORTED_ENTITY = 64;
 
@@ -85,6 +82,42 @@ export interface TestHooks {
    *   Playwright boundary.
    */
   characters(): CharacterReport[];
+  /**
+   * What the movement system is drawing for one character: the drawn body's
+   * own place and facing (they trail the entity's while a take turns, starts
+   * or stops), the take playing, and the entity's own facing beside it.
+   *
+   * @param entity Entity id; the hero by default.
+   * @returns The report, or null before the character has a movement layer.
+   */
+  motion(entity?: number): MotionReport | null;
+  /**
+   * The motion set a character moves by: its takes and the turns on the spot it marks.
+   *
+   * @param entity Entity id; the hero by default.
+   * @returns The summary, or null before the character has a movement layer.
+   */
+  motionSet(entity?: number): unknown;
+}
+
+/** One character's movement, flattened for a test. */
+export interface MotionReport {
+  /** The drawn body's world place, metres. */
+  x: number;
+  z: number;
+  /** The drawn body's facing, radians about +Y (0 faces +Z). */
+  yaw: number;
+  /** The entity's own facing, the controller's, the same way. */
+  facing: number;
+  /** The drawn body's speed over the floor this frame, m/s. */
+  speed: number;
+  /** The take playing (`''` while the body is the character's own idle), and the frame of it. */
+  take: string;
+  frame: number;
+  /** What the body is doing at that frame: `stand`, `walk`, `run`, `sprint`. */
+  gait: string;
+  /** How much faster or slower than performed the take is played. */
+  rate: number;
 }
 
 /** One live character, flattened for the end-to-end suite. */
@@ -130,21 +163,38 @@ declare global {
  * @param adapter The engine adapter, for the HUD model and the transforms.
  * @param engine The booted engine, for the camera.
  * @param characters The character bridge.
- * @param hero The entity the player controls: {@link HERO}, or the room's
+ * @param hero The entity the player controls: the solo hero, or the room's
  *   `net.localEntity` on a multiplayer page.
  * @returns Nothing.
  */
+/**
+ * The solo hero: the entity wearing `char.hero`. A PlayerStart spawns it after `init`, so it is
+ * not always entity 1.
+ *
+ * @param characters The character bridge.
+ * @returns The hero's entity, or 0 before it spawns.
+ */
+export function soloHero(characters: CharacterBridge): number {
+  for (let entity = 1; entity <= MAX_REPORTED_ENTITY; entity += 1)
+    if (characters.entryOf(entity)?.bundleId === 'char.hero') return entity;
+  return 0;
+}
+
 export function installTestHooks(
   adapter: EngineAdapterHandle,
   engine: Engine,
   characters: CharacterBridge,
-  hero: () => number = () => HERO,
+  hero?: () => number,
 ): void {
+  const playerEntity = hero ?? (() => soloHero(characters));
+
   /** Give up on a `tick` that the loop can never satisfy, in milliseconds. */
   const TICK_TIMEOUT_MS = 30_000;
 
   /** Reused read-back buffer for `hero()`. */
   const position = new Float32Array(3);
+  /** Reused read-back buffer for `motion()`. */
+  const rotation = new Float32Array(4);
 
   /**
    * Wait for `n` fixed simulation steps.
@@ -201,10 +251,61 @@ export function installTestHooks(
       z: engine.camera.position.z,
     }),
     hero: () => {
-      adapter.transforms.getPosition(hero(), position);
+      adapter.transforms.getPosition(playerEntity(), position);
       return { x: position[0], y: position[1], z: position[2] };
     },
-    animation: (entity = hero()) => adapter.animationOf(entity),
+    animation: (entity = playerEntity()) => adapter.animationOf(entity),
+    motion: (entity = playerEntity()) => {
+      const layer = characters.entryOf(entity)?.animator?.motion ?? null;
+      if (layer === null) return null;
+      adapter.transforms.getQuaternion(entity, rotation);
+      const debug = layer.debug;
+      return {
+        x: debug.root[0],
+        z: debug.root[1],
+        yaw: debug.root[2],
+        facing: 2 * Math.atan2(rotation[1], rotation[3]),
+        speed: Math.hypot(layer.velocity[0], layer.velocity[1]),
+        take: debug.take,
+        frame: debug.frame,
+        gait: debug.gait,
+        rate: debug.rate,
+      };
+    },
+    motionSet: (entity = playerEntity()) => {
+      const layer = characters.entryOf(entity)?.animator?.motion ?? null;
+      if (layer === null) return null;
+      const { data, turns } = layer.table;
+      return {
+        name: data.name,
+        fps: data.fps,
+        frames: data.frames,
+        takes: data.takes.map((t) => ({
+          name: t.name,
+          first: t.first,
+          last: t.last,
+          seconds: (t.last - t.first) / data.fps,
+          retime: t.retime,
+          fallback: t.fallback,
+          tags: [...t.tags],
+          stopStyle: t.stopStyle ?? '',
+          turnStart: t.turnStart
+            ? { deg: (t.turnStart.turn * 180) / Math.PI, from: t.turnStart.from - t.first }
+            : null,
+          turns: t.turns
+            ? t.turns.map((u) => ({ from: u.from - t.first, to: u.to - t.first, quick: u.quick }))
+            : [],
+        })),
+        turns: turns.map((u) => ({
+          take: data.takes[u.take].name,
+          from: u.from,
+          to: u.to,
+          deg: (u.turn * 180) / Math.PI,
+          quick: u.quick,
+          seconds: u.seconds,
+        })),
+      };
+    },
     characters: () => {
       const out: CharacterReport[] = [];
       // The bridge is keyed by entity and this template never spawns more than

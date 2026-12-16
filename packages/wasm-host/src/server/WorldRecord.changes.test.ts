@@ -130,3 +130,20 @@ describe('WorldRecord: teleports', () => {
     world.teleport(99);
   });
 });
+
+it('replicates held-facing changes and clearing even when velocity stays the same', () => {
+  const { world } = worldWithFive();
+  const velocity = { x: 0, y: 0, z: -2 };
+  world.setCharacter(5, 9);
+  world.setCharacterState(5, 'walk', true, velocity, 0);
+  const held = world.get(5)!.characterSerial;
+  world.advance();
+  world.setCharacterState(5, 'walk', true, velocity, 0);
+  expect(world.get(5)!.characterSerial).toBe(held);
+  world.setCharacterState(5, 'walk', true, velocity, 1);
+  expect(world.get(5)!.character!.facing).toBe(1);
+  expect(world.get(5)!.characterSerial).toBeGreaterThan(held);
+  world.advance();
+  world.setCharacterState(5, 'walk', true, velocity);
+  expect(world.get(5)!.character!.facing).toBeUndefined();
+});

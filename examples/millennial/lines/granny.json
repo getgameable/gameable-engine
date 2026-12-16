@@ -1,0 +1,101 @@
+{
+ "character": "Granny",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.granny.window",
+   "text": "I've written nine sixteen. I'll cross it out.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.granny.front",
+   "text": "Nine eighteen. I've written it down. In pen.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.granny.line2",
+   "text": "There's a gentleman on line two about a late order.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.granny.breathing",
+   "text": "He breathes very loudly. I've made a note of the breathing.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.granny.deal",
+   "text": "Alphabetical. By grievance. I'll tell him you're in the toilet.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.granny.slips",
+   "text": "Perfect. Even the angry ones are in order.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.granny.owe",
+   "text": "I owe you one, dear. I'll write that down too.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s3.granny.overheard",
+   "text": "And I said to her, Maureen, that's not a husband, that's a hobby.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.today",
+   "text": "Your banners man rang again. He says the boy promised him today. I've written 'today' with a little skull.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.meeting",
+   "text": "I told your banners man you were in a meeting. He asked which meeting. I said a long one.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.fridge",
+   "text": "North-facing. Cold as a fridge. She grows nothing in it but resentment.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.van",
+   "text": "You've stopped nodding, dear. Are you still seeing that man with the van?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.clamped",
+   "text": "And since we're sharing: Meg's car's been clamped. She'll be on the phone to the council at four. Furious.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.boss_office",
+   "text": "She'll be in Boss Man's office for ten minutes, shouting quietly.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.granny.face_down",
+   "text": "Your phone's face down, dear. And it's upside down.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s4.granny.window",
+   "text": "Somebody left the bathroom window open. I've written down who.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s6.granny.dentist",
+   "text": "Off to your dentist, dear? I'll write 'dentist'. I'll even spell it right.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.granny.message",
+   "text": "Saskia. A message. Meg wants to see you before you go anywhere. I've underlined 'anywhere'.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "c.granny.vouch",
+   "text": "Two o'clock, proof. Three o'clock, callback. She's had a very busy afternoon. I've underlined busy.",
+   "scene": "Warning or confrontation (any time)"
+  }
+ ]
+}

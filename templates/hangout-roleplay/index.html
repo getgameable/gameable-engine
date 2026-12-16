@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content"
+    />
+    <title>Made with Gameable</title>
+    <link id="favicon" rel="icon" type="image/png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="backdrop" class="backdrop" aria-hidden="true"></div>
+    <canvas id="canvas" aria-label="The character and where they live"></canvas>
+    <!-- The loading line from the first moment, before any code has run, so the user is never left not
+         knowing what is going on; src/page.ts takes it over:
+         the character's name above, how much has come under it. -->
+    <div class="page-wait" role="status">
+      <b></b><span>Loading…</span><em class="page-wait-bar" aria-hidden="true"><i></i></em>
+    </div>
+
+    <!--
+      Everything else on the page is built by src/page.ts (the talk button, the keyboard button and its typing field,
+      the dock for the headset module's buttons, the waveform under the dock, the line under the button) and by the
+      engine: the "Made with Gameable"
+      badge is the engine's own (createBadge, mounted by src/ui.ts), dressed with the publish lookup's credit when
+      there is one (applyBadge in src/visit.ts).
+    -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,3 +1,5 @@
+import type { SpotLightCmd } from '@gameable/sdk';
+import type { AddVehicleCmd, SetVehicleInputCmd, ResetVehicleCmd } from '@gameable/sdk';
 /**
  * The narrow interface the sandbox needs from an engine.
  *
@@ -7,19 +9,46 @@
  * `NullEngineAdapter` and keeps the dependency arrow pointing one way.
  */
 import type {
+  PlayMusicCmd,
+  SetMusicLayerCmd,
+  PlaySoundOnBeatCmd,
+  SetBusFxCmd,
+  SetSoundOcclusionCmd,
+  EffectCmd,
+  PostCmd,
+  FightCameraCmd,
+  FightFallCmd,
+  FightGetUpCmd,
+  FightHitCmd,
+  FightStateCmd,
   AddBodyCmd,
+  AddJointCmd,
+  SetJointMotorCmd,
   AssetId,
   AudioBus,
   BodyId,
   CameraState,
   Entity,
   ConversationCmd,
+  CutsceneCmd,
+  DoCharacterActionCmd,
   ExchangeCmd,
+  PlaytestCmd,
   ExpressionSpace,
+  HitStrength,
   MaterialValue,
   Quat,
+  SetCharacterMotionCmd,
   SoundId,
+  StopStyle,
+  MachineCmd,
+  ThingCmd,
   Vec3,
+  WalkStart,
+  EjectCharacterCmd,
+  RideCmd,
+  SeatedMoveCmd,
+  SeatedTargetCmd,
 } from '@gameable/sdk';
 
 /** Everything the host can be asked to do, one method per command. */
@@ -30,6 +59,8 @@ export interface EngineAdapter {
    * replica's adapter says false; the replicator never forwards them.
    */
   readonly appliesLocal: boolean;
+  /** Create or update an entity-owned spotlight; optional for headless adapters. */
+  setSpotLight?(command: SpotLightCmd): void;
   /**
    * Optional: told when `applyOutput` starts (`true`) and ends (`false`)
    * applying `frame-output.local-commands`. The server adapter uses it to keep
@@ -38,6 +69,12 @@ export interface EngineAdapter {
   localScope?(on: boolean): void;
   /** Forward structural controls to an optional conversation module. */
   conversation(command: ConversationCmd): void;
+  /** A cutscene: preload, play over the stage, or skip (the optional cutscene bridge). */
+  cutscene(command: CutsceneCmd): void;
+  /** Something asked of a loose thing in a made world (the optional world bridge). */
+  thing(command: ThingCmd): void;
+  /** A made world's machine driven for a game: its handling and conditions (the optional world bridge, or a world on the authority). */
+  machine(command: MachineCmd): void;
   /** Create an entity in the scene. */
   spawn(
     entity: Entity,
@@ -65,8 +102,22 @@ export interface EngineAdapter {
   /** Set one material uniform. */
   setMaterialParam(entity: Entity, name: string, value: MaterialValue): void;
 
+  /** Attach arcade handling to a dynamic body. */
+  addVehicle(command: AddVehicleCmd): void;
+  /** Set one step of vehicle controls. */
+  setVehicleInput(command: SetVehicleInputCmd): void;
+  /** Teleport and reset handling history. */
+  resetVehicle(command: ResetVehicleCmd): void;
+  /** Release handling, leaving the chassis. */
+  removeVehicle(body: BodyId): void;
   /** Create a rigid body or character controller. */
   addBody(args: AddBodyCmd): void;
+  /** Create a joint; invalid body references are dropped. */
+  addJoint(args: AddJointCmd): void;
+  /** Destroy a joint. */
+  removeJoint(joint: number): void;
+  /** Set a joint motor in radians/metres. */
+  setJointMotor(args: SetJointMotorCmd): void;
   /** Destroy a body. */
   removeBody(body: BodyId): void;
   /** Move a body directly. */
@@ -89,7 +140,13 @@ export interface EngineAdapter {
   /** Instantiate a splat character bundle. */
   spawnCharacter(entity: Entity, bundle: AssetId, position: Vec3, rotation: Quat): void;
   /** Drive a character's locomotion state machine. */
-  setCharacterState(entity: Entity, state: string, velocity: Vec3, grounded: boolean): void;
+  setCharacterState(
+    entity: Entity,
+    state: string,
+    velocity: Vec3,
+    grounded: boolean,
+    facing?: number,
+  ): void;
   /** Set explicit per-clip weights. */
   setClipWeights(
     entity: Entity,
@@ -103,6 +160,60 @@ export interface EngineAdapter {
   lookAt(entity: Entity, target: Vec3 | undefined, weight: number): void;
   /** Speak a line. */
   say(entity: Entity, text: string, audio: AssetId | undefined, visemes: string | undefined): void;
+  /** A blow on a character's physics body. */
+  hitCharacter(entity: Entity, at: Vec3, direction: Vec3, strength: HitStrength): void;
+  /** A character that is down blends back into its animation. */
+  recoverCharacter(entity: Entity): void;
+  /** How the movement system moves a character. */
+  setCharacterMotion(command: SetCharacterMotionCmd): void;
+  /**
+   * Walk a character to a spot. `stop` is the kind of stop this one walk ends with
+   * (`'gradual'`, it slows and stands upright; `'hard'`, it brakes); left out: the
+   * character's own. `start` says how it is begun (`'moving'`: the game says the body is
+   * under way already); left out: as the character's takes have the body.
+   */
+  walkCharacterTo(
+    entity: Entity,
+    target: Vec3,
+    facing: number | undefined,
+    pace: number,
+    quick: boolean,
+    stop?: StopStyle,
+    start?: WalkStart,
+  ): void;
+  /** Turn a character on the spot to face a way. */
+  faceCharacter(entity: Entity, facing: number, quick: boolean): void;
+  /** Give up a walk to a spot. */
+  stopCharacterWalk(entity: Entity): void;
+  /** Ask a character to do an action of its motion set. */
+  doCharacterAction(command: DoCharacterActionCmd): void;
+  /** Take an action's request back. */
+  cancelCharacterAction(entity: Entity): void;
+  /** A performed move from the seat of the thing a character sits on. */
+  seatedMove(command: SeatedMoveCmd): void;
+  /** Let go of the move a seated character is playing. */
+  stopSeatedMove(entity: Entity): void;
+  /** Where a move from the seat is aimed now. */
+  seatedTarget(command: SeatedTargetCmd): void;
+  /** A character thrown off what it sits on, moving as what it rode moved. */
+  ejectCharacter(command: EjectCharacterCmd): void;
+  /** A character sat on a thing with rider spots, with a racing game's additions. */
+  ride(command: RideCmd): void;
+
+  /** Apply a particle command; payload is borrowed. */
+  effect(command: EffectCmd): void;
+  /** Apply partial post settings; payload is borrowed. */
+  setPost(command: PostCmd): void;
+  /** The fight kit's script door: what a fighter's body is doing this step. */
+  fightState(command: FightStateCmd): void;
+  /** A blow on a fighter on the fight kit's door. */
+  fightHit(command: FightHitCmd): void;
+  /** A fighter thrown into the fight kit's rag-doll. */
+  fightFall(command: FightFallCmd): void;
+  /** A fighter up off the floor. */
+  fightGetUp(command: FightGetUpCmd): void;
+  /** The fight camera, run on the host. */
+  fightCamera(command: FightCameraCmd): void;
 
   /** Start a sound. */
   playSound(
@@ -117,6 +228,18 @@ export interface EngineAdapter {
   ): void;
   /** Stop a playing sound. */
   stopSound(sound: SoundId, fadeMs: number): void;
+  /** Apply play-music. */
+  playMusic(command: PlayMusicCmd): void;
+  /** Apply stop-music. */
+  stopMusic(command: number): void;
+  /** Apply set-music-layer. */
+  setMusicLayer(command: SetMusicLayerCmd): void;
+  /** Apply play-sound-on-beat. */
+  playSoundOnBeat(command: PlaySoundOnBeatCmd): void;
+  /** Apply set-bus-fx. */
+  setBusFx(command: SetBusFxCmd): void;
+  /** Apply set-sound-occlusion. */
+  setSoundOcclusion(command: SetSoundOcclusionCmd): void;
   /** Place the audio listener. */
   setListener(position: Vec3, rotation: Quat, velocity: Vec3): void;
 
@@ -126,6 +249,8 @@ export interface EngineAdapter {
   setPointerLock(locked: boolean): void;
   /** Scale simulated time. */
   setTimeScale(scale: number): void;
+  pausePush(reason: string): void;
+  pausePop(reason: string): void;
 
   /** Send a game message; `to` undefined is every player (or the authority, from a client). */
   send(to: number | undefined, name: string, payload: string, reliable: boolean): void;
@@ -143,12 +268,20 @@ export interface EngineAdapter {
    * Which entity a player controls (0 for none). The authority keeps the
    * mapping for relevancy and each player's "your entity"; a page ignores it.
    */
-  setPlayerEntity(player: number, entity: Entity): void;
+  setPlayerEntity(player: number, entity: Entity, spawn?: number): void;
+  /**
+   * A playtest mark. It changes nothing in the game: the page's playtest tap
+   * reads the marks off the frame itself, so an adapter ignores them. The
+   * command is pooled: read it, never keep it.
+   */
+  playtest(command: PlaytestCmd): void;
 
   /** Apply the camera the guest asked for. */
   setCamera(camera: CameraState): void;
   /** Apply the HUD model, or leave the previous one when `undefined`. */
   setHud(json: string | undefined): void;
+  /** Apply the page UI model, or keep it when undefined. */
+  setUi(json: string | undefined): void;
   /**
    * Apply packed entity transforms.
    *
@@ -193,15 +326,24 @@ export interface NullAdapter extends EngineAdapter {
  */
 const METHOD_TABLE: Record<AdapterMethod, true> = {
   conversation: true,
+  cutscene: true,
+  thing: true,
   spawn: true,
   despawn: true,
   setAsset: true,
   setParent: true,
   setAnim: true,
   setMaterialParam: true,
+  addVehicle: true,
+  setVehicleInput: true,
+  resetVehicle: true,
+  removeVehicle: true,
   addBody: true,
   removeBody: true,
   setBodyTransform: true,
+  addJoint: true,
+  removeJoint: true,
+  setJointMotor: true,
   setBodyVelocity: true,
   applyImpulse: true,
   setBodyEnabled: true,
@@ -212,12 +354,43 @@ const METHOD_TABLE: Record<AdapterMethod, true> = {
   setExpression: true,
   lookAt: true,
   say: true,
+  hitCharacter: true,
+  recoverCharacter: true,
+  setCharacterMotion: true,
+  walkCharacterTo: true,
+  faceCharacter: true,
+  stopCharacterWalk: true,
+  doCharacterAction: true,
+  cancelCharacterAction: true,
+  seatedMove: true,
+  stopSeatedMove: true,
+  seatedTarget: true,
+  ejectCharacter: true,
+  ride: true,
+  machine: true,
+  effect: true,
+  setPost: true,
+  setSpotLight: true,
+  fightState: true,
+  fightHit: true,
+  fightFall: true,
+  fightGetUp: true,
+  fightCamera: true,
   playSound: true,
   stopSound: true,
+  playMusic: true,
+  stopMusic: true,
+  setMusicLayer: true,
+  playSoundOnBeat: true,
+  setBusFx: true,
+  setSoundOcclusion: true,
+
   setListener: true,
   loadAsset: true,
   setPointerLock: true,
   setTimeScale: true,
+  pausePush: true,
+  pausePop: true,
   send: true,
   setPlayerCamera: true,
   setPlayerHud: true,
@@ -225,8 +398,10 @@ const METHOD_TABLE: Record<AdapterMethod, true> = {
   saveGameData: true,
   exchange: true,
   setPlayerEntity: true,
+  playtest: true,
   setCamera: true,
   setHud: true,
+  setUi: true,
   applyTransforms: true,
 };
 

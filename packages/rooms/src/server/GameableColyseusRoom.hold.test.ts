@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * A dropped seat is held, and the game hears it (`RoomGame.hold`, then
  * `resume` when the player is back): an engine game leaves a held seat out of

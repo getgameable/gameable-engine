@@ -42,6 +42,8 @@ export class PlayerView implements RoomView {
   readonly origin = new Float32Array(3);
   /** Whether {@link PlayerView.origin} has ever been set. */
   hasOrigin = false;
+  /** Latest authoritative camera reset generation. */
+  spawn: number | undefined = undefined;
   /** The per-player camera last sent. */
   lastCamera: CameraState | undefined = undefined;
   /** The per-player HUD last sent. */
@@ -146,6 +148,16 @@ export class PlayerView implements RoomView {
       this.bodies !== null &&
       this.own.fill(mine.record, this.bodies, since)
     ) {
+      this.own.spawn = this.spawn ?? 0;
+      rows.player = this.own;
+    } else if (this.spawn !== undefined) {
+      // View resets also apply to possessed entities without a moving body.
+      this.own.entity = this.entityValue;
+      this.own.spawn = this.spawn;
+      if (mine !== undefined) this.own.position.set(mine.record.position);
+      else this.own.position.fill(0);
+      this.own.velocity.fill(0);
+      this.own.flags = 0;
       rows.player = this.own;
     }
     const list = this.known.list;

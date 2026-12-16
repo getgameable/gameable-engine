@@ -3,6 +3,8 @@
   "compilerOptions": {
     "rootDir": "..",
     "outDir": "dist",
+    // SDK level tests read JSON fixtures and schema files from disk.
+    "types": ["@webgpu/types", "node"],
     // `@gameable/sdk` is a sibling workspace package. Project references are
     // the usual answer, but the root typecheck is `tsc -b --noEmit`, which
     // refuses to build a referenced project (TS6310). Mapping the package
@@ -15,5 +17,34 @@
       "@gameable/sdk/wire": ["../sdk/src/wire.ts"]
     }
   },
-  "include": ["src", "../sdk/src/*.ts", "../sdk/src/net/*.ts", "../sdk/src/guest/*.ts", "../sdk/src/data/*.ts"]
+  "include": [
+    "src",
+    "../sdk/src/*.ts",
+    "../sdk/src/camera/*.ts",
+    "../sdk/src/cameraManager/*.ts",
+    "../sdk/src/sceneCapture/*.ts",
+    "../sdk/src/net/*.ts",
+    "../sdk/src/collision/*.ts",
+    "../sdk/src/movement/*.ts",
+    "../sdk/src/guest/*.ts",
+    "../sdk/src/data/*.ts",
+    "../sdk/src/gameplay/*.ts",
+    "../sdk/src/gameplay/circuit/*.ts",
+    "../sdk/src/gameplay/command/*.ts",
+    "../sdk/src/actors/*.ts",
+    "../sdk/src/actors/premade/world/*.ts",
+    "../sdk/src/actors/premade/gameplay/*.ts",
+    "../sdk/src/actors/premade/gameplay/movement/*.ts",
+    "../sdk/src/actors/premade/gameplay/doors/*.ts",
+    "../sdk/src/actors/premade/gameplay/switches/*.ts",
+    "../sdk/src/actors/premade/scene/*.ts",
+    "../sdk/src/actors/framework/*.ts",
+    "../sdk/src/actors/premade/framework/*.ts",
+    "../sdk/src/actors/premade/components/*.ts",
+    "../sdk/src/actors/premade/components/cameraArm/*.ts",
+    "../sdk/src/nav/*.ts",
+    "../sdk/src/ai/*.ts",
+    "../sdk/src/ui/*.ts",
+    "../sdk/src/view/**/*.ts"
+  ]
 }

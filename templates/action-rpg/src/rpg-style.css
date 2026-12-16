@@ -1,0 +1,58 @@
+.rpg {
+  position: absolute;
+  right: 28px;
+  top: 96px;
+  width: 330px;
+  max-height: 70vh;
+  overflow: auto;
+  pointer-events: auto;
+  background: var(--s1);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  font-size: 14px;
+}
+.rpg[hidden],
+.rpg-shop[hidden] {
+  display: none;
+}
+.rpg button {
+  background: var(--s2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.rpg-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.rpg progress {
+  accent-color: var(--mint);
+  width: 100%;
+  height: 4px;
+}
+.rpg-shop h2 {
+  font-size: 20px;
+}
+.wares {
+  display: grid;
+  gap: 10px;
+}
+
+@media (max-width: 600px) {
+  .rpg {
+    right: 10px;
+    top: 96px;
+    width: min(330px, calc(100vw - 20px));
+    max-height: 55vh;
+  }
+}
+
+.rpg button.on {
+  background: var(--mint);
+  color: var(--onmint);
+}

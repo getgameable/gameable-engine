@@ -69,8 +69,12 @@ export function buildIndex() {
   );
   l.push('');
 
+  l.push('Authoritative actor list: `GET /actors` or `gameable actors --json`.');
+  l.push('');
   l.push('## Bundles');
   l.push('');
+  l.push(bundleLine('llms-actors.txt', 'actors, premade props and level files.'));
+  l.push(bundleLine('llms-script.txt', 'exact guest script API and four complete games.'));
   l.push(bundleLine('llms-fps.txt', 'first-person shooter.'));
   l.push(bundleLine('llms-third-person.txt', 'third-person adventure.'));
   l.push(bundleLine('llms-three-character.txt', 'a character in a three.js app.'));
@@ -81,9 +85,11 @@ export function buildIndex() {
 
   l.push('## Templates');
   l.push('');
-  for (const t of templateNames()) {
-    l.push(`- [templates/${t}](templates/${t}/src/game.ts)`);
-  }
+  // One line, not one per template: the list grows with every template and this file is capped.
+  // ROUTING.md is what a model needs anyway: which starter fits the brief.
+  l.push(
+    `- [templates/ROUTING.md](templates/ROUTING.md): which of the ${templateNames().length} templates to start from.`,
+  );
   l.push('');
 
   l.push('## Start here');
@@ -124,6 +130,7 @@ export function buildIndex() {
 
   l.push('## Reference');
   l.push('');
+  l.push('- [Premade actors](docs/reference/premade-actors.md): every class and prop.');
   l.push('- [Recipes](docs/recipes/index.md): every recipe, by genre.');
   l.push('- [Troubleshooting](docs/troubleshooting.md): symptom-first fixes.');
   l.push('- [Glossary](docs/glossary.md): project-specific terms.');

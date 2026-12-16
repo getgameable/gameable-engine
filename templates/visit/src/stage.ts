@@ -16,26 +16,35 @@
  */
 import type { Engine } from 'gameable/core';
 import { loadJolt, meshShapeFromGeometry, type PhysicsService } from 'gameable/physics';
-import { SPLAT_RENDER_ORDER, type SplatAsset } from 'gameable/splat';
+import { SPLAT_RENDER_ORDER, type AnimatedGaussianSplat, type SplatAsset } from 'gameable/splat';
 import joltWasmUrl from 'jolt-physics/jolt-physics.wasm.wasm?url';
 import {
+  CanvasTexture,
+  CircleGeometry,
   Color,
-  EquirectangularReflectionMapping,
+  DirectionalLight,
   Fog,
+  GridHelper,
   Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   Plane,
   Quaternion,
   Raycaster,
   SRGBColorSpace,
-  TextureLoader,
   Vector2,
   Vector3,
   type Camera,
   type Object3D,
 } from 'three/webgpu';
+import { GRID_ON, showGround, toneOf, type VisitGround } from './ground';
+import { showPanorama } from './panorama';
+import { waitForPanorama } from './placeLoad';
 import { placeTransform, type VisitSetting } from './visit';
+
+// The made-world module's service (`engine.get('world')`) is typed by importing its package.
+import type {} from 'gameable/world';
 
 /** Body ids for the world's own collision; the game mints its bodies from 1 up. */
 const PLACE_BODY = 1_000_000;
@@ -130,37 +139,74 @@ export function whiteWorld(engine: Engine): Stage {
 }
 
 /**
+ * The studio's stage when no place was published, drawn from whatever the user picked:
+ * the canvas is see-through, so the ground behind the page (`showGround`, src/ground.ts: the character's canvas colour
+ * with the studio's soft fall-off, or a single-colour Setting) is the world; the studio's floor grid when the
+ * character has it on; the same light as the white world.
+ *
+ * @param engine The engine.
+ * @param ground The studio's choice, from the lookup (null: the lookup names none, nothing is set).
+ * @returns The stage: nothing to pick, no room.
+ */
+export function groundStage(engine: Engine, ground: VisitGround | null): Stage {
+  engine.scene.background = null;
+  engine.scene.fog = null;
+  engine.renderer.setClearColor(0x000000, 0);
+  if (ground) showGround(ground);
+  engine.scene.add(new HemisphereLight(0xffffff, 0xf4f4f4, 1));
+  if (ground?.grid && !ground.flat) {
+    // The studio's grid (viewer/Scene.tsx): 8 m across, 40 cells, its lines for the tone behind them, never writing depth.
+    const lines = GRID_ON[toneOf(ground.colour)];
+    const grid = new GridHelper(8, 40, lines.centre, lines.line);
+    const material = grid.material;
+    material.transparent = true;
+    material.opacity = lines.opacity;
+    material.depthWrite = false;
+    grid.name = 'studio-grid';
+    engine.scene.add(grid);
+  }
+  return { pick: floorPicker([]), room: null };
+}
+
+/**
+ * The owner's place as its panorama alone behind the character: the phone load's place
+ * (`placeLoad`). No points to download or sort; walkers get a plain floor, as with no
+ * collision mesh.
+ *
+ * @param engine The engine.
+ * @param setting The place's files and where it stands.
+ * @param physics The physics service, when visitors walk (hangout).
+ * @returns The stage at once; the panorama comes in by itself.
+ */
+export function panoramaStage(
+  engine: Engine,
+  setting: VisitSetting,
+  physics: PhysicsService | null,
+): Stage {
+  void showPanorama(engine, setting);
+  if (physics) floorBody(physics);
+  return { pick: floorPicker([]), room: null };
+}
+
+/**
  * The owner's place.
  *
  * @param engine The engine; its manifest has the splat as `place`.
  * @param setting The place's files and where it stands.
  * @param physics The physics service, when visitors walk (hangout).
+ * @param onPoints Given the place's points before they are drawn (what its light is read from).
  * @returns The stage, once the splat is drawing.
  */
 export async function placeStage(
   engine: Engine,
   setting: VisitSetting,
   physics: PhysicsService | null,
+  onPoints?: (points: AnimatedGaussianSplat) => void,
 ): Promise<Stage> {
   const t = placeTransform(setting);
   const quaternion = new Quaternion(...t.quaternion);
-  engine.scene.background = new Color(
-    getComputedStyle(document.documentElement).getPropertyValue('--canvas'),
-  );
-
-  // The panorama first: it is the whole room at a glance while the splat streams.
-  if (setting.pano) {
-    void new TextureLoader()
-      .loadAsync(setting.pano)
-      .then((texture) => {
-        texture.mapping = EquirectangularReflectionMapping;
-        texture.colorSpace = SRGBColorSpace;
-        engine.scene.background = texture;
-        // The panorama is lined up with the file's axes; turn it with the place.
-        engine.scene.backgroundRotation.y = (setting.placement.turn * Math.PI) / 180;
-      })
-      .catch(() => undefined);
-  }
+  // Give the panorama a head start so the room can appear while the splat streams.
+  await waitForPanorama(showPanorama(engine, setting));
 
   const colliders: Object3D[] = [];
   // The collision mesh only matters to walkers (hangout): nobody else downloads it.
@@ -219,21 +265,57 @@ export async function placeStage(
 
   const asset = (await engine.assets.load('place')) as SplatAsset;
   // The place draws before the character (splats do not sort across objects), in its own
-  // colours: a studio place is sRGB, as the studio shows it.
-  const splat = engine.get('splat').add('place', {
-    renderOrder: SPLAT_RENDER_ORDER - 1,
-    colorSpace: setting.colorSpace,
-  });
-  splat.position.set(...t.position);
-  splat.quaternion.copy(quaternion);
-  splat.scale.setScalar(t.scale);
-  splat.updateMatrixWorld(true);
+  // colours: a studio place is sRGB, as the studio shows it. On a page that blends as the studio's
+  // stage does, its points take the shape that stage gives them too (asked before its drawing is
+  // built). Its drawing is built before it shows, so its first sight never holds the picture.
+  const splat = await engine
+    .get('splat')
+    .addBuilt(
+      'place',
+      { renderOrder: SPLAT_RENDER_ORDER - 1, colorSpace: setting.colorSpace },
+      (object) => {
+        object.position.set(...t.position);
+        object.quaternion.copy(quaternion);
+        object.scale.setScalar(t.scale);
+        object.updateMatrixWorld(true);
+        if (!('setPointShape' in object)) return;
+        if (engine.ctx.config.splatBlend === 'studio') object.setPointShape('studio');
+        onPoints?.(object);
+      },
+    );
   const centres = asset.geometry.getAttribute('position');
   const room = roomOf(centres.array, centres.count, splat);
   await collide.catch(() => undefined);
   // No collision mesh: walkers still get a floor.
   if (physics && colliders.length === 0) floorBody(physics);
   return { pick: floorPicker(colliders), room };
+}
+
+/**
+ * A made world instead of a bare place: a world package (`docs/concepts/worlds.md`) loaded by
+ * the engine's world module, which draws the place, makes its collision and every loose thing a
+ * body, and plays its sounds. The character stands at the world's origin, where its picture was
+ * taken. `main.ts` registers the module (`world()`) when the page is given a world.
+ *
+ * @param engine The engine, with the world module registered.
+ * @param address The package's `world.json`, or its folder.
+ * @param lite Whether this device takes the lighter copies.
+ * @returns The stage, once the world is playable.
+ */
+export async function worldStage(engine: Engine, address: string, lite: boolean): Promise<Stage> {
+  engine.scene.background = new Color(
+    getComputedStyle(document.documentElement).getPropertyValue('--canvas'),
+  );
+  const made = await engine.get('world').load(address, { lite, maxTextureSize: lite ? 1024 : 0 });
+  const bounds = made.list.bounds;
+  return {
+    pick: floorPicker([]),
+    // The camera stays inside the world's own box, when the package gives one.
+    room:
+      bounds === null
+        ? null
+        : [bounds.min.x, bounds.max.x, bounds.min.z, bounds.max.z, bounds.max.y],
+  };
 }
 
 /**
@@ -256,4 +338,112 @@ export function floorBody(physics: PhysicsService): void {
     friction: 0.8,
     restitution: 0,
   });
+}
+
+/**
+ * The stage for a headset's view of a page with no place: a soft floor disc under the character at the person's
+ * real floor and a warm key light (the contact shadow under the feet is the page's own, `contactShadow`). In the
+ * flat page the studio's stage has no floor on purpose; in a headset a floor is what keeps a person upright. Hidden until
+ * the headset view starts, hidden again when it ends; a phone's camera view hides it with the rest of the room.
+ */
+export function headsetStage(engine: Engine): {
+  setVisible(on: boolean): void;
+} {
+  const group = new Group();
+  group.name = 'headset-stage';
+  group.visible = false;
+  const disc = (size: number, inner: string, outer: string): CanvasTexture => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const g = canvas.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      grad.addColorStop(0, inner);
+      grad.addColorStop(1, outer);
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+    }
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    return texture;
+  };
+  // A 6 m floor: a faint warm grey in the middle fading to the white all round.
+  const floor = new Mesh(
+    new CircleGeometry(3, 64),
+    new MeshBasicMaterial({
+      map: disc(512, 'rgba(196,192,186,1)', 'rgba(255,255,255,1)'),
+      toneMapped: false,
+    }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.001;
+  group.add(floor);
+  const key = new DirectionalLight(0xfff1e0, 1.6);
+  key.position.set(1.5, 2.6, 2.2);
+  group.add(key);
+  engine.scene.add(group);
+  return {
+    setVisible(on) {
+      group.visible = on;
+    },
+  };
+}
+
+/**
+ * The contact shadow under the character's feet: a soft dark disc, 84 cm across, darkest at the middle and gone at
+ * its edge, on the stage's floor (the studio's stage) or on the person's real floor in a phone's room view or a headset
+ * (the view's hiding of the room keeps it: `userData.xrKeep`). A page moves it to the feet each frame (`follow`), so
+ * it travels with her as she walks. Every view has it.
+ *
+ * @param engine The engine.
+ * @returns The shadow: shown or hidden, and moved.
+ */
+export function contactShadow(engine: Engine): {
+  setVisible(on: boolean): void;
+  /** Put the shadow under the character's feet (scene metres). */
+  follow(x: number, z: number): void;
+  readonly visible: boolean;
+} {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (g) {
+    const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(0,0,0,0.55)');
+    grad.addColorStop(0.4, 'rgba(0,0,0,0.3)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  const shadow = new Mesh(
+    new CircleGeometry(0.42, 48),
+    new MeshBasicMaterial({
+      map: texture,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  shadow.name = 'contact-shadow';
+  shadow.userData.xrKeep = true;
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.004;
+  shadow.renderOrder = -1;
+  shadow.visible = false;
+  engine.scene.add(shadow);
+  return {
+    setVisible(on) {
+      shadow.visible = on;
+    },
+    follow(x, z) {
+      shadow.position.x = x;
+      shadow.position.z = z;
+    },
+    get visible() {
+      return shadow.visible;
+    },
+  };
 }

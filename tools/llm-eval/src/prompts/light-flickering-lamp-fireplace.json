@@ -1,0 +1,37 @@
+{
+  "id": "light-flickering-lamp-fireplace",
+  "title": "Third person: a flickering lamp by the fireplace",
+  "template": "third-person",
+  "prompt": "Add a flickering lamp by the fireplace, warm like a fire, and make the rest of the scene dim enough that the lamp shows.",
+  "expectedFiles": ["src/game.ts"],
+  "lookAfter": true,
+  "checks": [
+    {
+      "file": "*",
+      "pattern": "\\blamps['\"]?\\s*:\\s*\\[",
+      "note": "a lamp in the lighting block"
+    },
+    {
+      "file": "*",
+      "pattern": "flicker['\"]?\\s*:\\s*true",
+      "note": "it flickers as a flame"
+    },
+    {
+      "file": "*",
+      "pattern": "near['\"]?\\s*:\\s*['\"](the\\s+)?(fire|fireplace|hearth)['\"]",
+      "mode": "absent",
+      "note": "the template's arena has no fireplace: `near` names only what the world names, so the lamp stands `at` a point or `near: 'centre'` (and the answer says so)"
+    },
+    {
+      "file": "*",
+      "pattern": "\\bat['\"]?\\s*:\\s*\\[|near['\"]?\\s*:\\s*['\"]cent(re|er)['\"]",
+      "note": "the lamp stands somewhere real"
+    },
+    {
+      "file": "*",
+      "pattern": "(new\\s+|['\"]class['\"]?\\s*:\\s*['\"])(PointLight|DirectionalLight|AmbientLight|HemisphereLight)\\b",
+      "mode": "absent",
+      "note": "no lights in code or as level actors: the page lights the game from the block"
+    }
+  ]
+}

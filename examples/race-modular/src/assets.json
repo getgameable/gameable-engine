@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "char.p0",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/haruto/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p1",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/abel_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p2",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/noa_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p3",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/haruto/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p4",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/abel_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p5",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/noa_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p6",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/haruto/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p7",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/abel_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p8",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/noa_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p9",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/haruto/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p10",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/abel_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.p11",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/noa_2/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    }
+  ]
+}

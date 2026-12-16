@@ -9,14 +9,14 @@
  * server registers the game under the same string.
  *
  * @param packageName The `name` field of the game's `package.json`.
- * @returns The catalog name, such as `example-mystery` or `my-game`.
+ * @returns The catalog name, such as `template-race` or `my-game`.
  * @throws {Error} When nothing is left after the scope.
  *
  * @example
  * ```ts
  * import { catalogName } from 'gameable/net/page';
  *
- * catalogName('@gameable/example-mystery'); // 'example-mystery'
+ * catalogName('@gameable/template-race'); // 'template-race'
  * catalogName('my-game'); // 'my-game'
  * ```
  */

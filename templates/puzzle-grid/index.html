@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Switchboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --canvas: #141519;
+        --mint: #74ecc6;
+        --onmint: #0e1f1a;
+        --pink: #ff7ab8;
+        --font: 'Plus Jakarta Sans', sans-serif;
+      }
+      body {
+        margin: 0;
+        background: var(--canvas);
+        font-family: var(--font);
+      }
+      #canvas {
+        display: block;
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+      }
+      .aos-hud__text {
+        max-width: calc(100vw - 56px);
+        grid-template-columns: max-content minmax(0, 1fr);
+      }
+      .gm-cta {
+        position: fixed;
+        right: 28px;
+        bottom: 28px;
+        background: var(--mint);
+        color: var(--onmint);
+        border: 0;
+        border-radius: 999px;
+        padding: 18px 28px;
+        font: 800 16px var(--font);
+        box-shadow: 0 12px 30px rgba(255, 122, 184, 0.45);
+      }
+      .gm-cta:focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 3px;
+      }
+      .gm-error {
+        position: fixed;
+        bottom: 28px;
+        left: 28px;
+        color: var(--pink);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas" aria-label="Switchboard puzzle grid"></canvas>
+    <button id="play" class="gm-cta" disabled>Play Switchboard</button>
+    <div id="error" class="gm-error" role="alert"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -67,3 +67,6 @@ export {
   hashU32,
   stableJson,
 } from './hash';
+
+export { createGameTest, expect } from './game-test';
+export type { GameTest, GameTestActor } from './game-test';

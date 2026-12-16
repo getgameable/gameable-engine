@@ -26,7 +26,7 @@ npm install --save-exact gameable
 import { createRoomServer, engineGame } from 'gameable/rooms/server';
 
 import game from './game.js'; // defineGame({ features: { multiplayer: { maxPlayers: 8 } }, ... })
-import { guest } from './guest.js'; // the same game built to wasm: { guestModuleUrl, getCoreModule }
+import { guest } from './guest.js'; // the same game built to wasm: { guestModuleUrl, getCoreBytes, getCoreModule }
 
 const server = createRoomServer({
   port: 8790,
@@ -131,18 +131,19 @@ A seat is a place in one room; an identity is the player behind it, the same in 
 - `gameable serve --direct` loads `src/game.ts` through the game's own Vite (and the room server through the same Vite, so they share one SDK) and holds one room: the dev loop. `--max-rooms` above 1 is refused.
 - `gameable serve` serves the built game: `dist/guest/` (the wasm guest) and `dist/server/` from `gameable build`, up to 8 rooms. `--games <dir>` serves every `<dir>/<name>/dist` from one process.
 - Flags, with the environment variable each falls back to: `--port` (`PORT`, default 8790), `--host` (`HOST`, default `127.0.0.1`), `--origins` (`ORIGINS`, comma-separated, default `http://localhost:*,http://127.0.0.1:*`), `--trust-proxy <hops>` (`TRUST_PROXY`, default 0; nginx alone 1, Traefik then nginx 2), `--max-rooms`, and `--seed` (one seed for every room; by default each room rolls its own).
-- Each game is served under its `package.json` name without the npm scope (`@gameable/example-mystery` is `example-mystery`): the name a page passes to `joinOrCreate`.
+- Each game is served under its `package.json` name without the npm scope (`@gameable/template-race` is `template-race`): the name a page passes to `joinOrCreate`.
 - A port already in use exits 1 with one line: `port <n> is already in use on <host>: stop what holds it, or pass --port`.
 - `--direct` loads `src/game.ts` once: after an edit, restart it, or the page's client and the room run different rules.
 - In this repository `npx gameable` runs the CLI's `dist/` and built mode imports the engine packages' `dist/`: run `npm run build` once first.
 
 `gameable build` writes `dist/server/` for a game that declares `features.multiplayer`: `game.json` (`{ name, features, world, physics, maxPlayers, sendHz }`), `assets.json` (the manifest, each collider `src` pointed at its copy) and `colliders/<id>.bin`. `physics` is the game's `src/physicsOptions.ts` export `PHYSICS_OPTIONS`, the module the page passes to `physics()` too (without it, `world.gravity`); a room server never restates the numbers.
 
-`deploy/rooms/Dockerfile` is the room server image (`docker build -f deploy/rooms/Dockerfile -t aos-rooms .` from the repository root): node:24-slim, multi-stage, user `node`, `HEALTHCHECK` on `/health`, `PORT`, `HOST` (0.0.0.0), `TRUST_PROXY` and `ORIGINS` from the environment. The runtime stage holds `main.mjs` (the server bundled by `packages/cli/scripts/bundle-server.mjs`: no node_modules, no three.js), Jolt's wasm beside it (passed by path), and `/games`, with `example-mystery` baked in; mount built games over `/games` to serve others. `packages/rooms/src/server/host/container.smoke.test.ts` checks a running one (`GAMEABLE_ROOMS_URL=http://127.0.0.1:8790`).
+The hosted room server is a container image: node:24-slim, multi-stage, user `node`, `HEALTHCHECK` on `/health`, `PORT`, `HOST` (0.0.0.0), `TRUST_PROXY` and `ORIGINS` from the environment. Its runtime stage holds `main.mjs` (the server bundled by `packages/cli/scripts/bundle-server.mjs`: no node_modules, no three.js), Jolt's wasm beside it (passed by path), and `/games`, with the discovered multiplayer kits (`template-race`) baked in; mount built games over `/games` to serve others. `packages/rooms/src/server/host/container.smoke.test.ts` checks a running one (`GAMEABLE_ROOMS_URL=http://127.0.0.1:8790`).
 
 ## Gotchas
 
-- The room ticks with `setFixedTimestep`, never `setSimulationInterval`, which measured 44 Hz on Windows. It sets the loop **before** `patchRate = null`: the other order runs zero steps.
+- Built wasm games run their complete authority in one worker per room. `engineGame({ guestFrameMs: 3000, guestMemoryLimitBytes: 256 * 1024 * 1024, ...options })` sets the watchdog and linear-memory cap. `gameable serve` exposes these as `--guest-frame-ms` / `GAMEABLE_GUEST_FRAME_MS` and `--guest-memory-mib` / `GAMEABLE_GUEST_MEMORY_MIB`. The default wall-clock frame deadline is 3000 ms, allowing CPU contention without killing healthy rooms while ending a stalled script within 3 seconds of its frame starting. Startup has a separate 30-second bound. A timeout, allocator failure or worker error closes only that room, with its reason. `prepareWorld` callbacks and custom data clocks/loggers need a worker-local adapter; they are refused rather than executed on the transport thread.
+- The transport ticks with `setFixedTimestep`, never `setSimulationInterval`, which measured 44 Hz on Windows. It sets the loop **before** `patchRate = null`: the other order runs zero steps.
 - `ws` writes a server frame to the socket by reference, so every frame is a fresh buffer. Never reuse a send buffer here.
 - The SDK's `sendBytes` copies what it is given into its own reused buffer before it returns, so the caller's buffer is free at once and `ColyseusConnection` passes INPUT bytes without a copy. The SDK's offline queue keeps views of that shared buffer, so a copy before `sendBytes` would not help; `ColyseusConnection` turns the queue off (`maxEnqueuedMessages = 0`) and sends only while open.
 - `leave()` while `reconnecting` has no socket to send the leave on: the SDK closes locally, the token is forgotten, and the server holds the seat until its hold runs out (30 s).

@@ -1,6 +1,6 @@
 /**
  * Bundle the room server (`src/serve/main.ts`) into one standalone
- * `main.mjs` for the container (`deploy/rooms/Dockerfile`), with Jolt's wasm
+ * `main.mjs` for the room server container, with Jolt's wasm
  * and the player store's SQL (`packages/net/sql`, as `sql/`, where `migrate`
  * looks first) copied beside it: the image has node and these files, no
  * node_modules. `pg` is inlined like Colyseus.
@@ -47,7 +47,16 @@ const SQL_DIR = fileURLToPath(new URL('../../net/sql', import.meta.url));
  */
 export async function bundleServer({ outdir, write = true, entry = SERVER_ENTRY, name = 'main' }) {
   const result = await build({
-    entryPoints: { [name]: entry },
+    entryPoints: {
+      [name]: entry,
+      ...(entry === SERVER_ENTRY
+        ? {
+            authorityWorker: fileURLToPath(
+              new URL('../../rooms/src/server/host/authorityWorker.ts', import.meta.url),
+            ),
+          }
+        : {}),
+    },
     outdir,
     outExtension: { '.js': '.mjs' },
     bundle: true,
@@ -55,6 +64,8 @@ export async function bundleServer({ outdir, write = true, entry = SERVER_ENTRY,
     format: 'esm',
     target: 'node22',
     conditions: ['gameable-source'],
+    // authorityWorker is emitted beside main; omit the development compiler.
+    define: { __GAMEABLE_ROOMS_BUILT__: 'true' },
     // three: never on a server's path (see above). vite: only `serve --direct` loads it, by a
     // runtime path. bufferutil / utf-8-validate: ws's optional native speed-ups.
     external: ['three', 'three/*', 'vite', 'bufferutil', 'utf-8-validate'],
@@ -82,7 +93,9 @@ export async function bundleServer({ outdir, write = true, entry = SERVER_ENTRY,
  * @returns {string[]} Every three.js file that went into the bundle.
  */
 export function threeInputs(metafile) {
-  return Object.keys(metafile.inputs).filter((path) => /(^|\/)node_modules\/three\//.test(path.replaceAll('\\', '/')));
+  return Object.keys(metafile.inputs).filter((path) =>
+    /(^|\/)node_modules\/three\//.test(path.replaceAll('\\', '/')),
+  );
 }
 
 /**
@@ -105,7 +118,8 @@ export function startupImports(metafile) {
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) {
   const outdir = process.argv[2] ?? 'dist/rooms';
   // `--pack`: also bundle pack.mjs, which writes a game's server bundle (the image's build stage).
-  if (process.argv.includes('--pack')) await bundleServer({ outdir, entry: PACK_ENTRY, name: 'pack' });
+  if (process.argv.includes('--pack'))
+    await bundleServer({ outdir, entry: PACK_ENTRY, name: 'pack' });
   const result = await bundleServer({ outdir });
   const bad = [...threeInputs(result.metafile), ...startupImports(result.metafile)];
   if (bad.length > 0) {

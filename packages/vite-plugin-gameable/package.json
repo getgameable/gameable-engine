@@ -1,6 +1,6 @@
 {
   "name": "@gameable/vite-plugin-gameable",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Vite plugin: wasm and top-level await, the gameable-source condition, manifest validation, guest HMR.",
@@ -14,11 +14,19 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsdown",
-    "prepare": "tsdown"
+    "prepare": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "dependencies": {
+    "@gameable/conversation": "0.2.0",
+    "@gameable/sdk": "0.2.0"
   },
   "peerDependencies": {
     "vite": ">=6"

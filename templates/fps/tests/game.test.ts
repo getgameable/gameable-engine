@@ -35,17 +35,20 @@ import {
   pressMouse,
   release,
   releaseMouse,
+  simulate,
   type MockHost,
   type MutableInputState,
 } from 'gameable/test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import game from '../src/game';
-import { arenaSpawns } from '../src/arena';
+import { levels } from '../src/levels';
+import { ENEMY_CENTRE, PLAYER_CENTRE } from '../src/prefabs';
 import { weaponState } from '../src/systems/weapon';
+import { pickupState } from '../src/systems/pickups';
 
-/** The entity the declarative `player` block spawns; ids start at 1. */
-const PLAYER = 1;
+/** The entity selected by PlayerStart; level actors are spawned before it. */
+let PLAYER = 0;
 
 /** A scripted raycast result, replaced per test. */
 let scriptedHit: RayHit | null = null;
@@ -79,15 +82,16 @@ interface Harness {
  *
  * @returns The harness.
  */
-function boot(): Harness {
+function boot(rules: Record<string, number> = {}): Harness {
   const host = createMockHost({
     seed: 0xf95,
     nowMs: () => 0,
     assets: ['env.arena', 'char.enemy', 'sfx.shot', 'sfx.hit', 'sfx.pickup', 'sfx.step'],
     raycast: () => scriptedHit,
   });
-  const guest = createGuest(host, game);
+  const guest = createGuest(host, { ...game, rules: { ...game.rules, ...rules } });
   guest.init(createGameConfig({ seed: 0xf95n, fixedHz: 60 }));
+  PLAYER = guest.state.player;
 
   const input = createInputState();
   const bodies: FakeBody[] = [];
@@ -220,11 +224,25 @@ beforeEach(() => {
 });
 
 describe('the arena', () => {
-  it('matches the placeholder pack it was copied from', () => {
-    expect(arenaSpawns.player).toEqual(packedSpawns.player);
-    expect(arenaSpawns.enemies).toEqual(packedSpawns.enemies);
-    expect(arenaSpawns.pickups).toEqual(packedSpawns.pickups);
-    expect(arenaSpawns.bounds).toEqual(packedSpawns.bounds);
+  it('keeps the placeholder pack placements in the level file', () => {
+    const entries = levels.main.actors;
+    const start = entries.find((entry) => entry.class === 'PlayerStart');
+    expect(start?.position).toEqual([
+      packedSpawns.player.position[0],
+      packedSpawns.player.position[1] + PLAYER_CENTRE,
+      packedSpawns.player.position[2],
+    ]);
+    const enemies = entries.filter((entry) => entry.class === 'ArenaEnemy');
+    expect(enemies).toHaveLength(packedSpawns.enemies.length);
+    for (const [index, enemy] of enemies.entries()) {
+      const spawn = packedSpawns.enemies[index];
+      expect(enemy.position[0]).toBe(spawn.position[0]);
+      expect(enemy.position[1]).toBeCloseTo(spawn.position[1] + ENEMY_CENTRE);
+      expect(enemy.position[2]).toBe(spawn.position[2]);
+    }
+    expect(
+      entries.filter((entry) => entry.class === 'Medkit').map((entry) => entry.position),
+    ).toEqual(packedSpawns.pickups.map((spawn) => [...spawn.position]));
   });
 
   it('spawns a player, six enemies and three medkits', () => {
@@ -287,6 +305,31 @@ describe('shooting', () => {
     expect(weaponState.hits).toBe(1);
   });
 
+  it('throws hit sparks off the surface a shot lands on', () => {
+    const harness = boot();
+    const target = livingEnemies(harness.guest)[0];
+    scriptedHit = {
+      body: RigidBody.handle[target] ?? 0,
+      entity: target,
+      point: { x: 0, y: 1, z: -5 },
+      normal: { x: 0, y: 0, z: 1 },
+      distance: 5,
+    };
+
+    pressMouse(harness.input, 1);
+    harness.step(1);
+
+    const sparks = harness.commands.filter((c) => c.tag === 'effect');
+    expect(sparks).toHaveLength(1);
+    expect(sparks[0]?.val).toMatchObject({
+      action: 'play',
+      effect: 0,
+      preset: 'hit-sparks',
+      position: { x: 0, y: 1, z: -5 },
+      direction: { x: 0, y: 0, z: 1 },
+    });
+  });
+
   it('respects the fire-rate cooldown', () => {
     const harness = boot();
     const target = livingEnemies(harness.guest)[0];
@@ -302,6 +345,50 @@ describe('shooting', () => {
     harness.step(10);
     expect(weaponState.hits).toBe(1);
     releaseMouse(harness.input, 1);
+  });
+
+  it.each(['gamepad', 'touch'])('fires and reloads with %s actions', (device) => {
+    const harness = boot();
+    if (device === 'gamepad')
+      harness.input.gamepads.push({
+        index: 1,
+        connected: true,
+        buttons: 1 << 7,
+        pressed: 1 << 7,
+        released: 0,
+        axes: [],
+      });
+    else press(harness.input, 'TouchButton0');
+    harness.step(1);
+    expect(weaponState.ammo).toBe(11);
+    if (device === 'gamepad') {
+      harness.input.gamepads[0].buttons = 1 << 2;
+      harness.input.gamepads[0].pressed = 1 << 2;
+    } else {
+      release(harness.input, 'TouchButton0');
+      press(harness.input, 'TouchButton1');
+    }
+    harness.step(1);
+    expect(weaponState.reloading).toBeGreaterThan(0);
+    harness.step(70);
+    expect(weaponState.ammo).toBe(12);
+  });
+
+  it('fires six shots when fire is held for one second', () => {
+    const harness = boot();
+    pressMouse(harness.input, 1);
+    harness.step(60);
+    // round(0.18 * 60) = 11 steps: shots at 0, 11, 22, 33, 44, 55.
+    expect(weaponState.ammo).toBe(6);
+  });
+
+  it('uses the fireInterval rule when fire is held for one second', () => {
+    const harness = boot({ fireInterval: 0.5 });
+    pressMouse(harness.input, 1);
+    harness.step(60);
+    const shots = 12 - weaponState.ammo;
+    expect(shots).toBeGreaterThanOrEqual(2);
+    expect(shots).toBeLessThanOrEqual(3);
   });
 
   it('empties the magazine and stops', () => {
@@ -477,16 +564,67 @@ describe('medkits', () => {
     expect(body).toBeDefined();
     if (body) {
       // The first medkit sits at the centre of the arena.
-      body.x = arenaSpawns.pickups[0].position[0];
-      body.y = arenaSpawns.pickups[0].position[1];
-      body.z = arenaSpawns.pickups[0].position[2];
+      body.x = packedSpawns.pickups[0].position[0];
+      body.y = packedSpawns.pickups[0].position[1];
+      body.z = packedSpawns.pickups[0].position[2];
     }
     harness.step(3);
     expect(Health.current[PLAYER] ?? 0).toBe(75);
   });
 });
 
+it('heals once per trigger pickup and reappears exactly when its timer expires', () => {
+  const harness = boot({ medkitRespawnTime: 1, enemyDamage: 0 });
+  const body = harness.bodies.find((b) => b.entity === PLAYER);
+  if (!body) throw new Error('Missing player body');
+  Health.current[PLAYER] = 10;
+  body.x = packedSpawns.pickups[0].position[0];
+  body.y = packedSpawns.pickups[0].position[1];
+  body.z = packedSpawns.pickups[0].position[2];
+  harness.step();
+  expect(Health.current[PLAYER]).toBe(45);
+  expect(pickupState.collected).toBe(1);
+  harness.step(59);
+  expect(Health.current[PLAYER]).toBe(45);
+  expect(pickupState.collected).toBe(1);
+  harness.step();
+  expect(Health.current[PLAYER]).toBe(80);
+  expect(pickupState.collected).toBe(2);
+  harness.step();
+  expect(Health.current[PLAYER]).toBe(80);
+});
+
 describe('determinism', () => {
+  it('replays 600 scripted frames with identical simulate hash lists', () => {
+    const run = (): number[] => {
+      const host = createMockHost({
+        seed: 0xf95,
+        nowMs: () => 0,
+        assets: ['env.arena', 'char.enemy', 'sfx.shot', 'sfx.hit', 'sfx.pickup', 'sfx.step'],
+      });
+      const guest = createGuest(host, game);
+      guest.init(createGameConfig({ seed: 0xf95n, fixedHz: 60 }));
+      return simulate(guest, {
+        frames: 600,
+        script(frame: number, input: MutableInputState) {
+          if (frame === 1) press(input, 'W');
+          if (frame === 90) release(input, 'W');
+          if (frame === 100) press(input, 'D');
+          if (frame === 190) release(input, 'D');
+          if (frame === 200) pressMouse(input, 1);
+          if (frame === 340) releaseMouse(input, 1);
+          if (frame === 350) press(input, 'R');
+          if (frame === 351) release(input, 'R');
+          if (frame === 430) pressMouse(input, 1);
+          if (frame === 590) releaseMouse(input, 1);
+        },
+      }).hashes;
+    };
+    const first = run();
+    expect(first).toHaveLength(600);
+    expect(run()).toEqual(first);
+  });
+
   it('produces the same transforms twice from the same seed and inputs', () => {
     /**
      * Run a scripted round and hash what came out.
@@ -511,6 +649,9 @@ describe('determinism', () => {
   });
 });
 
-it('declares the characters feature', () => {
-  expect(featuresOf(game)).toEqual({ characters: {} });
+it('declares the characters and vfx features', () => {
+  expect(featuresOf(game)).toEqual({
+    characters: {},
+    vfx: { post: { bloom: 0.5, vignette: 0.2 } },
+  });
 });

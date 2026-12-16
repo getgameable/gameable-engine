@@ -1,7 +1,6 @@
 // Shared value types for the lift chain.
 //
-// Ported from aos-threejs-poc/src/ogs/inference/lift.ts @ cdd63b10 (the type
-// declarations only — the CPU `GaussianLifter` does not come across: the WGSL lift
+// The lift's type declarations only (the CPU `GaussianLifter` does not come across: the WGSL lift
 // is the only lift in this package, and a second implementation of the same maths
 // can only disagree with the numeric reference).
 

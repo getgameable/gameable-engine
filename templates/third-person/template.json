@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "third-person",
+  "title": "Third-person adventure",
+  "description": "Explore a village, talk to people and find a key to unlock a door.",
+  "genres": ["adventure", "exploration"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["explore", "talk", "dialogue", "quest", "chest", "key", "door", "actors", "level"],
+  "examplePrompts": ["Explore a village, talk to people and find a key to unlock a door."],
+  "limits": [
+    "Edit src/level.json for actor placement and src/game.ts for movement rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Generic player parity with the template-specific host page",
+    "Multiplayer without adapting the script"
+  ]
+}

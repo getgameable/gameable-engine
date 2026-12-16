@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "arcade-board",
+  "title": "Lantern Lanes",
+  "description": "A fixed overhead arcade maze with buffered turns, light pickups, four watchers, lives and accelerating waves.",
+  "genres": ["arcade", "maze", "chase", "shmup", "paddle", "falling-block"],
+  "camera": ["fixed"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio", "xr"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "arcade board single screen",
+    "maze pellets ghosts power pellet scatter moving fruit mazes",
+    "fixed formation aliens bunkers descending one shot",
+    "diving aliens tractor beam dual fighter challenging stage",
+    "brick breaker bricks paddle paddles ball rebound rally 11 points two player",
+    "frog traffic river logs crossing hop",
+    "falling blocks tetromino line clear rotation stack 7-bag srs hold",
+    "bombs chain reaction cross blast maze",
+    "inertia wraparound space rocks hyperspace rotate thrust",
+    "rescue radar smart bomb side scrolling abduction",
+    "trackball mushrooms segments spider insects",
+    "digging tunnels pump inflate falling rocks depth scoring",
+    "barrels ladders hammer rivets"
+  ],
+  "examplePrompts": [
+    "Make a maze chase with pellets, power pickups and four chasers.",
+    "Adapt this board into a fixed formation shooter.",
+    "Make a brick breaker with a paddle and ball.",
+    "Build a grid crossing game with traffic and logs."
+  ],
+  "limits": [
+    "The playable demo is maze chase; other arcade families require replacing the rules module and data.",
+    "Only the high score is persisted in localStorage under arcade-board:saveVersion:1. Version mismatches start fresh; runs do not resume between visits.",
+    "Three speed tiers; wave 3 and later share the fastest tier. No JSON settings are editable.",
+    "Keyboard start and direction buffering; touch uses the engine stick. Fixed camera targets the authored 13 by 11 board."
+  ],
+  "notSupported": [
+    "Simultaneous or alternating multiplayer",
+    "Generic player parity with the custom host",
+    "Scrolling open worlds",
+    "Full rules of every routed arcade reference without adapting the demo"
+  ],
+  "exclude": ["public/characters"]
+}

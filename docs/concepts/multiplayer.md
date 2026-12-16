@@ -230,7 +230,35 @@ nothing.
 With `debug` on, F3's overlay shows a `net` line: the state, the room code,
 players, rtt, rows per second, stale rows, corrections and your entity.
 
+## Guest resource limits
+
+Built room games run each room's guest, headless engine, Jolt world and fixed
+tick loop in its own Node worker. The transport stays on the main thread.
+A stalled frame terminates that worker, sends its players an `ended` error
+with the reason, logs the failure and closes that room. Other rooms continue.
+`--direct` is the trusted development path and has no worker CPU isolation.
+
+`gameable serve --guest-frame-ms 3000 --guest-memory-mib 256` sets the frame
+deadline and guest linear-memory cap. The environment equivalents are
+`GAMEABLE_GUEST_FRAME_MS` and `GAMEABLE_GUEST_MEMORY_MIB`. These values are
+the defaults; `engineGame` accepts `guestFrameMs` and `guestMemoryLimitBytes`.
+The default frame deadline is 3000 ms of wall-clock time: CPU contention must not
+kill healthy rooms, while a stalled script is still ended within 3 seconds of
+its frame starting. Worker startup has a separate 30-second bound.
+The worker also limits its JavaScript heap. Guest loaders supplying raw core
+bytes receive a hard Wasm memory maximum before compilation; precompiled
+loaders are checked before and after exports instead.
+
+The generic page player caps each guest at 512 MiB by default
+(`start({ guestMemoryLimitBytes })` overrides it). Its animation-frame stall
+detector stops the engine and shows an error after a long foreground stall
+returns. A callback on the same thread cannot interrupt an infinite loop;
+that requires moving page execution into a terminable worker.
+
 ## See also
+
+- [Make a multiplayer game](../start/05-make-a-multiplayer-game.md): start with race
+- `templates/race/src/game.ts` — predicted walking and authority systems
 
 - [Play with friends](../recipes/play-with-friends.md): the recipe
 - [The wasm boundary](./wasm-boundary.md): what the guest is

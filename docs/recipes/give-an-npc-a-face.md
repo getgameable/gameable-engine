@@ -43,7 +43,7 @@ talking to. Nothing in the guest changes — this is entirely a host decision.
      "type": "character",
      "src": "characters/guide/scene.json",
      "tags": ["character"],
-     "rig": { "backend": "gnm", "pack": "/generated/myra_head.e64.aosrig" }
+     "rig": { "backend": "gnm", "pack": "generated/myra_head.e64.aosrig" }
    }
    ```
 

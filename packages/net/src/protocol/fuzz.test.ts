@@ -26,6 +26,7 @@ describe('decoders on hostile bytes', () => {
       released: new Uint32Array(KEY_WORDS),
       mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
       mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+      control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
       focused: false,
     };
     const sink: RowSink = {

@@ -68,7 +68,7 @@ describe('per-player axis2', () => {
 });
 
 describe('a seat taken again', () => {
-  it('inherits neither the name, the data, the camera, the look nor the input', () => {
+  it('clears occupant presentation and input without an implicit view reset', () => {
     let step = 0;
     let seenX = Number.NaN;
     const { guest, ctx } = rig(
@@ -110,7 +110,33 @@ describe('a seat taken again', () => {
     expect(handle?.name).toBe('bo');
     expect(seenX).not.toBe(9);
     expect(seenX).not.toBeNaN();
-    expect(handle?.camera.look.yaw).toBe(0);
+    expect(handle?.camera.look.yaw).toBe(-0.25);
     expect(handle?.input.isDown('W')).toBe(false);
   });
+});
+
+it('uses absolute room control even when pointer deltas are missing or contradictory', () => {
+  const { guest, ctx } = rig({}, AUTHORITY);
+  const input = stubInput();
+  input.control = { yaw: 1.2, pitch: -0.4, moveX: 0.25, moveY: 0.75, spawn: 0 };
+  hold(input, 'A');
+  guest.tick(roomFrame(0, [joined(3)], [{ player: 3, seq: 1, input }]));
+  const player = ctx().players.get(3)!;
+  expect(player.camera.look.yaw).toBe(1.2);
+  expect(player.camera.look.pitch).toBe(-0.4);
+  expect(player.input.axis2('A', 'D', 'S', 'W')).toEqual({ x: 0.25, y: 0.75 });
+  input.mouse.dx = 10000;
+  input.mouse.dy = -10000;
+  guest.tick(roomFrame(1, [], [{ player: 3, seq: 2, input }]));
+  expect(player.camera.look.yaw).toBe(1.2);
+  expect(player.camera.look.pitch).toBe(-0.4);
+  input.control.pitch = Math.PI;
+  guest.tick(roomFrame(2, [], [{ player: 3, seq: 3, input }]));
+  expect(player.camera.look.pitch).toBe(Math.PI / 2 - 0.001);
+  input.control = undefined;
+  input.mouse.dx = 100;
+  input.mouse.dy = 0;
+  guest.tick(roomFrame(3, [], [{ player: 3, seq: 4, input }]));
+  expect(player.camera.look.yaw).toBeCloseTo(0.95);
+  expect(player.input.axis2('A', 'D', 'S', 'W')).toEqual({ x: -1, y: 0 });
 });

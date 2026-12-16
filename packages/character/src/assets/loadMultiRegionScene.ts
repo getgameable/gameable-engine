@@ -1,7 +1,5 @@
 // Per-branch mesh topology for a multi_region bundle; the decoder chain fetches
 // the ONNX itself.
-//
-// Ported from aos-threejs-poc/src/ogs/assets/loadMultiRegionScene.ts @ cdd63b10
 
 import { loadBranchMesh, type MeshAssets, type MeshSource } from './loader.js';
 import { parseNpyFloat32 } from '../npyFloat32.js';

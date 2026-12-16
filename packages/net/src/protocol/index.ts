@@ -1,5 +1,6 @@
 /** The wire protocol: constants, types, the binary codecs and the text frames. */
 export * from './constants.js';
+export { normaliseLook } from './look.js';
 export { FrameCodec } from './FrameCodec.js';
 export { createInputCodec, decodeInput, encodeInput, InputCodec } from './InputCodec.js';
 export { packQuat, Quantizer, unpackQuat } from './Quantizer.js';

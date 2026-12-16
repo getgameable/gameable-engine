@@ -4,13 +4,27 @@
  */
 import { randomInt } from 'node:crypto';
 
+import { bundleBaseUrl } from './bundleResolver.js';
+
 import { parseArgs } from '../lib/args.js';
 import { absPosix } from '../lib/paths.js';
 
 /** What `gameable serve` accepts. */
 export const SERVE_SPEC = {
   boolean: ['direct', 'help'],
-  value: ['port', 'host', 'origins', 'trust-proxy', 'games', 'max-rooms', 'seed'],
+  value: [
+    'port',
+    'host',
+    'origins',
+    'trust-proxy',
+    'games',
+    'max-rooms',
+    'seed',
+    'bundles',
+    'bundle-cache',
+    'guest-memory-mib',
+    'guest-frame-ms',
+  ],
   alias: { h: 'help', p: 'port' },
 } as const;
 
@@ -28,12 +42,20 @@ export interface ServeOptions {
   readonly gameDir: string;
   /** With `--games`, a folder of built games, `<dir>/<name>/dist`; the game directory is then unused. */
   readonly gamesDir: string | undefined;
+  /** HTTP storage prefix for on-demand bundles. */
+  readonly bundlesUrl?: string;
+  /** Local immutable bundle cache. */
+  readonly bundleCacheDir?: string;
   readonly port: number;
   readonly host: string;
   readonly origins: readonly string[];
   /** Proxies in front of the server whose `X-Forwarded-For` is trusted (nginx alone: 1). */
   readonly trustProxy: number;
   readonly maxRooms: number;
+  /** Per-guest linear-memory limit in bytes; --guest-memory-mib / GAMEABLE_GUEST_MEMORY_MIB. */
+  readonly guestMemoryLimitBytes?: number;
+  /** Watchdog deadline per server frame; GAMEABLE_GUEST_FRAME_MS. Default 3000 ms. */
+  readonly guestFrameMs?: number;
   /** One seed for every room; undefined rolls a fresh one per room. */
   readonly seed: number | undefined;
 }
@@ -59,12 +81,30 @@ export function resolveServeOptions(
     const raw = flags[flag];
     if (typeof raw === 'string') return { text: raw, from: `--${flag}` };
     const fromEnv = variable === undefined ? undefined : env[variable];
-    return fromEnv === undefined || fromEnv === '' ? undefined : { text: fromEnv, from: variable as string };
+    return fromEnv === undefined || fromEnv === ''
+      ? undefined
+      : { text: fromEnv, from: variable as string };
   };
   const direct = flags.direct === true;
   const gamesDir = value('games');
   if (direct && gamesDir !== undefined) {
-    throw new ServeUsageError('--direct serves the game in this directory; --games serves built games');
+    throw new ServeUsageError(
+      '--direct serves the game in this directory; --games serves built games',
+    );
+  }
+  const bundles = value('bundles');
+  const cache = value('bundle-cache');
+  if (bundles && direct) throw new ServeUsageError('--bundles cannot be combined with --direct');
+  if (cache && !bundles) throw new ServeUsageError('--bundle-cache requires --bundles');
+  let bundlesUrl: string | undefined;
+  if (bundles) {
+    try {
+      bundlesUrl = bundleBaseUrl(bundles.text).href;
+    } catch {
+      throw new ServeUsageError(
+        '--bundles requires an HTTP(S) storage base URL without credentials, query or fragment',
+      );
+    }
   }
   const maxRooms = whole(value('max-rooms'), direct ? 1 : 8, 1, 1000);
   if (direct && maxRooms !== 1) {
@@ -75,7 +115,15 @@ export function resolveServeOptions(
   }
   const origins = value('origins', 'ORIGINS');
   const seed = value('seed');
+  const memory = value('guest-memory-mib', 'GAMEABLE_GUEST_MEMORY_MIB');
   return {
+    ...(bundlesUrl
+      ? { bundlesUrl, bundleCacheDir: absPosix(cwd, cache?.text ?? '.gameable/bundles') }
+      : {}),
+    ...(memory === undefined
+      ? {}
+      : { guestMemoryLimitBytes: whole(memory, 256, 1, 4096) * 1024 * 1024 }),
+    guestFrameMs: whole(value('guest-frame-ms', 'GAMEABLE_GUEST_FRAME_MS'), 3000, 1, 60_000),
     mode: direct ? 'direct' : 'built',
     gameDir: cwd,
     gamesDir: gamesDir === undefined ? undefined : absPosix(cwd, gamesDir.text),
@@ -84,7 +132,10 @@ export function resolveServeOptions(
     origins:
       origins === undefined
         ? DEFAULT_ORIGINS
-        : origins.text.split(',').map((o) => o.trim()).filter((o) => o !== ''),
+        : origins.text
+            .split(',')
+            .map((o) => o.trim())
+            .filter((o) => o !== ''),
     trustProxy: whole(value('trust-proxy', 'TRUST_PROXY'), 0, 0, 16),
     maxRooms,
     seed: seed === undefined ? undefined : whole(seed, 0, 0, 2 ** 32 - 1),
@@ -99,11 +150,18 @@ export function resolveServeOptions(
  * @returns The whole number.
  * @throws {ServeUsageError} When it is not a whole number in range.
  */
-function whole(raw: { text: string; from: string } | undefined, fallback: number, min: number, max: number): number {
+function whole(
+  raw: { text: string; from: string } | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
   if (raw === undefined) return fallback;
   const n = /^\d+$/.test(raw.text.trim()) ? Number(raw.text) : Number.NaN;
   if (!Number.isInteger(n) || n < min || n > max) {
-    throw new ServeUsageError(`${raw.from} must be a whole number from ${String(min)} to ${String(max)}, got "${raw.text}"`);
+    throw new ServeUsageError(
+      `${raw.from} must be a whole number from ${String(min)} to ${String(max)}, got "${raw.text}"`,
+    );
   }
   return n;
 }

@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "puzzle-grid",
+  "title": "Switchboard grid puzzle",
+  "description": "Click or tap lights to flip a cross; solve progressively larger boards with undo.",
+  "genres": ["puzzle", "logic"],
+  "camera": ["fixed"],
+  "input": ["pointer", "keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": [],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "world.maxEntities": {
+        "type": "number",
+        "min": 16,
+        "max": 4096,
+        "integer": true
+      }
+    }
+  },
+  "keywords": ["puzzle", "grid", "blocks", "lights out", "toggle", "logic", "undo"],
+  "examplePrompts": [
+    "Make a lights-out puzzle with clickable blocks.",
+    "Create a grid puzzle with bigger boards after each win."
+  ],
+  "limits": [
+    "Single player; 3×3 through 6×6 boards.",
+    "4096 moves and undo entries per board.",
+    "Uses its own unlocked-pointer page; shared player currently locks the cursor."
+  ],
+  "notSupported": [
+    "Multiplayer",
+    "Free movement or character controller",
+    "Arbitrary board sizes above 6×6"
+  ]
+}

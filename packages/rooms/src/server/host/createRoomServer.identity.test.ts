@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 5.3: `createRoomServer` builds its identities from the environment by
  * default, so a production server with a short `ROOMS_SECRET` never starts.

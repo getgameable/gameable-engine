@@ -78,6 +78,7 @@ const CONCEPT_ORDER = [
   'assets.md',
   'wasm-boundary.md',
   'ecs.md',
+  'actors.md',
   'splats.md',
   'characters.md',
   'animation.md',
@@ -171,6 +172,7 @@ function playIndexPlugin() {
 
 /** Reference pages that are single files at the root of `docs/`. */
 const REFERENCE: { file: string; link: string }[] = [
+  { file: 'reference/premade-actors.md', link: '/reference/premade-actors' },
   { file: 'glossary.md', link: '/glossary' },
   { file: 'troubleshooting.md', link: '/troubleshooting' },
 ];
@@ -181,6 +183,9 @@ export default defineConfig({
     'Gameable Engine: a browser game engine with gaussian-splat worlds on WebGPU, and game logic as a WebAssembly component.',
   lang: 'en-GB',
   cleanUrls: true,
+  // sitemap.xml at the site's root, every page at its clean address (public/robots.txt names it). The site had
+  // neither file: both answered 404, so a crawler found the pages by links alone.
+  sitemap: { hostname: 'https://engine.gameable.com' },
   // Dead links are a bug, not a warning. Keep this false.
   ignoreDeadLinks: false,
   // The Gameable look is dark only (STYLE.md); no theme toggle.
@@ -214,6 +219,8 @@ export default defineConfig({
           { text: 'Troubleshooting', link: '/troubleshooting' },
         ],
       },
+      // the product the engine belongs to: on every page of the docs, so each one links to the site
+      { text: 'Gameable', link: 'https://gameable.com' },
     ],
     sidebar: [
       {
@@ -225,8 +232,40 @@ export default defineConfig({
           ...itemsOf('start'),
         ],
       },
-      { text: 'Concepts', collapsed: false, items: conceptItems() },
-      { text: 'Recipes', collapsed: false, items: recipeItems() },
+      {
+        text: 'Concepts',
+        collapsed: false,
+        // The physics of a character (docs/character-physics.md) is a page of its own, outside
+        // docs/concepts/ and so outside llms-full.txt's budget, as the studio look is.
+        // The movement system (docs/movement.md) likewise: a page of its own, outside the budget,
+        // and with it the one page for a game's builder (docs/movement-for-games.md).
+        // A world made of several places (docs/joined-worlds.md) is outside the budget the same way.
+        // The strand hair (docs/hair.md) and the cloth (docs/cloth.md) too: pages of their own, outside the budget.
+        items: [
+          ...conceptItems(),
+          { text: 'Characters have physics', link: '/character-physics' },
+          { text: 'Worlds made of several places', link: '/joined-worlds' },
+          { text: 'The movement system', link: '/movement' },
+          { text: 'Movement for a game', link: '/movement-for-games' },
+          // The screen kit (docs/screens.md): a page of its own, outside the budget the same way.
+          { text: 'The screen kit', link: '/screens' },
+          { text: 'The strand hair', link: '/hair' },
+          { text: 'The cloth', link: '/cloth' },
+          { text: 'The racing kit', link: '/roadkill-kit' },
+        ],
+      },
+      {
+        text: 'Recipes',
+        collapsed: false,
+        // The studio look is a page of its own (docs/studio-look.md), outside docs/recipes/ and so outside
+        // llms-full.txt's budget; it travels in llms-visit.txt, the character's page bundle.
+        items: [
+          ...recipeItems(),
+          { text: 'Draw characters the way the studio does', link: '/studio-look' },
+          // Cutscenes (docs/cutscenes.md) are an option a game asks for, never a default: outside the corpus's budget.
+          { text: 'Cutscenes: an option, never a default', link: '/cutscenes' },
+        ],
+      },
       // For apps outside the engine: an ordinary three.js scene with a studio character in it.
       { text: 'In your three.js app', collapsed: false, items: itemsOf('three') },
       { text: 'API reference', collapsed: true, items: apiItems() },

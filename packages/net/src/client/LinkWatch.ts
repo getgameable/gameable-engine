@@ -16,6 +16,7 @@ export type LinkAction = 'resync' | 'silent' | null;
 export class LinkWatch {
   private quietMs = 0;
   private resyncAsked = false;
+  private resyncCooldownMs = 0;
 
   /** @param silenceMs Milliseconds of steps with no frame that mean a dead link. */
   constructor(private readonly silenceMs: number) {}
@@ -25,7 +26,7 @@ export class LinkWatch {
     this.quietMs = 0;
   }
 
-  /** A welcome arrived: a resync may be asked for again. */
+  /** A welcome arrived: allow a resync after any remaining cooldown. */
   welcomed(): void {
     this.quietMs = 0;
     this.resyncAsked = false;
@@ -38,13 +39,16 @@ export class LinkWatch {
    * @returns What to ask the connection for this step.
    */
   step(dtMs: number, joined: boolean, overflowed: boolean): LinkAction {
+    this.resyncCooldownMs = Math.max(0, this.resyncCooldownMs - dtMs);
     if (!joined) {
       this.quietMs = 0;
       return null;
     }
     if (overflowed) {
-      if (this.resyncAsked) return null;
+      if (this.resyncAsked || this.resyncCooldownMs > 0) return null;
       this.resyncAsked = true;
+      // Keep a slow device from reconnecting on every welcome/backlog burst.
+      this.resyncCooldownMs = 10_000;
       return 'resync';
     }
     this.quietMs += dtMs;

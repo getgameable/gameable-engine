@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { readVisit } from '../src/visit';
-import { thingFraming } from '../src/thing';
+import { thingFraming } from '../src/thingFraming';
 
 const PAGE = 'https://cc.example/play/visit/';
 

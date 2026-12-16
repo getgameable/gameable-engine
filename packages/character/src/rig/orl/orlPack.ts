@@ -29,8 +29,6 @@
 //
 // 8-byte alignment costs at most 7 bytes per member and lets a reader hand a member
 // straight to a Float32Array/Float64Array view without copying.
-//
-// Ported from aos-threejs-poc/src/lib/orl/orlPack.js @ cdd63b10
 
 const MAGIC = 'ORLPACK1';
 const HEADER = 16; // magic(8) + u32 tocLen + u32 totalLen

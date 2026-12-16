@@ -19,11 +19,9 @@
 // than assuming.
 //
 // NOTHING HERE CALLS `navigator.gpu.requestAdapter()`. The renderer owns the
-// device; everything else borrows it. The POC did request its own (it had to —
-// its renderer was WebGL), and the cross-device demote path that produced is the
+// device; everything else borrows it. It used to request its own (it had to — the
+// renderer was WebGL then), and the cross-device demote path that produced is the
 // `DownloadOutputs` fallback kept below.
-//
-// Replaces aos-threejs-poc/src/ogs/inference/gpuDevice.ts @ cdd63b10.
 
 import { CharacterUnsupportedError } from '../errors.js';
 

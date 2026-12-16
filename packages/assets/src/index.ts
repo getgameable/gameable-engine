@@ -12,7 +12,7 @@
  *
  * const manifest = parseManifest({
  *   version: 1,
- *   baseUrl: '/assets/',
+ *   baseUrl: 'assets/',
  *   assets: [{ id: 'arena', type: 'gltf', src: 'arena.glb', tags: ['world'] }],
  * });
  * const assets = createAssetRegistry({ manifest, loaders: createDefaultLoaders().loaders });
@@ -32,6 +32,7 @@ export {
 export type {
   AssetCollider,
   AssetEntry,
+  AssetLook,
   AssetManifest,
   AssetRig,
   AssetType,
@@ -46,7 +47,7 @@ export type {
   Vec3,
 } from './manifest.js';
 
-export { AssetError, createAssetRegistry } from './registry.js';
+export { assetUrl, AssetError, createAssetRegistry } from './registry.js';
 
 export type {
   AssetLoader,
@@ -83,3 +84,32 @@ export type {
  * ```
  */
 export const PACKAGE = '@gameable/assets' as const;
+
+/**
+ * Compact triangle-mesh collider codec, shared by browser and server loaders.
+ *
+ * @example
+ * ```ts
+ * import { encodeCollider, parseCollider } from 'gameable/assets';
+ * const bytes = encodeCollider([0, 0, 0, 1, 0, 0, 0, 0, 1], [0, 1, 2]);
+ * console.log(parseCollider(bytes).indices.length); // 3
+ * ```
+ */
+export { ColliderFormatError, encodeCollider, parseCollider } from './collider';
+/**
+ * Collider codec data and validation options.
+ *
+ * @example
+ * ```ts
+ * import type { ParseColliderOptions } from 'gameable/assets';
+ * const options: ParseColliderOptions = { validate: true };
+ * console.log(options.validate);
+ * ```
+ */
+export type { ColliderMesh, ParseColliderOptions } from './collider';
+
+export { gameRoot, setGameRoot, gameUrl, SITE_ROOTS } from './manifest.js';
+
+export { resolveGameAddress, GameAddressError } from './address.js';
+
+export { fetchGameFile, isNetworkLoadError } from './fetchGameFile.js';

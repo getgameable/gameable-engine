@@ -1,9 +1,16 @@
 /**
- * Load a game's `src/game.ts` on Node through the game's own Vite (its
+ * Load a trusted local game's `src/game.ts` on Node through the game's own Vite (its
  * config, so its `gameable()` plugin's resolve conditions apply), plus the
  * physics options the page uses, from `src/physicsOptions.ts`.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  assertDefinitionSettings,
+  definitionSettings,
+  parseSettings,
+  type PlayerSettings,
+} from '@gameable/presentation/settings';
 import { pathToFileURL } from 'node:url';
 
 import type { GameDefinition } from '@gameable/sdk';
@@ -19,6 +26,8 @@ export type PhysicsData = Readonly<Record<string, unknown>>;
 /** A game's definition and its physics options, loaded on this host. */
 export interface GameModule {
   readonly definition: GameDefinition;
+  /** Validated authored root settings.json, when present. */
+  readonly settings?: PlayerSettings;
   readonly physics: PhysicsData;
   /** Where the physics options came from, for the log line. */
   readonly physicsFrom: string;
@@ -45,7 +54,8 @@ export const PHYSICS_OPTIONS_FILE = 'src/physicsOptions.ts';
  */
 export async function openGameVite(gameDir: string): Promise<ViteServer> {
   const vitePath = resolvePackageFile(gameDir, 'vite', 'dist/node/index.js');
-  if (vitePath === undefined) throw new Error(`vite is not installed in ${gameDir}; run npm install`);
+  if (vitePath === undefined)
+    throw new Error(`vite is not installed in ${gameDir}; run npm install`);
   const vite = (await import(pathToFileURL(vitePath).href)) as {
     createServer(config: object): Promise<ViteServer>;
     defaultServerConditions: readonly string[];
@@ -81,6 +91,9 @@ function sourceConditionsOnServer(serverDefaults: readonly string[]): object {
 }
 
 /**
+ * Executes authored code on the host. Never use this for caller-supplied sources;
+ * `bundle --untrusted` reads settings data and validates inside the wasm guest.
+ *
  * @param server The game's Vite server.
  * @param gameDir The game's directory.
  * @returns The definition and physics options.
@@ -90,21 +103,41 @@ export async function readGameModule(server: ViteServer, gameDir: string): Promi
   const game = await server.ssrLoadModule('/src/game.ts');
   const definition = game.default as GameDefinition | undefined;
   if (definition === undefined || typeof definition !== 'object') {
-    throw new Error(`${gameDir}/src/game.ts has no default export (export default defineGame({...}))`);
+    throw new Error(
+      `${gameDir}/src/game.ts has no default export (export default defineGame({...}))`,
+    );
   }
+  const authoredPath = join(gameDir, 'settings.json');
+  const settings = existsSync(authoredPath)
+    ? parseSettings(JSON.parse(readFileSync(authoredPath, 'utf8')))
+    : undefined;
+  if (settings) assertDefinitionSettings(settings, definition);
+  let physics: PhysicsData;
+  let physicsFrom: string;
   if (existsSync(`${gameDir}/${PHYSICS_OPTIONS_FILE}`)) {
     const module = await server.ssrLoadModule(`/${PHYSICS_OPTIONS_FILE}`);
-    const options = module.PHYSICS_OPTIONS as PhysicsData | undefined;
-    if (options === undefined) throw new Error(`${PHYSICS_OPTIONS_FILE} does not export PHYSICS_OPTIONS`);
-    return { definition, physics: plain(options), physicsFrom: PHYSICS_OPTIONS_FILE };
+    const options = module.PHYSICS_OPTIONS;
+    if (options === undefined)
+      throw new Error(`${PHYSICS_OPTIONS_FILE} does not export PHYSICS_OPTIONS`);
+    physics = plain(options);
+    // Reuse the same closed physics schema as the portable player.
+    physics = definitionSettings(definition, physics).physics;
+    if (settings && !samePhysics(settings.physics, physics))
+      throw new Error('Host/guest settings mismatch: physicsOptions.ts and settings.physics');
+    physicsFrom = PHYSICS_OPTIONS_FILE;
+  } else if (settings) {
+    physics = settings.physics;
+    physicsFrom = 'settings.json';
+  } else {
+    const gravity = definition.world?.gravity;
+    physics =
+      gravity === undefined
+        ? {}
+        : { gravity: typeof gravity === 'number' ? [0, gravity, 0] : gravity };
+    physicsFrom = gravity === undefined ? 'physics-jolt defaults' : 'world.gravity in src/game.ts';
+    physics = definitionSettings(definition, physics).physics;
   }
-  // No shared module: the definition's own gravity is the one number both sides read.
-  const gravity = definition.world?.gravity;
-  return {
-    definition,
-    physics: gravity === undefined ? {} : { gravity: [0, gravity, 0] },
-    physicsFrom: gravity === undefined ? 'physics-jolt defaults' : 'world.gravity in src/game.ts',
-  };
+  return { definition, settings, physics, physicsFrom };
 }
 
 /**
@@ -124,8 +157,33 @@ export async function loadGameModule(gameDir: string): Promise<GameModule> {
  * @param options The module's export.
  * @returns A JSON copy without `wasmUrl` (where Jolt's wasm lives is the host's business).
  */
-function plain(options: PhysicsData): PhysicsData {
-  const copy = JSON.parse(JSON.stringify(options)) as Record<string, unknown>;
+function plain(options: unknown): PhysicsData {
+  if (!options || typeof options !== 'object' || Array.isArray(options))
+    throw new Error('Invalid physics options');
+  const copy = { ...(options as Record<string, unknown>) };
   delete copy.wasmUrl;
   return copy;
+}
+
+/**
+ * Compare validated physics independently of object key order.
+ *
+ * @param a First physics document.
+ * @param b Second physics document.
+ * @returns Whether the documents agree.
+ */
+function samePhysics(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+}
+/**
+ * Sort object fields for a stable JSON comparison.
+ *
+ * @param _key JSON property name.
+ * @param value Property value.
+ * @returns The same data with sorted object keys.
+ */
+function sorted(_key: string, value: unknown): unknown {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
+    : value;
 }

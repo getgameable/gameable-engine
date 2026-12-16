@@ -1,4 +1,3 @@
-// Ported from the additive-bake coverage in aos-threejs-poc @ cdd63b10
 import {
   AnimationClip,
   Bone,

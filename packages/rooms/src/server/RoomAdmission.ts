@@ -3,7 +3,7 @@
  * `GameableColyseusRoom`: our protocol version, this room's game, and the game's
  * own `admit` hook. `GameableColyseusRoom.onAuth` runs it.
  */
-import { PROTOCOL_VERSION } from '@gameable/net';
+import { PROTOCOL_VERSION, VERSION_REFUSAL_MESSAGE } from '@gameable/net';
 import type { RoomGame } from '@gameable/net/server';
 import { ServerError } from '@colyseus/core';
 
@@ -30,8 +30,14 @@ export const ADMIT_REFUSED_CODE = 525;
 export interface GameableJoinOptions {
   /** The display name. */
   name?: unknown;
+  /** The player's public character URL. */
+  look?: unknown;
   /** The game the page runs: the room's name in the catalog. */
   game?: unknown;
+  /** Storage game id, an alias of `game` for bundle requests. */
+  gameId?: unknown;
+  /** Exact bundle version, separate from `v`. */
+  version?: unknown;
   /** `PROTOCOL_VERSION` of the page. */
   v?: unknown;
   /** Handed to the game's `admit` hook. */
@@ -46,22 +52,24 @@ export interface GameableJoinOptions {
 export interface AdmittingRoom {
   readonly roomId: string;
   readonly roomName: string;
+  readonly version?: string;
 }
 
 /**
  * @param name The join option `name`.
- * @returns The display name both admission and the seat use: the first 32 characters, or `player`.
+ * @returns The display name both admission and the seat use: the first 32 characters, or `''`
+ *   when none was given (the seat then calls the player `Player N`, see `SeatTable.add`).
  *
  * @example
  * ```ts
  * import { displayName } from 'gameable/rooms/server';
  *
  * displayName('Ana'); // 'Ana'
- * displayName(7); // 'player'
+ * displayName(7); // ''
  * ```
  */
 export function displayName(name: unknown): string {
-  return typeof name === 'string' ? name.slice(0, 32) : 'player';
+  return typeof name === 'string' ? name.slice(0, 32) : '';
 }
 
 /**
@@ -92,12 +100,14 @@ export function checkJoin(
   options: GameableJoinOptions = {},
 ): RoomGame {
   if (options.v !== PROTOCOL_VERSION)
-    throw new ServerError(
-      VERSION_REFUSED_CODE,
-      `the room server speaks protocol ${String(PROTOCOL_VERSION)}; reload the page`,
-    );
-  if (options.game !== room.roomName || game === null)
+    throw new ServerError(VERSION_REFUSED_CODE, VERSION_REFUSAL_MESSAGE);
+  if ((options.gameId ?? options.game) !== room.roomName || game === null)
     throw new ServerError(NO_SUCH_ROOM, `room "${room.roomId}" not found`);
+  if (room.version !== undefined && options.version !== room.version)
+    throw new ServerError(
+      409,
+      `room requires game version ${room.version}; requested ${String(options.version)}`,
+    );
   return game;
 }
 

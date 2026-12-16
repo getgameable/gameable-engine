@@ -18,6 +18,11 @@
  * | 108    | u8               | buttons pressed                              |
  * | 109    | u8               | buttons released                             |
  * | 110    | u8               | focused (non-zero is true)                   |
+ * | 111    | f32              | absolute yaw, radians                        |
+ * | 115    | f32              | absolute pitch, radians                      |
+ * | 119    | i16              | moveX, divided by 32767 on decode             |
+ * | 121    | i16              | moveY, divided by 32767 on decode             |
+ * | 123    | u16              | spawn generation                             |
  */
 import { KEY_WORDS } from '@gameable/sdk/keycodes';
 
@@ -39,6 +44,7 @@ const MODS_AT = KEYS_AT + 3 * 4 * KEY_WORDS;
  *   down: keys(), pressed: keys(), released: keys(),
  *   mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
  *   mouse: { dx: -12, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+ *   control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
  *   focused: true,
  * };
  * const codec = new InputCodec();
@@ -83,6 +89,21 @@ export class InputCodec extends FrameCodec {
     out.setUint8(MODS_AT + 7, mouse.pressed & 0xff);
     out.setUint8(MODS_AT + 8, mouse.released & 0xff);
     out.setUint8(MODS_AT + 9, snapshot.focused ? 1 : 0);
+    const control = snapshot.control;
+    const yaw = finite(control?.yaw);
+    const turn = Math.PI * 2;
+    const wrapped = yaw % turn;
+    const direction =
+      wrapped <= -Math.PI ? wrapped + turn : wrapped > Math.PI ? wrapped - turn : wrapped;
+    out.setFloat32(111, direction === 0 ? 0 : direction, true);
+    out.setFloat32(
+      115,
+      Math.max(-Math.PI / 2, Math.min(Math.PI / 2, finite(control?.pitch))),
+      true,
+    );
+    out.setInt16(119, Math.round(Math.max(-1, Math.min(1, finite(control?.moveX))) * 32767), true);
+    out.setInt16(121, Math.round(Math.max(-1, Math.min(1, finite(control?.moveY))) * 32767), true);
+    out.setUint16(123, ((control?.spawn ?? 0) >>> 0) & 0xffff, true);
     return INPUT_FRAME_BYTES;
   }
 
@@ -124,6 +145,12 @@ export class InputCodec extends FrameCodec {
     mouse.pressed = this.u8(bytes, MODS_AT + 7);
     mouse.released = this.u8(bytes, MODS_AT + 8);
     into.focused = this.u8(bytes, MODS_AT + 9) !== 0;
+    const control = into.control;
+    control.yaw = this.f32(bytes, 111);
+    control.pitch = this.f32(bytes, 115);
+    control.moveX = this.i16(bytes, 119) / 32767;
+    control.moveY = this.i16(bytes, 121) / 32767;
+    control.spawn = this.u16(bytes, 123);
     this.header.seq = this.u32(bytes, 1);
     return this.header;
   }
@@ -156,6 +183,14 @@ export function createInputCodec(): InputCodec {
   return new InputCodec();
 }
 
+/**
+ * @param value An optional input number.
+ * @returns A finite number, defaulting missing or non-finite values to zero.
+ */
+function finite(value: number | undefined): number {
+  return value !== undefined && Number.isFinite(value) ? value : 0;
+}
+
 const shared = new InputCodec();
 
 /**
@@ -173,10 +208,11 @@ const shared = new InputCodec();
  *   down: keys(), pressed: keys(), released: keys(),
  *   mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
  *   mouse: { dx: -12, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+ *   control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
  *   focused: true,
  * };
  * const out = new DataView(new ArrayBuffer(INPUT_FRAME_BYTES));
- * const frame = new Uint8Array(out.buffer, 0, encodeInput(out, 1, snapshot)); // 111 bytes to send
+ * const frame = new Uint8Array(out.buffer, 0, encodeInput(out, 1, snapshot)); // 125 bytes to send
  * ```
  */
 export function encodeInput(out: DataView, seq: number, snapshot: InputSnapshotLike): number {
@@ -198,6 +234,7 @@ export function encodeInput(out: DataView, seq: number, snapshot: InputSnapshotL
  *   down: keys(), pressed: keys(), released: keys(),
  *   mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
  *   mouse: { dx: -12, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+ *   control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
  *   focused: true,
  * };
  * const out = new DataView(new ArrayBuffer(INPUT_FRAME_BYTES));

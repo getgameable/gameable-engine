@@ -12,8 +12,6 @@
 // a ~5.5 cm pure translation; the clothes' is three different translations at once, so no
 // single rigid fit can absorb it.
 //
-// Ported from aos-threejs-poc/src/ogs/inference/partFrameFit.js @ cdd63b10
-//
 // We can solve it EXACTLY where training had to approximate. It matched parts to the
 // export with a KD-tree because it had no correspondence; we do — `faces[corner]` names
 // the trained vertex that corner belongs to. So per part the translation is closed-form

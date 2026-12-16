@@ -12,6 +12,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createAnimatedSplat } from './AnimatedSplat.js';
+import { createStorageReadback } from './backendBuffers.js';
 import { padStorageCapacity, SplatUnsupportedError } from './three-fork/AnimatedGaussianSplat.js';
 import { AnimatedGaussianSplat } from './three-fork/AnimatedGaussianSplat.js';
 
@@ -286,6 +287,49 @@ describe('AnimatedSplat on the WebGL fallback', () => {
       clock.mockRestore();
     }
   });
+  it('starts one read-back a frame across splats, each in turn, however many stand', async () => {
+    const test = harness();
+    const sinks = await Promise.all(
+      [1, 2, 3].map(() => createAnimatedSplat(test.renderer, { capacity: 4 })),
+    );
+    for (const sink of sinks)
+      test.upload((sink.nodes.center as unknown as { value: object }).value);
+    const g = globalThis as { document?: unknown };
+    const had = 'document' in g;
+    const saved = g.document;
+    const timeline = { currentTime: 0 };
+    g.document = { timeline };
+    let now = 1000;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const copies = (): number => test.calls.filter((c) => c === 'copyBufferSubData').length;
+    const frame = (): number => {
+      const before = copies();
+      now += 100; // a slow frame: every splat's 50 ms has passed
+      timeline.currentTime = now;
+      for (const sink of sinks) {
+        sink.markGaussiansChanged();
+        sink.object3D.onBeforeRender(
+          test.renderer as never,
+          new Scene(),
+          new PerspectiveCamera(),
+          sink.splat.geometry,
+          sink.splat.material,
+          null as never,
+        );
+      }
+      test.signal();
+      return copies() - before;
+    };
+    try {
+      const perFrame = [frame(), frame(), frame(), frame(), frame(), frame()];
+      expect(perFrame).toEqual([1, 1, 1, 1, 1, 1]);
+    } finally {
+      clock.mockRestore();
+      if (had) g.document = saved;
+      else delete g.document;
+    }
+  });
+
   it('frees both transform-feedback buffers and the staging buffer on dispose', async () => {
     const test = harness();
     const sink = await createAnimatedSplat(test.renderer, { capacity: 4 });
@@ -332,6 +376,23 @@ describe('AnimatedSplat on the WebGL fallback', () => {
     expect(() =>
       test.upload((sink.nodes.center as unknown as { value: object }).value),
     ).not.toThrow();
+  });
+
+  it("lands a read-back in the owner's own array, of the attribute's length", async () => {
+    const test = harness();
+    const sink = await createAnimatedSplat(test.renderer, { capacity: 4 });
+    const center = (sink.nodes.center as unknown as { value: object }).value;
+    const active = test.upload(center);
+    new Float32Array(active.bytes.buffer).set([1, 2, 3, 1, 4, 5, 6, 1]);
+    const readback = createStorageReadback(test.renderer, center);
+    expect(readback.length).toBe(sink.storageCapacity * 4);
+    expect(readback.start()).toBe(true);
+    test.signal();
+    expect(() => readback.poll(new Float32Array(3))).toThrow(RangeError);
+    const into = new Float32Array(readback.length);
+    expect(readback.poll(into)).toBe(true);
+    expect(Array.from(into.subarray(0, 8))).toEqual([1, 2, 3, 1, 4, 5, 6, 1]);
+    readback.dispose();
   });
 
   it('clears slots in both GL buffers once they exist', async () => {

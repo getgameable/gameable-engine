@@ -1,0 +1,96 @@
+{
+ "character": "Boss Man",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s3.boss.oat",
+   "text": "Who ordered oat milk? Why are we ordering this? Because I approved it is not a reason.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s4.boss.enthusiasm",
+   "text": "Saskia. My office has run out of enthusiasm. I need some.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.boss.envelopes",
+   "text": "We're reordering the envelopes. Same envelopes. I want everyone excited.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.boss.reason",
+   "text": "Why are we ordering this? Because I approved it is not a reason. Find me a reason.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.boss.better",
+   "text": "Better. Not good. Better.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.boss.meg",
+   "text": "Has she. Meg! Envelopes!",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.boss.honest",
+   "text": "That's honest. I don't like it. Go away.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s5.boss.gold",
+   "text": "Forget the number. Make the logo bigger. And gold. I want it to feel expensive.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.boss.expensive",
+   "text": "An expensive carpet warehouse.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.boss.vision",
+   "text": "Finally. Somebody with vision.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.boss.font",
+   "text": "And Jimmy says you said I chose that font. I did choose it. That isn't the point.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s6.boss.clive",
+   "text": "Clive? Clive Henderson? Put him through. Nobody disturb me.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.boss.count",
+   "text": "Saskia. Before you go anywhere. I need a hundred envelopes counted. By hand. With feeling.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.boss.tomorrow",
+   "text": "Twice. I'm writing that down. Go on.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "c.boss.list",
+   "text": "Saskia. Meg has a list. It's a long list. It has a bookmark.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.boss.save",
+   "text": "Good. Great. Back to work. Enthusiastically.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.boss.fired",
+   "text": "Saskia, you're fired. Effective after the envelopes.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.boss.now",
+   "text": "No. Now. Effective now.",
+   "scene": "Warning or confrontation (any time)"
+  }
+ ]
+}

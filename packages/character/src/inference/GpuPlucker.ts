@@ -8,8 +8,6 @@
 // is valid as an appr input — a buffer from a different device throws "Buffer is
 // associated with [Device], cannot be used with [Device]". Off that path, fall
 // back to the CPU `computePluckerRays`.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/GpuPlucker.ts @ cdd63b10
 
 import { Quaternion, Vector3 } from 'three/webgpu';
 

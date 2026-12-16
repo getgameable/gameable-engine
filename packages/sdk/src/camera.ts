@@ -6,10 +6,49 @@
  * mutates the runtime's single preallocated record, so setting the camera
  * every frame costs nothing.
  */
+import { copyCameraSettings } from './camera/settings';
+import { projectionMatrix, viewMatrix, unproject, screenCoordinates } from './view/matrices';
+import { viewInfo } from './camera/viewInfo';
 import { Transform } from './ecs';
 import { requireRuntime } from './state';
 import type { LookState } from './state';
-import type { CameraState, Quat, Vec3 } from './types';
+import type { CameraState, FightCameraCmd, Quat, Vec3 } from './types';
+
+/** The fight camera's request, as `camera.fight` takes it; everything but the two fighters optional. */
+export interface FightShotOptions {
+  /** The two fighters framed. */
+  a: number;
+  b: number;
+  /** Off: the camera is yours again. */
+  on?: boolean;
+  /** Lean in on a knockout, 0 to 1. */
+  closeUp?: number;
+  /** Glide out to the wide shot and hold it this many seconds (a knockdown), then back. */
+  wideFor?: number;
+  /** A shake added this step (0.02 a hit, 0.1 a knockout). */
+  shake?: number;
+  /** The winner it goes in close on. */
+  hero?: number;
+  /** The ring: an open floor with ropes (default) or a line between walls; the walls' half width; the ropes' line from the middle; the sides. */
+  openFloor?: boolean;
+  half?: number;
+  ropeLine?: number;
+  sides?: number;
+}
+
+const shotScratch: FightCameraCmd = {
+  on: true,
+  a: 0,
+  b: 0,
+  closeUp: 0,
+  wideFor: 0,
+  shake: 0,
+  hero: 0,
+  openFloor: true,
+  half: 5,
+  ropeLine: 4.25,
+  sides: 8,
+};
 
 /**
  * Round to f32, the precision every float in the WIT contract carries. Direct
@@ -76,6 +115,8 @@ export function makeCameraState(): CameraState {
  */
 export function resetCameraState(c: CameraState): void {
   const fresh = CAMERA_DEFAULTS;
+  copyCameraSettings(c, fresh);
+  c.cameraCut = undefined;
   c.mode = fresh.mode;
   c.projection = fresh.projection;
   c.position.x = fresh.position.x;
@@ -142,7 +183,23 @@ export interface CameraTarget {
  * @returns The facade.
  */
 export function createCameraFacade(target: CameraTarget) {
+  const lookTarget = { x: 0, y: 0, z: 0 };
   return {
+    /** View value creation, comparison and blending. */
+    viewInfo,
+    /** Fill a column-major WebGPU projection matrix without allocation. */
+    projectionMatrix,
+    /** Fill a column-major world-to-view matrix without allocation. */
+    viewMatrix,
+    /** Inverse project a pixel at view-axis depth into a world point. */
+    unproject,
+    /** Convert pixel and normalized screen coordinates. */
+    screenCoordinates,
+    /** Mark this fixed step as a camera cut. */
+    notifyCameraCut(): void {
+      target.camera().cameraCut = true;
+      target.touch();
+    },
     /**
      * Mount the camera at an entity's eyes.
      *
@@ -244,7 +301,7 @@ export function createCameraFacade(target: CameraTarget) {
         target.touch();
         return;
       }
-      const t = c.target ?? { x: 0, y: 0, z: 0 };
+      const t = c.target ?? lookTarget;
       t.x = f(point.x);
       t.y = f(point.y);
       t.z = f(point.z);
@@ -266,6 +323,30 @@ export function createCameraFacade(target: CameraTarget) {
      *
      * @returns The live record. Mutate it; do not replace it.
      */
+    /**
+     * The fight camera (the fight kit's script door), run on the host: from the side, between the two fighters,
+     * pulled back as they part, raised when one flies, never still, inside the ropes; a wide shot on a knockdown,
+     * in close on the winner. Say it every step while it is on; the camera is yours again with `on: false`.
+     *
+     * @param shot The two fighters and the moment.
+     * @returns Nothing.
+     */
+    fight(shot: FightShotOptions): void {
+      const s = shotScratch;
+      s.on = shot.on ?? true;
+      s.a = shot.a;
+      s.b = shot.b;
+      s.closeUp = shot.closeUp ?? 0;
+      s.wideFor = shot.wideFor ?? 0;
+      s.shake = shot.shake ?? 0;
+      s.hero = shot.hero ?? 0;
+      s.openFloor = shot.openFloor ?? true;
+      s.half = shot.half ?? 5;
+      s.ropeLine = shot.ropeLine ?? 4.25;
+      s.sides = shot.sides ?? 8;
+      requireRuntime().commands.fightCamera(s);
+      target.touch();
+    },
     get state(): CameraState {
       const c = target.camera();
       target.touch();
@@ -274,9 +355,12 @@ export function createCameraFacade(target: CameraTarget) {
   };
 }
 
-/** Nothing to do after a write: the frame's camera is always returned. */
-function noTouch(): void {
-  // The frame output points at `rt.camera`; there is nothing to queue.
+/**
+ * After a write: the frame output already points at `rt.camera`, so there is nothing to queue; the tick only
+ * remembers that the game placed the camera itself, so the built-in `player.camera` rig does not move it back.
+ */
+function markWritten(): void {
+  requireRuntime().cameraWritten = true;
 }
 
 /**
@@ -292,5 +376,5 @@ function noTouch(): void {
 export const camera = createCameraFacade({
   camera: () => requireRuntime().camera,
   look: () => requireRuntime().look,
-  touch: noTouch,
+  touch: markWritten,
 });

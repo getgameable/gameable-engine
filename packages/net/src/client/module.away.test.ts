@@ -94,12 +94,14 @@ describe('the net module', () => {
     expect(window.count() + document.count()).toBe(0);
   });
 
-  it('watches the link each fixed step: 2 s of silence reconnects', async () => {
+  it('watches the link each fixed step: 6 s of silence reconnects', async () => {
     const { connection, module, net } = await page();
     net.start();
     welcome(connection);
     connection.state = 'open';
-    for (let i = 0; i < 125; i += 1) module.fixedUpdate(1 / 60);
+    for (let i = 0; i < 359; i += 1) module.fixedUpdate(1 / 60);
+    expect(connection.reconnects).toEqual([]);
+    for (let i = 0; i < 2; i += 1) module.fixedUpdate(1 / 60);
     expect(connection.reconnects).toEqual(['silent']);
   });
 });

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "race-modular",
+  "title": "Modular obstacle race",
+  "description": "A twelve-player obstacle race with moving platforms, checkpoints and a finish line.",
+  "genres": ["racing", "platformer"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 12
+  },
+  "modules": ["match", "checkpoints", "placing", "movers", "walk-jump", "match-hud"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "gameplay.walk.walkSpeed": {
+        "type": "number",
+        "min": 0,
+        "max": 12
+      },
+      "gameplay.walk.runSpeed": {
+        "type": "number",
+        "min": 0,
+        "max": 20
+      },
+      "gameplay.walk.jumpSpeed": {
+        "type": "number",
+        "min": 0,
+        "max": 15
+      },
+      "gameplay.match.limitSeconds": {
+        "type": "number",
+        "min": 10,
+        "max": 600
+      }
+    }
+  },
+  "keywords": [
+    "race",
+    "obstacle",
+    "jumps",
+    "sweepers",
+    "platforms",
+    "finish",
+    "checkpoints",
+    "deathrun"
+  ],
+  "examplePrompts": [
+    "A twelve-player obstacle race with moving platforms, checkpoints and a finish line."
+  ],
+  "limits": [
+    "Fixed twelve-seat course capacity; keep maxPlayers and the seat arrays aligned.",
+    "The scene uses the engine-owned raceCandy theme."
+  ],
+  "notSupported": ["Vehicles", "Weapons"]
+}

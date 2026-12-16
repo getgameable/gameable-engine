@@ -1,0 +1,143 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "LevelSettings",
+      "position": [0, 0, 0],
+      "props": {
+        "killHeight": -100
+      }
+    },
+    {
+      "class": "PlayerStart",
+      "position": [2, 0, 0],
+      "name": "start"
+    },
+    {
+      "class": "TriggerBox",
+      "position": [3, 0, 0],
+      "name": "entry",
+      "props": {
+        "halfExtents": [0.4, 1, 1]
+      }
+    },
+    {
+      "class": "Pickup",
+      "position": [4, 0, 0],
+      "name": "key",
+      "props": {
+        "give": {
+          "item": "key",
+          "count": 1
+        },
+        "bob": 0,
+        "spin": 0
+      }
+    },
+    {
+      "class": "Door",
+      "position": [5, 0, -1],
+      "name": "gate",
+      "props": {
+        "lockedBy": "key",
+        "consumeKey": true,
+        "seconds": 0.1,
+        "openOffset": [0, 2, 0]
+      }
+    },
+    {
+      "class": "DamageVolume",
+      "position": [8, 0, 0],
+      "name": "pain",
+      "props": {
+        "halfExtents": [0.5, 1, 1],
+        "damagePerSecond": 10,
+        "interval": 0.2
+      }
+    },
+    {
+      "class": "CheckpointVolume",
+      "position": [10, 0, 0],
+      "name": "checkpoint",
+      "props": {
+        "order": 1
+      },
+      "yaw": 90
+    },
+    {
+      "class": "KillVolume",
+      "position": [14, 0, 0],
+      "name": "kill",
+      "props": {
+        "halfExtents": [0.5, 1, 1]
+      }
+    },
+    {
+      "class": "Interactable",
+      "position": [20, 0, 0],
+      "name": "terminal"
+    },
+    {
+      "class": "Spawner",
+      "position": [22, 0, 0],
+      "name": "spawner",
+      "props": {
+        "actorClass": "TargetPoint",
+        "points": "spawn-points",
+        "waves": [
+          {
+            "count": 2,
+            "every": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "class": "TargetPoint",
+      "position": [22, 0, 2],
+      "name": "point-a",
+      "tags": ["spawn-points"]
+    },
+    {
+      "class": "TargetPoint",
+      "position": [22, 0, -2],
+      "name": "point-b",
+      "tags": ["spawn-points"]
+    },
+    {
+      "class": "MovingPlatform",
+      "position": [25, 0, 0],
+      "name": "platform",
+      "props": {
+        "asset": "platform"
+      }
+    },
+    {
+      "class": "JumpPad",
+      "position": [28, 0, 0],
+      "name": "jump"
+    },
+    {
+      "class": "MeshActor",
+      "position": [30, 0, 0],
+      "name": "mesh",
+      "props": {
+        "asset": "crate"
+      }
+    },
+    {
+      "class": "AmbientSound",
+      "position": [0, 2, 0],
+      "name": "ambient",
+      "props": {
+        "sound": "wind"
+      },
+      "attachTo": "mesh"
+    },
+    {
+      "class": "CameraActor",
+      "position": [2, 4, 6],
+      "name": "camera"
+    }
+  ]
+}

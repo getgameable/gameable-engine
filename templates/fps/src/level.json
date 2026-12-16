@@ -1,0 +1,74 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "actors": [
+    {
+      "class": "PlayerStart",
+      "name": "playerStart",
+      "position": [0, 1.15, 9],
+      "tags": ["arena"]
+    },
+    {
+      "class": "GameMode",
+      "name": "arenaMode",
+      "position": [0, 0, 0],
+      "props": {
+        "respawnDelay": -1
+      }
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy1",
+      "position": [-9.5, 1.05, -9.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy2",
+      "position": [9.5, 1.05, -9.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy3",
+      "position": [-9.5, 1.05, 9.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy4",
+      "position": [9.5, 1.05, 9.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy5",
+      "position": [0, 1.05, -10.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "ArenaEnemy",
+      "name": "enemy6",
+      "position": [3, 1.05, -2],
+      "tags": ["arena"]
+    },
+    {
+      "class": "Medkit",
+      "name": "medkit1",
+      "position": [0, 1, 0],
+      "tags": ["arena"]
+    },
+    {
+      "class": "Medkit",
+      "name": "medkit2",
+      "position": [-8.5, 1, -8.5],
+      "tags": ["arena"]
+    },
+    {
+      "class": "Medkit",
+      "name": "medkit3",
+      "position": [8.5, 1, 8.5],
+      "tags": ["arena"]
+    }
+  ]
+}

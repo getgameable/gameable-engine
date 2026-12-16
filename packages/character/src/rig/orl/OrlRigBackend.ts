@@ -1,7 +1,7 @@
 // The exact MetaHuman rig as a `RigBackend`.
 //
-// Replaces aos-threejs-poc/src/ogs/graph/nodes/{OrlDeform,OrlShellDeform}.ts @
-// cdd63b10, which were graph nodes with ports. The two are folded into one backend
+// The ORL deform and shell-deform used to be
+// graph nodes with ports. The two are folded into one backend
 // with a MODE, because what they actually are is two answers to the same question
 // — "what does this DNA have to say about this branch's mesh?" — and keeping them
 // apart made `OGSBranch.makeDeform` decide between them by vertex count anyway:

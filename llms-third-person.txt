@@ -4,24 +4,25 @@
 
 # How to use these files
 
-A generated bundle of the Gameable Engine docs. Each file starts with `# FILE: <path>`.
+A generated Gameable Engine task bundle. Files start with `# FILE: <path>`.
 
-1. Read AGENTS.md, the first file below. Its numbered rules are enforced by
-   ESLint and `npm run check`, not advice.
-2. Copy templates/brawl or templates/collect or templates/fps or templates/hangout or templates/mystery or templates/steal or templates/survive or templates/third-person or templates/visit, or run
-   `npm create gameable my-game -- --template brawl`.
-3. Edit `src/game.ts` and `src/prefabs.ts` — plus `src/systems/*.ts` and
-   `src/assets.json` when a recipe says so. **Never edit `packages/*`**: if a
-   game needs an engine change, say so and stop. That is a missing feature.
-4. Run `npm run dev`, open http://localhost:5173. A save is a reload; there is
-   no build step.
-5. For one task, ask for its recipe by name ("show me
-   docs/recipes/add-a-weapon.md"). Each is Goal / Files you will edit / Steps /
-   Verify / See also, and touches at most two files. docs/recipes/index.md
-   lists them all.
+1. Read AGENTS.md first. ESLint and `npm run check` enforce its rules.
+2. Copy templates/third-person, or run
+   `npm create gameable my-game -- --template third-person`.
+3. Edit `src/game.ts` and `src/prefabs.ts`, plus `src/systems/*.ts` and
+   `src/assets.json` as recipes require. Never edit `packages/*` to build a game;
+   stop and report a missing engine feature if needed.
+4. Run `npm run dev` and open http://localhost:5173. Saving reloads; no build step.
+5. Ask for recipes by name, such as docs/recipes/add-a-weapon.md.
+   Each has Goal / Files you will edit / Steps / Verify / See also, and edits
+   at most two files. docs/recipes/index.md lists them all.
 
-Assets are addressed by string id, never a path or URL. Nothing in a system
-allocates. Import `three/webgpu`, never bare `three`.
+Assets use string ids, never paths or URLs. Nothing in a system allocates.
+Import `three/webgpu`, never bare `three`.
+
+Effects (hit sparks, fire, bloom): llms-effects.txt
+Lighting (styles, sun, lamps, shadows): llms-lighting.txt
+
 # FILE: AGENTS.md
 
 # AGENTS.md
@@ -53,6 +54,15 @@ SDK). `packages/gameable/entries.mjs` is the table.
   `npm run gen -w packages/gameable` writes the rest, and the test suite fails
   until it is there.
 
+## Look the game up first
+
+Asked for a game ("make a mario kart", "a maze where ghosts chase you")? Before you pick a template, run
+`npx gameable games find "<the request>"`. It prints the best three of the researched game cards (`games/INDEX.md`;
+each card is `games/<id>.md`) with scores, the template, its status and `weakMatch`. Status `exists`: start from that
+template. `port` or `planned`: start from its base template and build the card's rules, controls, HUD and look with
+the actors and components in its `build_with`. On `weakMatch` or `unsupported`, build from the closest card and say
+what the request needs that no card covers. Never ship a trademarked name, character or art.
+
 ## Read this before writing a game
 
 If you are building a game, do **not** read the whole repository. Read one
@@ -63,6 +73,11 @@ bundle:
 - `llms-visit.txt` — a character's page.
 - `llms-multiplayer.txt` — rooms and Play Solo.
 - `llms-character.txt` — splat characters in a game.
+- `llms-audio.txt` — music, effects and rhythm.
+- `llms-strategy.txt` — tower defense or RTS.
+- `llms-race.txt` — obstacle races and wheeled circuit racing.
+- `llms-ui.txt` — menus, cards, trivia, shops.
+- `llms-actors.txt` — actors, components, premade actors, level files and the game framework.
 
 They are generated, committed and size-budgeted. `llms.txt` is the index and
 `llms-full.txt` is the core corpus (360 KB cap) if you genuinely need it: everything
@@ -70,6 +85,21 @@ except the topic bundles' pages (rooms, splat characters), which it points to.
 
 Then: copy a template, edit `src/game.ts`, run `npm run dev`, follow one recipe.
 That is the whole path.
+
+## Build with the engine's actors first
+
+Check `llms-actors.txt` before writing systems: WheeledVehicle + vehicleMovement,
+createCircuitRace + CheckpointVolume lap gates, VehicleGripVolume, bindVehicleInput,
+AIController followRacingLine/chaseVehicle and cameraArm. Compose these pieces;
+see [Racing and vehicles](docs/recipes/racing-and-vehicles.md).
+
+## Starting play
+
+A title screen registers Play with `onStart` from `gameable/host`; its button
+calls `startGame({ reason: 'player' })`. Guest latches use `ctx.started` or the
+`start` event. Capture/playtest call `window.__gameable.startGame()` with their
+reason. Keep pointer lock and audio optional; skip pointer lock for capture.
+See [Start a game](docs/recipes/start-a-game.md).
 
 ## Commands
 
@@ -143,31 +173,35 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
     repository itself still develops and tests against the exact pin.
 14. **Placeholder assets are CC0 only** and capped at 12 MB. Anything with
     attribution requirements does not go in `gameable/placeholder`.
+15. **Game code turns and aims with the SDK, never its own math**: `setYaw`, `faceToward`,
+    `yawRotation`, `camera.lookAt`. Templates and recipes show the helpers, not quaternions.
 
 ## Repository map
 
-| Path                                                      | What                                                      |
-| --------------------------------------------------------- | --------------------------------------------------------- |
-| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry    |
-| `packages/sdk`                                            | The only import game code needs; owns the key table       |
-| `packages/wasm-host`                                      | Component loading, host bindings, direct mode             |
-| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork       |
-| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator |
-| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head) |
-| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                              |
-| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                   |
-| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers             |
-| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                 |
-| `templates/visit`                                         | A character's page: the studio exporter's inputs in       |
-| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                  |
-| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser       |
-| `wit/`                                                    | The `gameable:engine` WIT world                           |
-| `docs/`                                                   | VitePress source: how to use the engine, nothing else     |
-| `adr/`                                                    | Decision records: why the engine is the way it is         |
-| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules        |
-| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                |
-| `tools/eslint/`                                           | Local hard-rule plugin                                    |
-| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                           |
+| Path                                                      | What                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry       |
+| `packages/sdk`                                            | The only import game code needs; owns the key table          |
+| `packages/wasm-host`                                      | Component loading, host bindings, direct mode                |
+| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork          |
+| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator    |
+| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head)    |
+| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                                 |
+| `packages/world`                                          | Made worlds: a world package loaded and made playable        |
+| `packages/xr`                                             | Headsets and phones' room views: Enter VR, View in your room |
+| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                      |
+| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers                |
+| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                    |
+| `templates/visit`                                         | A character's page: the studio exporter's inputs in          |
+| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                     |
+| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser          |
+| `wit/`                                                    | The `gameable:engine` WIT world                              |
+| `docs/`                                                   | VitePress source: how to use the engine, nothing else        |
+| `adr/`                                                    | Decision records: why the engine is the way it is            |
+| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules           |
+| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                   |
+| `tools/eslint/`                                           | Local hard-rule plugin                                       |
+| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                              |
 
 ## Conventions
 
@@ -180,7 +214,7 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
 - Commit messages: `type: summary`, imperative, lowercase type.
 - **Anything with a look follows `STYLE.md`** — the Gameable
   tokens (dark canvas, mint accent, pink for errors, Plus Jakarta Sans, pills
-  and 16px cards) copied from the `aos-gameable-cc` frontend. Docs theme,
+  and 16px cards) copied from the Gameable studio. Docs theme,
   template shells, the HUD, overlays and error banners all use them. Do not
   invent a colour, radius or font.
 
@@ -205,7 +239,7 @@ cd my-adventure
 npm run dev
 ```
 
-Open the page, click the canvas, and play: WASD to move, shift to run, space to
+Open the page, click the canvas, and play: WASD to move, shift to sprint, space to
 jump, the mouse to swing the camera, `E` to interact, `1` and `2` to answer a
 question. A skinned character walks around a gaussian-splat arena with the
 camera on a boom behind it; two people will talk to you, two chests will open, one of them
@@ -276,8 +310,8 @@ export default defineGame({
   ],
 
   rules: {
-    walkSpeed: 1.6,
-    runSpeed: 4,
+    walkSpeed: 4,
+    runSpeed: 6.5,
     cameraDistance: 4.5,
     interactRange: 2,
     doorTravel: 2.4,
@@ -602,6 +636,197 @@ relies on it.
 - `packages/sdk/README.md` — gameable
 - [Build your first FPS](../start/02-first-fps.md)
 
+# FILE: docs/concepts/camera.md
+
+# Camera
+
+The guest chooses a view; the host draws it. Distances are metres, look angles
+are radians, and `fovYDeg` is vertical degrees. Import game APIs from `gameable`.
+
+## Pick a rig
+
+Use `player.camera: 'firstPerson'` or `'thirdPerson'` in `defineGame` for the
+built-in player rigs. The third-person rig retracts its boom against walls.
+[Tune the follow camera](../recipes/tune-the-follow-camera.md) in the adventure
+template. Use `createTopDownCamera` for pan/rotate/zoom controls; see
+[Top-down camera](../recipes/top-down-camera.md).
+
+For a custom system, preallocate its options and points, then write through
+`ctx.camera.firstPerson`, `follow`, or `set`; aim with `ctx.camera.lookAt`.
+An explicit camera write suppresses that step's built-in player rig. Reading
+`ctx.camera.state` also claims camera ownership, so use it deliberately.
+
+## Place a CameraActor
+
+A `CameraActor` owns a component named `cameraComponent`. Spawn one during init:
+
+```ts
+import {
+  CameraActor,
+  activateCamera,
+  cameraActorComponent,
+  spawnActor,
+  type GameContext,
+} from 'gameable';
+
+function placeCamera(ctx: GameContext): void {
+  const view = spawnActor(ctx, CameraActor, {
+    position: { x: 0, y: 3, z: 8 },
+    props: { fov: 55 },
+  });
+  cameraActorComponent.configure(view, {
+    aspectRatio: 16 / 9,
+    constrainAspectRatio: true,
+  });
+  activateCamera(ctx, view);
+}
+```
+
+The default orientation looks down -Z. `activateOnStart: true` selects a placed
+camera immediately; `autoActivateSeat: 0` selects it for seat zero (`-1` disables
+automatic selection). A seated controller is required for manager transitions.
+`deactivateCamera(ctx, seat)` releases an activated camera; the player rig resumes
+on the next step. With no other writer, the last view remains.
+
+Configure saved per-instance settings with `cameraActorComponent.configure`.
+For an orthographic view, set `projection: 'orthographic'` and `orthoWidth: 20`
+(the horizontal world span). `near`/`far` control clipping; automatic ortho planes
+are optional. `aspectRatio` plus `constrainAspectRatio: true` letterboxes the
+render to that ratio on resize. `postProcessSettings` and
+`postProcessBlendWeight` supply the camera's look through the host VFX sink.
+Call `notifyCameraCut(actor)` when an actor camera teleports; for a directly
+written view, use `ctx.camera.notifyCameraCut()` to reset interpolation.
+
+## Attach a cameraArm
+
+An actor camera can sit on a collision-aware boom. Declare components once,
+then use them on a pawn selected as the seat's view target:
+
+```ts
+import { cameraArm, cameraComponent, defineActor, scene } from 'gameable';
+
+const FollowView = defineActor('FollowView', {
+  components: {
+    root: scene(),
+    arm: cameraArm(4, {
+      attach: 'root',
+      targetOffset: [0, 1.6, 0],
+      socketOffset: [0.4, 0, 0],
+      probeSize: 0.12,
+      lagSpeed: 10,
+      rotationLag: true,
+      rotationLagSpeed: 10,
+    }),
+    cameraComponent: cameraComponent({ attach: 'arm', fov: 60 }),
+  },
+});
+```
+
+`targetOffset` moves the origin in world space; `socketOffset` shifts the boom
+endpoint locally. Position lag smooths the origin, rotation lag smooths the
+orientation, and collision retracts last. `probeSize: 0` uses a ray; a positive
+radius uses a sphere. `probeMask` selects collision layers. Control rotation
+and pitch/yaw/roll inheritance are optional; lag substepping and maximum lag
+distance bound damping. Arm history survives snapshots.
+
+## Blend and add effects per seat
+
+`cameraManager.forSeat(0)` returns the living seated controller's manager, or
+null. The player framework creates controllers. Use
+[`setViewTargetWithBlend`](../recipes/blend-to-a-cutscene-camera.md) to move
+between actors, and pass null to return to the pawn. Blend options are seconds,
+curve (`linear`, `cubic`, `easeIn`, `easeOut`, `easeInOut`), `blendExp`, and
+`lockOutgoing`. Zero time cuts; an interrupted blend starts from the visible pose.
+
+Configure modifiers once after the controller is seated; trigger shakes and fades
+on game events:
+
+```ts
+import { cameraManager, type GameContext } from 'gameable';
+
+function configureCamera(): void {
+  const manager = cameraManager.forSeat(0);
+  if (!manager) return;
+  manager.viewPitchMin = -1;
+  manager.viewPitchMax = 0.5;
+  manager.addNewCameraModifier({
+    id: 'close-view',
+    priority: 10,
+    modify(view, _dt, alpha) {
+      view.fovYDeg += (50 - view.fovYDeg) * alpha;
+    },
+  });
+}
+
+const impact = { amplitude: 0.08, frequency: 8, duration: 0.3 };
+const black = { x: 0, y: 0, z: 0 };
+function cameraImpact(ctx: GameContext): void {
+  const manager = cameraManager.forSeat(0);
+  manager?.startCameraShake(ctx, impact);
+  manager?.startCameraFade(0, 1, 0.5, black, true);
+}
+```
+
+`stopCameraFade()` clears a held fade. `setFOV(60)` locks FOV until
+`unlockFOV()`. Modifiers edit borrowed POV values in priority order; returning
+true stops later modifiers. Allocate nothing in callbacks. Register callbacks
+again in each fresh guest after seating; saved manager values survive snapshots. Actor
+hooks `calcCamera`, `getEyesViewPoint`, `onBecomeViewTarget` and
+`onEndViewTarget` customize view calculation and transitions.
+
+## Inspect and author a view
+
+`viewInfo.create` allocates a reusable camera value during init;
+`viewInfo.blendViewInfo` blends into it. `camera.projectionMatrix` and
+`camera.viewMatrix` write into caller-owned arrays. Their matrices are
+column-major with WebGPU depth 0..1; `camera.screenCoordinates` and
+`camera.unproject` use the same viewport. On the page,
+`window.__gameable.view.cameraMatrices()` returns copies of the actual host matrices.
+
+Page tools run in the browser console, outside the guest:
+
+```js
+const view = window.__gameable.view;
+const entity = view.entities().find((row) => row.name === 'monitor');
+if (entity) {
+  view.bounds(entity.id);
+  view.drawStatus(entity.id);
+  const photo = await view.capture({ target: entity.id, width: 512, height: 512 });
+  console.log(photo.target); // onScreen, pixels, coverage
+}
+```
+
+`entities()` includes undrawn entities; `drawStatus` distinguishes visibility,
+scene membership, placeholders and asset loading. `capture` returns a JPEG
+`dataUrl` from an independent perspective camera without moving the player.
+For a live texture inside the game, use
+[scene capture](../recipes/add-a-security-camera-screen.md).
+
+`window.__gameable.editor` provides a temporary viewport. Enter before using it:
+
+```js
+const editor = window.__gameable.editor;
+await editor.enter();
+editor.frameAll();
+editor.orthoView('top', 30);
+editor.bookmarks.set(0, 'Top');
+editor.viewMode.set('wireframe');
+editor.showFlags.set('grid', true);
+editor.bookmarks.jump(0);
+editor.exit();
+```
+
+Use `editor.actors()` to find actor ids, then `focus(id)`, `pilot(id)` / `eject()`,
+`hide(id)`, `isolate([id])` and `showAll()`. Piloting moves the actor through
+editor transform edits. Hide masks, diagnostic materials and bookmarks belong
+to the page session; game visibility uses
+[`visibility.setHidden`](../recipes/hide-and-show-things-at-runtime.md).
+`commands` lists command ids and default bindings; `executeCommand(id)` dispatches
+while editing. Query `viewMode.supports` and `showFlags.supports` before offering
+diagnostics: unsupported renderer features are rejected. Mesh diagnostics do not
+replace native splat shading. `editor.screenshot()` currently supports perspective
+only. Exiting restores the game's drawing state.
+
 # FILE: packages/sdk/README.md
 
 # gameable
@@ -610,7 +835,7 @@ relies on it.
 
 The guest-side API. `defineGame`, the bitecs re-exports, the built-in SoA
 components and systems, prefabs, and the `input` / `physics` / `camera` / `hud`
-/ `audio` / `character` facades that marshal across the wasm boundary without
+/ `audio` / `character` / `vfx` facades that marshal across the wasm boundary without
 allocating.
 
 Everything here runs in two places and must behave identically in both: QuickJS
@@ -737,7 +962,14 @@ const forward = { x: 0, y: 0, z: -1 };
   `moveCharacter`, `applyImpulse`, `setVelocity`, `teleport`), `camera`
   (`firstPerson`, `follow`, `set`, `lookAt`, `look`), `hud` (`set`,
   `invalidate`, `clear`), `audio` (`play`, `stop`, `listener`), `character`
-  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`).
+  (`setState`, `setClipWeights`, `setExpression`, `lookAt`, `say`, `hit`,
+  `recover`: see `docs/character-physics.md`), `vfx` (`burst`, `start`, `move`,
+  `stop`, `post`: declare `features: { vfx: true }`; see
+  [Add effects](../../docs/recipes/add-effects.md)), `playtest` (below).
+- **`playtest`** — marks for playtests: `death(cause)`, `win()`,
+  `goal(position)`, `reward`, `hazard(entity)` (what kills on any touch: the
+  playtest route goes around it). See `tell-a-playtest-what-happened.md`.
+- **`ctx.music`**, `ctx.audio.playOnBeat`, `fx`, `occlude`: see `llms-audio.txt`.
 - **`createGuest(host, definition)`** — the runtime behind both sandbox modes.
   `gameable/host` calls it for you.
 - **`createRng(seed)`**, `assetId(name)`, `writeSnapshot` / `readSnapshot`,
@@ -763,6 +995,10 @@ host call. It returns false for unknown, steep, unsupported and airborne states,
 including a stationary jump apex. The body buffer now has stride 15; rebuild
 hosts, guests and replay fixtures together. Snapshots use version 2 because the
 contact lane is persisted; version 1 snapshots are rejected explicitly.
+
+### UI
+
+Menus, cards, drag and drop, text entry: `ctx.ui`. See [Game screens and UI](../../docs/concepts/ui.md).
 
 ## Gotchas
 
@@ -806,199 +1042,80 @@ contact lane is persisted; version 1 snapshots are rejected explicitly.
 
 # FILE: templates/third-person/src/game.ts
 
-/**
- * The game.
- *
- * **This is the file to edit.** Everything else in `src/` is scenery: the
- * prefabs say what things are made of, the systems say what they do, and this
- * file says which of them exist, where, and with what numbers.
- *
- * The declarative fields (`assets`, `world`, `player`, `spawns`) are sugar over
- * built-in systems, so two games that declare the same thing behave
- * identically. `rules` is handed straight back as `ctx.rules`, which is where
- * every tuning number in this template comes from — change one there and
- * nothing else has to know.
- *
- * The whole file runs **inside the wasm guest**. It may not touch the DOM,
- * fetch anything, or ask for the time; the only way out is a command in
- * `frame-output`, and the facades on `ctx` build those for you.
- */
-import { defineGame, query, type GameContext, type PrefabDef, type SpawnSpec } from 'gameable';
-
-import { arenaSpawns, type SpawnPoint } from './arena';
+/** Adventure rules and systems. Place the world in level.json (src/levels/ lists every level); add new behaviours in actors/. */
+import { actors, defineGame } from 'gameable';
+import './actors/Adventure';
+import './actors/Chest';
+import './actors/Key';
+import './actors/Npc';
+import { levels } from './levels';
 import { resetHud, updateHud } from './hud';
-import {
-  CHEST_CENTRE,
-  CHEST_COLOUR,
-  Chest,
-  ChestPrefab,
-  DOOR_CENTRE,
-  DOOR_COLOUR,
-  Door,
-  DoorPrefab,
-  GuidePrefab,
-  HERO_CENTRE,
-  HERO_COLOUR,
-  HeroPrefab,
-  KeyChestPrefab,
-  MAX_ENTITIES,
-  NPC_CENTRE,
-  NPC_COLOUR,
-  Npc,
-  WandererPrefab,
-  resetInteractables,
-  tint,
-} from './prefabs';
+import { DOOR_COLOUR, HeroPrefab, MAX_ENTITIES, tint } from './prefabs';
 import { PHYSICS_OPTIONS } from './physicsOptions';
 import { dialogueSystem, resetDialogue } from './systems/dialogue';
-import { classifyInteractables, interactSystem, resetInteract } from './systems/interact';
 import { locomotionSystem, resetLocomotion } from './systems/locomotion';
 import { paintPlayers, resetPaint } from './systems/paintPlayers';
+import { questSystem, resetQuest } from './systems/quest';
+import { madeWorldSystem } from './systems/world';
 
-// A room server loads this module for the definition; it finds the page's
-// physics options here too, so the two never keep separate copies.
 export { PHYSICS_OPTIONS } from './physicsOptions';
 
-/** Where the hero starts, lifted so the capsule's feet are on the floor. */
-const HERO_SPAWN: readonly number[] = [
-  arenaSpawns.hero.position[0],
-  arenaSpawns.hero.position[1] + HERO_CENTRE,
-  arenaSpawns.hero.position[2],
-];
-
-/**
- * One entry of the declarative `spawns` list: on its own feet, facing its
- * spawn yaw. A capsule had no front; a person does.
- *
- * @param prefab The prefab to place.
- * @param spawn A point from `src/arena.ts`.
- * @param centre Height of the body's centre above its feet, metres.
- * @returns The spawn entry.
- */
-function place(prefab: PrefabDef, spawn: SpawnPoint, centre: number): SpawnSpec {
-  const half = spawn.yaw * 0.5;
-  return {
-    prefab,
-    position: [spawn.position[0], spawn.position[1] + centre, spawn.position[2]],
-    rotation: [0, Math.sin(half), 0, Math.cos(half)],
-  };
-}
-
-/**
- * Paint the level, once, the frame it exists.
- *
- * The people wear the sample character; the props are boxes the size of their
- * own physics bodies, so a coat of paint is the difference between "an
- * adventure" and "four grey lozenges".
- *
- * @param ctx The frame context.
- * @returns Nothing.
- */
-function paintTheLevel(ctx: GameContext): void {
-  // Alone there is one hero; in a room `paintPlayers` paints each as they join.
-  if (ctx.player !== 0) tint(ctx.player, HERO_COLOUR);
-  for (const e of query(ctx.world, [Npc])) tint(e, NPC_COLOUR);
-  for (const e of query(ctx.world, [Chest])) tint(e, CHEST_COLOUR);
-  for (const e of query(ctx.world, [Door])) tint(e, DOOR_COLOUR);
-}
-
 export default defineGame({
-  // Optional engine features this game opts into; the page resolves each by name.
-  // Add `multiplayer: { maxPlayers: 6 }` to play in rooms with friends: every
-  // player explores, opens chests and talks for themselves
-  // (docs/recipes/play-with-friends.md).
-  features: { characters: true },
-  // Manifest ids, resolved once during init. Never a path, never a URL.
+  // Add multiplayer: { maxPlayers: 6 } to explore together on the authority.
+  // The movement system (studio characters moved by a performer's takes), the hero snappy.
+  features: { characters: { motion: { responsiveness: 0.9 } } },
   assets: ['env.arena', 'char.hero', 'char.guide', 'sfx.key', 'sfx.door', 'sfx.talk', 'sfx.step'],
-
-  // The same gravity the page's physics world gets (see `src/physicsOptions.ts`).
   world: { gravity: PHYSICS_OPTIONS.gravity[1], maxEntities: MAX_ENTITIES },
-
+  levels,
+  startLevel: 'main',
   player: {
     prefab: HeroPrefab,
-    spawn: HERO_SPAWN,
+    spawn: 'playerStart',
     camera: 'thirdPerson',
-    // The boom, restated by `src/systems/locomotion.ts` every frame so the
-    // orbit it computes and the rig the engine drives cannot drift apart.
     distance: 4.5,
     height: 0.4,
     sensitivity: 0.0024,
   },
-
-  // The level. Five props, all of them declarative, because every prefab says
-  // what it is with tags — nothing has to be patched up after the spawn.
-  spawns: [
-    place(GuidePrefab, arenaSpawns.npcs[0], NPC_CENTRE),
-    place(WandererPrefab, arenaSpawns.npcs[1], NPC_CENTRE),
-    place(KeyChestPrefab, arenaSpawns.chests[0], CHEST_CENTRE),
-    place(ChestPrefab, arenaSpawns.chests[1], CHEST_CENTRE),
-    place(DoorPrefab, arenaSpawns.door, DOOR_CENTRE),
-  ],
-
-  // Every number the systems read. This is the tuning surface.
   rules: {
-    // Near the speeds the rig's clips were baked at, so the feet do not skate.
-    walkSpeed: 1.6,
-    runSpeed: 4,
+    // The performer's own paces, so the feet do not skate: moving is a run (3.5 to 4.4 m/s),
+    // Shift a sprint (5.6 to 7.0). A walk is 1.5 to 1.9.
+    walkSpeed: 4,
+    runSpeed: 6.5,
     jumpLockFrames: 10,
     cameraDistance: 4.5,
     cameraHeight: 0.4,
     cameraPitch: -0.22,
     cameraMinPitch: -1.15,
     cameraMaxPitch: 0.6,
-    interactRange: 2,
-    // Cosine of the half-angle of the "in front of me" cone: 0.3 is about 72
-    // degrees either side, which is generous enough not to feel fiddly.
-    interactFacing: 0.3,
     messageSeconds: 2.5,
-    doorTravel: 2.4,
-    doorSpeed: 1.6,
     winMessage: 'You escaped',
   },
 
-  init: (ctx) => {
-    resetInteractables();
-    resetInteract();
+  init(ctx) {
+    resetQuest(ctx);
+    const door = actors.named('exit');
+    if (door) tint(door.entity, DOOR_COLOUR);
     resetDialogue();
     resetLocomotion(ctx);
     resetHud();
     resetPaint();
-
-    classifyInteractables(ctx);
-    paintTheLevel(ctx);
-
     ctx.hud.invalidate();
-    console.log(`adventure ready: ${String(arenaSpawns.npcs.length)} people to talk to`);
   },
-
-  // Run in order, once per fixed step, after the built-ins. Locomotion decides
-  // where the hero and the camera are, interact decides what `E` would do, and
-  // dialogue runs whatever conversation interact started. With multiplayer on
-  // they run on the room's authority, once per player, each from that player's
-  // keys; a shared chest or door stays shared, a conversation is one player's.
-  systems: [paintPlayers, locomotionSystem, interactSystem, dialogueSystem, updateHud],
+  // Actor hooks handle interaction first; these systems move players and compose their HUDs.
+  systems: [
+    madeWorldSystem,
+    paintPlayers,
+    locomotionSystem,
+    questSystem,
+    dialogueSystem,
+    updateHud,
+  ],
 });
 
 # FILE: templates/third-person/src/prefabs.ts
 
-/**
- * What the things in this game are made of.
- *
- * A prefab is a pure declaration — it resolves nothing and is safe at module
- * scope. `ctx.spawn(Prefab, position)` turns one into an entity, writes the
- * built-in components, and queues the commands the host needs.
- *
- * A prop is a box the size of its own physics shape, so changing `dims`
- * changes what you see as well as what you hit. A prefab with a `character`
- * draws a real rig instead, standing on the same body's feet.
- *
- * **The tags are the vocabulary.** `Interactable` says "E does something here",
- * and one of `Chest` / `Door` / `Npc` / `Key` says what. That is why every
- * prefab below is declarative — nothing has to be patched up after the spawn,
- * so `src/game.ts` can lay the level out in a `spawns` list and the systems can
- * ask what a thing is with one array read.
- */
-import { activeRuntime, Pickup, Player, prefab } from 'gameable';
+/** Hero body, shared dimensions and the placeholder palette. */
+import { activeRuntime, Player, prefab } from 'gameable';
 
 /**
  * Entity ceiling. Must match `world.maxEntities` in `src/game.ts`, because the
@@ -1022,107 +1139,10 @@ export const HERO_CENTRE = HERO_RADIUS + HERO_HALF_HEIGHT;
 export const NPC_RADIUS = 0.35;
 /** Half-height of an NPC capsule's cylindrical section, metres. */
 export const NPC_HALF_HEIGHT = 0.7;
-/** Height of an NPC capsule's centre above its feet. */
-export const NPC_CENTRE = NPC_RADIUS + NPC_HALF_HEIGHT;
-/** Height of an NPC's eyes above its feet: what a hero looks at. */
-export const NPC_EYE_HEIGHT = 1.55;
-
 /** Chest half extents, metres. */
 export const CHEST_HALF: readonly [number, number, number] = [0.42, 0.28, 0.3];
-/** Height of a chest's centre above its feet. */
-export const CHEST_CENTRE = CHEST_HALF[1];
-
-/** Door half extents, metres: a slab as wide as a doorway. */
-export const DOOR_HALF: readonly [number, number, number] = [1.1, 1.2, 0.18];
-/** Height of the door's centre above the floor. */
-export const DOOR_CENTRE = DOOR_HALF[1];
-
 /** Key half extent, metres. */
 export const KEY_HALF = 0.12;
-/** How high above the floor a dropped key floats. */
-export const KEY_HEIGHT = 0.5;
-
-// ---------------------------------------------------------------------------
-// Tags
-// ---------------------------------------------------------------------------
-
-/** Tag: `E` does something when the hero is in front of this. */
-export const Interactable: Record<string, never> = {};
-
-/** Tag: a chest. Open it. */
-export const Chest: Record<string, never> = {};
-
-/** Tag: this chest is the one with the key in it. */
-export const HoldsKey: Record<string, never> = {};
-
-/** Tag: the door out. It only opens with the key. */
-export const Door: Record<string, never> = {};
-
-/** Tag: somebody to talk to. */
-export const Npc: Record<string, never> = {};
-
-/** Tag: this NPC runs the `guide` conversation in `src/dialogue.json`. */
-export const Guide: Record<string, never> = {};
-
-/** Tag: this NPC runs the `wanderer` conversation in `src/dialogue.json`. */
-export const Wanderer: Record<string, never> = {};
-
-/** Tag: a key lying on the floor. */
-export const Key: Record<string, never> = {};
-
-// ---------------------------------------------------------------------------
-// Interaction kinds
-// ---------------------------------------------------------------------------
-
-/** Not interactable, or not yet classified. */
-export const KIND_NONE = 0;
-/** A chest. */
-export const KIND_CHEST = 1;
-/** The door. */
-export const KIND_DOOR = 2;
-/** An NPC. */
-export const KIND_NPC = 3;
-/** A key on the floor. */
-export const KIND_KEY = 4;
-
-/**
- * Which kind each interactable is, and whether it has already been used.
- *
- * Flat lanes indexed by entity id: that is what a component is in this ECS, and
- * it means the interact system reads one number per candidate rather than
- * asking bitecs three questions. `classifyInteractables` fills `kind` in from
- * the tags once, in `init`; `used` is written as the game is played.
- */
-export const interactables = {
-  /** One of the `KIND_*` constants. */
-  kind: new Uint8Array(MAX_ENTITIES),
-  /** 1 once a chest has been opened or a door has been unlocked. */
-  used: new Uint8Array(MAX_ENTITIES),
-};
-
-/**
- * Forget every classification. Call from `defineGame({ init })` **before**
- * classifying, because module-level state survives a rebuild and is frozen
- * into the wasm component by Wizer.
- *
- * @returns Nothing.
- */
-export function resetInteractables(): void {
-  interactables.kind.fill(0);
-  interactables.used.fill(0);
-}
-
-// ---------------------------------------------------------------------------
-// Prefabs
-// ---------------------------------------------------------------------------
-
-/**
- * The hero: a capsule driven by the host character controller, wearing the
- * sample character.
- *
- * Unlike the FPS player it is drawn, because the camera is behind it — that is
- * the whole point of a third-person game.
- */
 export const HeroPrefab = prefab({
   name: 'hero',
   character: 'char.hero',
@@ -1145,112 +1165,6 @@ export const HeroPrefab = prefab({
   components: [Player],
 });
 
-/** Body every NPC shares: a capsule that stands where it is put. */
-const NPC_BODY = {
-  shape: 'capsule',
-  dims: [NPC_RADIUS, NPC_HALF_HEIGHT],
-  kind: 'character',
-  mass: 70,
-  layer: { character: true },
-  mask: { defaultLayer: true, staticGeometry: true, player: true, character: true },
-  flags: { reportContacts: true, noSleep: true },
-} as const;
-
-/**
- * The guide: the NPC standing in front of where the hero starts.
- *
- * `character: 'char.guide'` is the interesting line. It makes `ctx.spawn` emit
- * a `spawn-character` naming an id in `src/assets.json`, and the host loads
- * that rig, hides the capsule and blends its clips from whatever
- * `character.setState` last said. Point the id at a different entry and this
- * file does not change.
- */
-export const GuidePrefab = prefab({
-  name: 'guide',
-  body: NPC_BODY,
-  character: 'char.guide',
-  components: [Interactable, Npc, Guide],
-});
-
-/** The wanderer: a second NPC, with a shorter script and no branch. */
-export const WandererPrefab = prefab({
-  name: 'wanderer',
-  body: NPC_BODY,
-  character: 'char.guide',
-  components: [Interactable, Npc, Wanderer],
-});
-
-/** Body both chests share: a static box you cannot walk through. */
-const CHEST_BODY = {
-  shape: 'box',
-  dims: CHEST_HALF,
-  kind: 'fixed',
-  layer: { defaultLayer: true },
-  mask: { player: true, character: true },
-} as const;
-
-/** The chest with the key in it. */
-export const KeyChestPrefab = prefab({
-  name: 'chest-key',
-  body: CHEST_BODY,
-  components: [Interactable, Chest, HoldsKey],
-});
-
-/** A chest with nothing in it. Adventure games are like that. */
-export const ChestPrefab = prefab({
-  name: 'chest',
-  body: CHEST_BODY,
-  components: [Interactable, Chest],
-});
-
-/**
- * The door out: a kinematic slab.
- *
- * Kinematic, not fixed, because it moves and nothing pushes it — the interact
- * system slides it sideways with `physics.teleport`, which the host turns into
- * a `set-body-transform`.
- */
-export const DoorPrefab = prefab({
-  name: 'door',
-  body: {
-    shape: 'box',
-    dims: DOOR_HALF,
-    kind: 'kinematic',
-    layer: { defaultLayer: true },
-    mask: { player: true, character: true },
-  },
-  components: [Interactable, Door],
-});
-
-/** The key, once a chest has coughed it up: a small gold box on the floor. */
-export const KeyPrefab = prefab({
-  name: 'key',
-  body: {
-    shape: 'box',
-    dims: [KEY_HALF, KEY_HALF, KEY_HALF],
-    kind: 'fixed',
-    layer: { pickup: true },
-    mask: { player: true },
-    flags: { sensor: true },
-  },
-  components: [Interactable, Key, Pickup],
-});
-
-// ---------------------------------------------------------------------------
-// Paint
-// ---------------------------------------------------------------------------
-
-/**
- * Paint an entity: its placeholder mesh, or its character's materials.
- *
- * `set-material-param` is a normal frame-output command; there is no facade
- * for it on `ctx` because a real game sets a material through its asset, not
- * through a uniform. Call it right after `ctx.spawn`, once, never per frame.
- *
- * @param entity The entity to paint.
- * @param colour Linear RGB, each component 0..1.
- * @returns The entity, so this can wrap a `ctx.spawn` call.
- */
 export function tint(entity: number, colour: readonly [number, number, number]): number {
   activeRuntime().commands.setMaterialParam(entity, 'color', {
     tag: 'color',
@@ -1276,6 +1190,9 @@ export const KEY_COLOUR: readonly [number, number, number] = [0.92, 0.78, 0.2];
 
 ## Goal
 
+For new games, start with an actor and its `interactable()` component; see
+[make your own actor](./make-your-own-actor.md).
+
 A new kind of thing in the world that the hero can walk up to and press `E` at:
 a lever that unlocks the door without a key. When it is in reach the HUD says
 `E: pull lever`, and pulling it opens the door.
@@ -1283,7 +1200,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
 ## Files you will edit
 
 - `src/prefabs.ts`
-- `src/systems/interact.ts`
+- `src/systems/quest.ts`
 
 ## Steps
 
@@ -1321,7 +1238,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
    export const KIND_LEVER = 5;
    ```
 
-3. **Classify it.** In `src/systems/interact.ts`, add one branch to
+3. **Classify it.** In `src/systems/quest.ts`, add one branch to
    `classifyInteractables`, which runs once during `init`:
 
    ```ts
@@ -1332,7 +1249,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
        : /* …the existing chain… */ KIND_NONE;
    ```
 
-4. **Give it a prompt.** Still in `src/systems/interact.ts`, one line in
+4. **Give it a prompt.** Still in `src/systems/quest.ts`, one line in
    `promptFor`:
 
    ```ts
@@ -1353,7 +1270,7 @@ a lever that unlocks the door without a key. When it is in reach the HUD says
    }
    ```
 
-6. **Put one in the level.** Add a point to `src/arena.ts` and an entry to the
+6. **Put one in the level.** Add a point to `src/level.json` and an entry to the
    `spawns` list in `src/game.ts` — the same two lines every other prop uses.
    Paint it in `init` with `tint(entity, LEVER_COLOUR)`.
 
@@ -1381,6 +1298,10 @@ hundred steps.
 # FILE: docs/recipes/add-npc-dialogue.md
 
 # Add NPC dialogue
+
+> Scripted lines with fixed choices. For a character the player talks to in their own words (an AI NPC with a
+> persona and a voice, on Convorcher), see [Talk to a character](./talk-to-a-character.md) and the
+> `llms-talking-character.txt` bundle.
 
 ## Goal
 
@@ -1444,7 +1365,7 @@ change to the dialogue system.
    }
    ```
 
-4. **Put them in the level.** A point in `src/arena.ts` and an entry in the
+4. **Put them in the level.** A point in `src/level.json` and an entry in the
    `spawns` list in `src/game.ts`, lifted by `NPC_CENTRE` like the others.
 
 That is the whole recipe. Everything else is already done for you:
@@ -1737,4 +1658,73 @@ LFS pointer where the 3 MB file should be — `git lfs pull` fixes it, and
 - [Animation](../concepts/animation.md) — the locomotion blend and the `extras.aos` clip contract
 - [Give an NPC a face](./give-an-npc-a-face.md) — the GNM splat head, for a face that moves
 - `packages/assets-aosrig/README.md` — gameable/aosrig
+
+# FILE: docs/recipes/start-a-game.md
+
+# Start a game
+
+## Goal
+
+Share one Play action between people, the sandbox and playtest.
+
+## Files you will edit
+
+- `src/main.ts` — the page's Play action and existing button.
+- `src/game.ts` — gameplay latches in the guest.
+
+## Steps
+
+1. In page code, register everything the existing Play action does with
+   `onStart`; never start through another DOM event or guessed key.
+
+   ```ts
+   import { onStart, startGame } from 'gameable/host';
+
+   onStart(({ reason }) => {
+     document.querySelector('#title')?.classList.add('hidden');
+     if (reason === 'player') {
+       document.querySelector('canvas')?.requestPointerLock();
+     }
+   });
+   document.querySelector('#play')?.addEventListener('click', () => {
+     void startGame({ reason: 'player' });
+   });
+   ```
+
+   Callbacks run once in order; the first runs synchronously. Promises are
+   awaited. Capture skips pointer lock and audio permission. Unregister on disposal.
+
+2. Gate gameplay with `ctx.started`: true before systems receive the `start`
+   event, until init. Keep drawing camera/HUD while waiting. First-input
+   latches must also accept `start` (reasons: `player`, `capture`, `playtest`).
+
+   ```ts
+   import { defineGame } from 'gameable';
+
+   export default defineGame({
+     update(ctx) {
+       if (!ctx.started) return;
+     },
+   });
+   ```
+
+Solo `ctx.data` saves persist; version them with `defineGame({ save: { version, migrate } })`.
+
+## Verify
+
+Press Play. Reload; the sandbox calls
+`await window.__gameable.startGame({ reason: 'capture' })`; the playtest agent
+uses `{ reason: 'playtest' }`. Omitting options defaults to `player`.
+Both paths run Play and send one guest event. The promise waits for two rendered
+frames after enqueue. Repeated calls resolve immediately, even during Play.
+`window.__gameable.started` is read-only: true when the event is queued.
+Callback failures reject once; later calls do not retry. Rebuild compiled guests.
+
+## See also
+
+- [Add a HUD element](./add-a-hud-element.md)
+- [Engine loop](../concepts/engine-loop.md)
+
+Use `defineGame({ framework: 'default' })` for default match actors and HUD; `ctx.pause.push('menu')` pauses until the page calls `game.pause.pop('menu')`.
+Travel removes level actors and code spawns; mark actors `persist: 'session'` to keep them with players, and use `ctx.levels.load(ctx, name, { arrival: true })` to require a destination start before teardown.
 

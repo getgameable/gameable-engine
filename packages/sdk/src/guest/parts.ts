@@ -39,7 +39,7 @@ export interface GuestParts {
   /** True when the game turns on `features.multiplayer`. */
   readonly multiplayer: boolean;
   /** The single reused output record. Mutated, never rebuilt. */
-  readonly output: FrameOutput;
+  readonly output: FrameOutput & { look: NonNullable<FrameOutput['look']> };
 }
 
 /**
@@ -55,7 +55,7 @@ export function createGuestParts(
 ): GuestParts {
   const rt = createRuntimeState(host, definition, maxEntities);
   const net = new NetFacade(rt);
-  const data = new DataFacade(rt);
+  const data = new DataFacade(rt, definition.save);
   const ctx = createGameContext(rt, definition, net, data);
   return {
     host,
@@ -73,11 +73,13 @@ export function createGuestParts(
     multiplayer:
       definition.features?.multiplayer !== undefined && definition.features.multiplayer !== false,
     output: {
+      look: { yaw: 0, pitch: 0 },
       transforms: new Float32Array(0),
       commands: rt.commands.list,
       localCommands: rt.localCommands.list,
       camera: rt.camera,
       hud: undefined,
+      ui: undefined,
     },
   };
 }
@@ -99,8 +101,26 @@ export function guard<T>(host: HostApi, label: string, fn: (arg: T) => void, arg
     fn(arg);
     return true;
   } catch (err) {
-    const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
-    host.log('error', `${label} threw: ${message}`);
+    host.log('error', `${label} threw: ${formatGuestError(err)}`);
     return false;
   }
+}
+
+/**
+ * Format a guest exception with at most eight indented stack lines.
+ *
+ * @param err Thrown value.
+ * @returns Error name, message and available stack frames, or the stringified value.
+ * @example const message = formatGuestError(new Error('Invalid actor state'));
+ */
+export function formatGuestError(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  const message = `${err.name}: ${err.message}`;
+  if (!err.stack) return message;
+  const lines = err.stack.split('\n');
+  const first = lines[0].trim();
+  const start = first === message || first === err.message ? 1 : 0;
+  let output = message;
+  for (let i = start; i < lines.length && i < start + 8; i++) output += `\n  ${lines[i].trim()}`;
+  return output;
 }

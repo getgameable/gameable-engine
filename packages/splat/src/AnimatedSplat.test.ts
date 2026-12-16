@@ -11,11 +11,11 @@
  * outlive every despawned character, and the counting sort used to cost four command encoders
  * and four queue submissions per splat per frame instead of one.
  */
-import { PerspectiveCamera, StorageBufferAttribute } from 'three/webgpu';
+import { PerspectiveCamera, Scene, StorageBufferAttribute } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AnimatedSplat, createAnimatedSplat } from './AnimatedSplat.js';
+import { AnimatedSplat, createAnimatedSplat, SINK_NODE_NAMES } from './AnimatedSplat.js';
 import { acquireStorageGPUBuffer, releaseStorageAttribute } from './backendBuffers.js';
 import { isCountingSortPatched } from './sortPatch.js';
 
@@ -49,7 +49,7 @@ interface Harness {
   readonly destroyed: object[];
   /** Every `renderer.compute` call, with the argument it was given. */
   readonly computes: unknown[];
-  /** `queue.writeBuffer` call count — `clearSlots` is the only caller. */
+  /** `queue.writeBuffer` and `clearBuffer` call count — `clearSlots` is the only caller. */
   readonly writes: () => number;
   /** The fake buffer behind an attribute, if the backend ever made one. */
   readonly bufferOf: (attribute: object) => FakeGPUBuffer | undefined;
@@ -71,10 +71,13 @@ function harness(): Harness {
   const destroyed: object[] = [];
   const computes: unknown[] = [];
   const writeBuffer = vi.fn();
+  // clearSlots clears on the GPU (clearBuffer in one submitted encoder)
+  const clearBuffer = vi.fn();
+  const createCommandEncoder = () => ({ clearBuffer, finish: () => ({}) });
 
   const backend = {
     isWebGLBackend: false,
-    device: { queue: { writeBuffer } },
+    device: { queue: { writeBuffer, submit: vi.fn() }, createCommandEncoder },
     createStorageAttribute(attribute: object) {
       if (data.has(attribute)) return;
       created.push(attribute);
@@ -112,7 +115,7 @@ function harness(): Harness {
     created,
     destroyed,
     computes,
-    writes: () => writeBuffer.mock.calls.length,
+    writes: () => writeBuffer.mock.calls.length + clearBuffer.mock.calls.length,
     bufferOf: (attribute) => data.get(attribute)?.buffer,
   };
 }
@@ -162,12 +165,12 @@ describe('AnimatedSplat.dispose', () => {
     const attributes = materialise(splat, test);
 
     // centre, covarianceA, covarianceB, colour + order, bin, histogram, offset.
-    expect(attributes).toHaveLength(8);
+    expect(attributes).toHaveLength(13);
     expect(attributes.every((a) => test.bufferOf(a)?.destroyed === false)).toBe(true);
 
     splat.dispose();
 
-    expect(test.destroyed).toHaveLength(8);
+    expect(test.destroyed).toHaveLength(13);
     expect(new Set(test.destroyed)).toEqual(new Set(attributes));
   });
 
@@ -183,7 +186,7 @@ describe('AnimatedSplat.dispose', () => {
     buffers.sphericalHarmonicsContributionRead = { isNode: true, value: contribution };
 
     const attributes = materialise(splat, test);
-    expect(attributes).toHaveLength(9);
+    expect(attributes).toHaveLength(14);
     expect(attributes).toContain(contribution);
 
     splat.dispose();
@@ -260,12 +263,33 @@ describe('AnimatedSplat.dispose', () => {
   });
 });
 
+/** What `setSortDepthCurve` does for a place: back to the counting sort, whose histogram its draw reads. */
+function releaseStableSort(splat: { splat: unknown }): void {
+  (splat.splat as { _stableSort: { release(): void } })._stableSort.release();
+}
+
 describe('AnimatedGaussianSplat.updateSort', () => {
+  it('sorts a character with the stable sort, in one renderer.compute call', async () => {
+    const test = harness();
+    const splat = await makeSplat(test);
+    const camera = new PerspectiveCamera();
+    camera.updateMatrixWorld(true);
+
+    expect(splat.splat.updateSort(test.renderer, camera)).toBe(true);
+
+    // The key, then count, scan, bases and scatter for each of two digits, inside one pass.
+    expect(test.computes).toHaveLength(1);
+    expect(test.computes[0]).toHaveLength(9);
+    const sort = (splat.splat as unknown as { _sort: Record<string, unknown> })._sort;
+    expect(test.computes[0]).not.toContain(sort._histogramNode);
+  });
+
   it('dispatches the counting sort as one renderer.compute call, not four', async () => {
-    // `createAnimatedSplat` applies the prototype patch; this is what a game gets.
+    // `createAnimatedSplat` applies the prototype patch; this is what a place gets.
     expect(isCountingSortPatched()).toBe(true);
     const test = harness();
     const splat = await makeSplat(test);
+    releaseStableSort(splat);
     const camera = new PerspectiveCamera();
     camera.updateMatrixWorld(true);
 
@@ -286,6 +310,7 @@ describe('AnimatedGaussianSplat.updateSort', () => {
   it('falls back to upstream’s four calls when a pass node is missing', async () => {
     const test = harness();
     const splat = await makeSplat(test);
+    releaseStableSort(splat);
     const camera = new PerspectiveCamera();
     camera.updateMatrixWorld(true);
 
@@ -350,5 +375,160 @@ describe('one storage attribute a producer writes itself', () => {
     expect(releaseStorageAttribute(test.renderer, attribute)).toBe(true);
     expect(test.destroyed).toEqual([attribute]);
     expect(releaseStorageAttribute(test.renderer, attribute)).toBe(false);
+  });
+});
+
+describe('AnimatedSplat point shape', () => {
+  it("draws the engine's point by default, takes a point shape by name, and the studio kernel's name as 'studio'", async () => {
+    const test = harness();
+    const plain = await makeSplat(test);
+    expect(plain.splat.pointShape).toBe('engine');
+    expect(plain.splat.kernel).toBe('three');
+
+    const studio = await createAnimatedSplat(test.renderer, { capacity: 8, kernel: 'studio' });
+    expect(studio.splat.pointShape).toBe('studio');
+    expect(studio.splat.kernel).toBe('studio');
+
+    const sizeAware = await createAnimatedSplat(test.renderer, {
+      capacity: 8,
+      pointShape: 'size-aware',
+    });
+    expect(sizeAware.splat.pointShape).toBe('size-aware');
+    expect(sizeAware.splat.sizeAwareBand).toEqual({ lo: 4, hi: 8 });
+    sizeAware.splat.setSizeAwareBand(6, 14);
+    expect(sizeAware.splat.sizeAwareBand).toEqual({ lo: 6, hi: 14 });
+    expect(() => {
+      sizeAware.splat.setSizeAwareBand(8, 4);
+    }).toThrow(RangeError);
+
+    // a point shape wins over the kernel's name
+    const both = await createAnimatedSplat(test.renderer, {
+      capacity: 8,
+      kernel: 'studio',
+      pointShape: 'full-opacity',
+    });
+    expect(both.splat.pointShape).toBe('full-opacity');
+    expect(both.splat.kernel).toBe('three');
+    both.splat.setPointShape('studio');
+    expect(both.splat.kernel).toBe('studio');
+  });
+
+  it('refuses a point shape or a kernel it does not know', () => {
+    const test = harness();
+    expect(() =>
+      createAnimatedSplat(test.renderer, {
+        capacity: 8,
+        pointShape: 'blobby' as unknown as 'studio',
+      }),
+    ).toThrow(RangeError);
+    expect(() =>
+      createAnimatedSplat(test.renderer, {
+        capacity: 8,
+        kernel: 'playcanvas' as unknown as 'studio',
+      }),
+    ).toThrow(RangeError);
+  });
+});
+
+describe('AnimatedSplat spherical-harmonics bands', () => {
+  it('allocates one GPU buffer per band asked for, sized to the storage capacity, and frees them', async () => {
+    const test = harness();
+    const sink = await createAnimatedSplat(test.renderer, { capacity: 8, shDegree: 2 });
+    expect(sink.shBuffers).toHaveLength(2);
+    const attributes = [...sink.splat.storageAttributes()];
+    const lengths = attributes
+      .filter((a) => (a as { array: ArrayBufferView }).array instanceof Uint32Array)
+      .map((a) => (a as { array: Uint32Array }).array.length);
+    // the two bands, 3 and 4 words a gaussian, beside the colour word and the sort's own
+    expect(lengths).toContain(sink.storageCapacity * 3);
+    expect(lengths).toContain(sink.storageCapacity * 4);
+    expect(lengths).not.toContain(sink.storageCapacity * 6);
+    sink.dispose();
+    expect(test.destroyed.length).toBeGreaterThanOrEqual(6);
+  });
+
+  it('keeps the slot allocator on the requested capacity and reports the longest free run', async () => {
+    const test = harness();
+    const sink = await createAnimatedSplat(test.renderer, { capacity: 10 });
+    expect(sink.largestFree).toBe(10);
+    const a = sink.allocate(4);
+    expect(sink.largestFree).toBe(6);
+    sink.free(a);
+    expect(sink.largestFree).toBe(10);
+  });
+});
+
+describe("a sink's storage nodes", () => {
+  it('carry the same fixed names on every sink, so a producer writing two sinks builds one text', async () => {
+    const test = harness();
+    const a = await createAnimatedSplat(test.renderer, { capacity: 8 });
+    const b = await createAnimatedSplat(test.renderer, { capacity: 300 });
+    const names = (sink: AnimatedSplat): string[] =>
+      [sink.nodes.center, sink.nodes.covarianceA, sink.nodes.covarianceB, sink.nodes.color].map(
+        (node) => (node as unknown as { name: string }).name,
+      );
+    expect(names(a)).toEqual([
+      SINK_NODE_NAMES.center,
+      SINK_NODE_NAMES.covarianceA,
+      SINK_NODE_NAMES.covarianceB,
+      SINK_NODE_NAMES.color,
+    ]);
+    expect(names(b)).toEqual(names(a));
+    // four different names: one shader may bind all four
+    expect(new Set(names(a)).size).toBe(4);
+    a.dispose();
+    b.dispose();
+  });
+});
+
+describe('the sRGB pass warning', () => {
+  it('says nothing on a compile ahead of the first frame, nor once the layer has the cloud; warns once on the second frame drawn unseen', async () => {
+    const test = harness();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera();
+    camera.updateMatrixWorld(true);
+    const draw = (sink: AnimatedSplat): void => {
+      sink.object3D.onBeforeRender(
+        test.renderer as never,
+        scene,
+        camera,
+        sink.splat.geometry,
+        sink.splat.material,
+        null as never,
+      );
+    };
+    try {
+      // the bridge compiles a character's points before their first frame: one sighting at 0
+      const taken = await makeSplat(test);
+      draw(taken);
+      expect(warn).not.toHaveBeenCalled();
+      // then the layer takes it before the first real frame
+      taken.splat.setBlendSpace('file');
+      draw(taken);
+      draw(taken);
+      expect(warn).not.toHaveBeenCalled();
+
+      // a cloud nothing takes: the second frame says so, once
+      const bare = await createAnimatedSplat(test.renderer, { capacity: 8 });
+      draw(bare);
+      expect(warn).not.toHaveBeenCalled();
+      draw(bare);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/sRGB splat/);
+      draw(bare);
+      expect(warn).toHaveBeenCalledTimes(1);
+
+      // a linear cloud never
+      const linear = await createAnimatedSplat(test.renderer, {
+        capacity: 8,
+        colorSpace: 'linear',
+      });
+      draw(linear);
+      draw(linear);
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

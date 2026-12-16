@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "char.hero",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    }
+  ]
+}

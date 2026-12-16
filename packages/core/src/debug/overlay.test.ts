@@ -1,6 +1,7 @@
 import type { WebGPURenderer } from 'three/webgpu';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { installDiagnostics } from '../diagnostics/store.js';
 import { createDebugOverlay, DEFAULT_OVERLAY_HOTKEY } from './overlay.js';
 
 /** A renderer stub exposing only the counters the overlay reads. */
@@ -173,6 +174,43 @@ describe('the extra line', () => {
     });
     overlay.sample(16, 0);
     expect(calls).toBe(0);
+    overlay.dispose();
+  });
+});
+
+describe('diagnostic author line', () => {
+  afterEach(() => {
+    installDiagnostics().reset();
+    vi.unstubAllGlobals();
+  });
+
+  it('updates one problem line in place and leaves the extra line available', () => {
+    const container = stubDom();
+    const store = installDiagnostics();
+    store.reset();
+    const overlay = createDebugOverlay({
+      renderer,
+      backendName: 'webgpu',
+      container: container as unknown as HTMLElement,
+      extra: () => 'net joined',
+    });
+    store.report({
+      code: 'GAMEABLE_WARNING',
+      message: 'Something needs attention.',
+      severity: 'warning',
+      source: '@gameable/core',
+    });
+    expect(container.children[0].textContent).toContain('problems: 1 (newest: GAMEABLE_WARNING)');
+    store.report({
+      code: 'GAMEABLE_ERROR',
+      message: 'Something failed.',
+      severity: 'error',
+      source: '@gameable/core',
+    });
+    expect(container.children).toHaveLength(1);
+    expect(container.children[0].textContent.match(/problems:/g)).toHaveLength(1);
+    expect(container.children[0].textContent).toContain('problems: 2 (newest: GAMEABLE_ERROR)');
+    expect(container.children[0].textContent).toContain('net joined');
     overlay.dispose();
   });
 });

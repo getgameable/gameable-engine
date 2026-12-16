@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "name": "tower-defense",
+  "features": {},
+  "world": {
+    "gravity": 0,
+    "maxEntities": 256
+  },
+  "physics": {
+    "gravity": [0, 0, 0]
+  },
+  "maxPlayers": 1,
+  "sendHz": 20
+}

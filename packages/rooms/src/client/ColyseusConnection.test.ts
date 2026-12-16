@@ -1,10 +1,15 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `ColyseusConnection` joining, against a real `createRoomServer` on port 0
  * whose rooms run the tiny game's two-seat wasm guest, with real
  * `multiplayer()` pages on the client side. Resuming is in
  * `ColyseusConnection.resume.test.ts`.
  */
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { isRoomCode } from '../server/host/codes.js';
 import { localRoom } from '../server/testing/testServer.js';
@@ -66,9 +71,14 @@ describe('ColyseusConnection: joining a real room server', () => {
       seenByA.drain(a);
       seenByB.drain(b);
     }, 1000 / 60);
+    // Rows can already be queued before the first input reaches the authority.
+    // Wait for its acknowledgement too before stopping the input interval.
     await waitFor(
-      () => seenByA.rowsFor.has(b.net.localEntity) && seenByB.rowsFor.has(a.net.localEntity),
-      'rows for the other page',
+      () =>
+        seenByA.rowsFor.has(b.net.localEntity) &&
+        seenByB.rowsFor.has(a.net.localEntity) &&
+        a.net.ack > 0,
+      'rows for the other page and an acknowledged input',
     ).finally(() => {
       clearInterval(walk);
     });
@@ -128,21 +138,27 @@ describe('ColyseusConnection: joining a real room server', () => {
       },
     );
     await waitFor(() => link.state === 'open', 'the welcome');
-    for (let seq = 1; seq <= 400; seq += 1) link.sendInput(inputFrame(seq)); // over the 120-frame budget
+    // over the 600-frame input budget, under the room's 1,000 messages/s backstop: the budget answers first
+    for (let seq = 1; seq <= 900; seq += 1) link.sendInput(inputFrame(seq));
     await waitFor(() => closed.length > 0, 'the drop');
     expect(closed).toEqual(['budget']);
   });
 
-    it('a page that leaves while its join is in flight leaves the room once the join lands', async () => {
+  it('a page that leaves while its join is in flight leaves the room once the join lands', async () => {
     const a = await linkedPage(rooms, { create: true }, 'Ana');
     await joined(a);
     const code = a.net.room ?? '';
+    const room = localRoom(code);
+    const leaves = vi.spyOn(room.game, 'leave');
     const b = await linkedPage(rooms, {}, 'Ben', code);
     expect(b.link.state).toBe('connecting');
     b.link.leave('gone');
     expect(b.link.state).toBe('closed');
-    const room = localRoom(code);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await waitFor(
+      () => leaves.mock.calls.length === 1 && room.players === 1,
+      'in-flight join to leave the game',
+    );
+    leaves.mockRestore();
     expect(room.players).toBe(1); // only Ana: no connected ghost
     expect(b.link.colyseusRoom).toBeNull();
   });

@@ -15,7 +15,7 @@ import type { ExchangeApply, ExchangeResult, PlayerDoc, PlayerStore, SaveResult 
  * import { MemoryStore } from 'gameable/net/server';
  *
  * const store = new MemoryStore();
- * const saved = await store.save('steal', 'u1', '{"coins":10}', 0); // { ok: true, version: 1 }
+ * const saved = await store.save('test-game', 'u1', '{"coins":10}', 0); // { ok: true, version: 1 }
  * ```
  */
 export class MemoryStore implements PlayerStore {
@@ -104,7 +104,7 @@ export class MemoryStore implements PlayerStore {
  * import { memoryStore } from 'gameable/net/server';
  *
  * const store = memoryStore();
- * const doc = await store.load('steal', 'u1'); // null: nothing saved yet
+ * const doc = await store.load('test-game', 'u1'); // null: nothing saved yet
  * ```
  */
 export function memoryStore(): MemoryStore {

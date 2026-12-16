@@ -13,10 +13,44 @@
  * in the bundled code resolve against the package root exactly as they do
  * from each workspace package's own `src/`.
  *
- * @type {ReadonlyArray<{ subpath: string, from: string, file: string, platform: 'browser' | 'node' }>}
+ * @type {ReadonlyArray<{ subpath: string, from: string, file: string, platform: 'browser' | 'node', named?: Record<string, string[]> }>}
  */
 export const ENTRIES = [
-  { subpath: '.', from: '@gameable/sdk', file: 'index', platform: 'browser' },
+  {
+    subpath: './presentation',
+    from: '@gameable/presentation',
+    file: 'presentation',
+    platform: 'browser',
+  },
+  {
+    subpath: './presentation/settings',
+    from: '@gameable/presentation/settings',
+    file: 'presentation/settings',
+    platform: 'browser',
+  },
+  { subpath: './bundle', from: '@gameable/bundle', file: 'bundle', platform: 'browser' },
+  {
+    subpath: './bundle/node',
+    from: '@gameable/bundle/node',
+    file: 'bundle-node',
+    platform: 'node',
+  },
+  {
+    subpath: '.',
+    from: '@gameable/sdk',
+    file: 'index',
+    platform: 'browser',
+    named: {
+      '@gameable/assets': ['assetUrl', 'gameUrl', 'resolveGameAddress', 'GameAddressError'],
+    },
+  },
+  {
+    subpath: './sdk/check/node',
+    from: '@gameable/sdk/check/node',
+    file: 'sdk-check-node',
+    platform: 'node',
+  },
+  { subpath: './sdk/check', from: '@gameable/sdk/check', file: 'sdk-check', platform: 'browser' },
   {
     subpath: './sdk/prelude',
     from: '@gameable/sdk/prelude',
@@ -63,10 +97,43 @@ export const ENTRIES = [
     file: 'character-aosrig',
     platform: 'browser',
   },
+  {
+    subpath: './character/features',
+    from: '@gameable/character/features',
+    file: 'character-features',
+    platform: 'browser',
+  },
+  {
+    subpath: './rooms/features',
+    from: '@gameable/rooms/features',
+    file: 'rooms-features',
+    platform: 'browser',
+  },
   { subpath: './animation', from: '@gameable/animation', file: 'animation', platform: 'browser' },
   { subpath: './physics', from: '@gameable/physics-jolt', file: 'physics', platform: 'browser' },
+  {
+    subpath: './physics/ragdoll-math',
+    from: '@gameable/physics-jolt/ragdoll-math',
+    file: 'physics-ragdoll-math',
+    platform: 'browser',
+  },
+  {
+    subpath: './world/headless',
+    from: '@gameable/world/headless',
+    file: 'world-headless',
+    platform: 'node',
+  },
+  { subpath: './world', from: '@gameable/world', file: 'world', platform: 'browser' },
   { subpath: './input', from: '@gameable/input', file: 'input', platform: 'browser' },
+  { subpath: './screens', from: '@gameable/screens', file: 'screens', platform: 'browser' },
   { subpath: './audio', from: '@gameable/audio', file: 'audio', platform: 'browser' },
+  { subpath: './vfx', from: '@gameable/vfx', file: 'vfx', platform: 'browser' },
+  {
+    subpath: './vfx/features',
+    from: '@gameable/vfx/features',
+    file: 'vfx-features',
+    platform: 'browser',
+  },
   {
     subpath: './audio/testing',
     from: '@gameable/audio/testing',
@@ -88,16 +155,24 @@ export const ENTRIES = [
     file: 'placeholder',
     platform: 'browser',
   },
+  { subpath: './game-host', from: '@gameable/game-host', file: 'game-host', platform: 'browser' },
   { subpath: './host', from: '@gameable/wasm-host', file: 'host', platform: 'browser' },
   {
+    subpath: './host/testing',
+    from: '@gameable/wasm-host/testing',
+    file: 'host-testing',
+    // attachStart and gameable/host's startGame must share the Play singleton.
+    platform: 'browser',
+  },
+  {
     subpath: './host/characters',
-    from: '@gameable/wasm-host/characters',
+    from: '@gameable/character/host',
     file: 'host-characters',
     platform: 'browser',
   },
   {
     subpath: './host/features',
-    from: '@gameable/wasm-host/features',
+    from: './clientFeatures',
     file: 'host-features',
     platform: 'browser',
   },
@@ -107,7 +182,25 @@ export const ENTRIES = [
     file: 'host-server',
     platform: 'node',
   },
+  {
+    subpath: './world/server',
+    from: '@gameable/world/server',
+    file: 'world-server',
+    platform: 'node',
+  },
+  {
+    subpath: './characters/server',
+    from: '@gameable/character/server',
+    file: 'characters-server',
+    platform: 'node',
+  },
   { subpath: './net', from: '@gameable/net', file: 'net', platform: 'browser' },
+  {
+    subpath: './net/catalog',
+    from: '@gameable/net/catalog',
+    file: 'net-catalog',
+    platform: 'browser',
+  },
   {
     subpath: './net/client',
     from: '@gameable/net/client',
@@ -155,10 +248,31 @@ export const ENTRIES = [
     platform: 'node',
   },
   { subpath: './voice', from: '@gameable/voice', file: 'voice', platform: 'browser' },
+  { subpath: './xr', from: '@gameable/xr', file: 'xr', platform: 'browser' },
+  // The small part a page loads before it knows whether the browser has a headset or a room view: the question
+  // itself, and the backend it needs. The module above is loaded only when the answer is yes.
+  {
+    subpath: './xr/support',
+    from: '@gameable/xr/support',
+    file: 'xr-support',
+    platform: 'browser',
+  },
+  {
+    subpath: './test/node',
+    from: '@gameable/test-harness/node',
+    file: 'test-node',
+    platform: 'node',
+  },
   { subpath: './test', from: '@gameable/test-harness', file: 'test', platform: 'browser' },
   { subpath: './three', from: '@gameable/gameable-character', file: 'three', platform: 'browser' },
   { subpath: './vite', from: '@gameable/vite-plugin-gameable', file: 'vite', platform: 'node' },
   { subpath: './cli', from: '@gameable/cli', file: 'cli', platform: 'node' },
+  {
+    subpath: './cli/guest-build',
+    from: '@gameable/cli/guest-build',
+    file: 'cli-guest-build',
+    platform: 'node',
+  },
 ];
 
 /**
@@ -170,11 +284,18 @@ export const ENTRIES = [
 export const FILES = [
   { from: '../assets-placeholder/assets', to: 'assets' },
   { from: '../assets-aosrig/assets', to: 'assets' },
+  // The movement system's shared set: the animation package reads it beside itself
+  // (`new URL('../assets/everyday-v1.motion.bin', import.meta.url)`), which in the build is here.
+  { from: '../animation/assets/everyday-v1.motion.bin', to: 'assets/everyday-v1.motion.bin' },
+  // The riding set (the moves from the seat), read the same way (`RIDING_MOTION_URL`).
+  { from: '../animation/assets/riding-v1.motion.bin', to: 'assets/riding-v1.motion.bin' },
   { from: '../../wit', to: 'wit' },
 ];
 
 /** Copied into `dist/` after tsdown. */
 export const DIST_FILES = [
+  { from: '../splat/src/three-fork/LICENSE-three.md', to: 'dist/vendor/LICENSE-three.md' },
+  { from: '../splat/src/sog/LICENSE-playcanvas.md', to: 'dist/vendor/LICENSE-playcanvas.md' },
   { from: '../character/src/rig/orl/vendor/riglogic.wasm', to: 'dist/vendor/riglogic.wasm' },
 ];
 
@@ -191,6 +312,7 @@ export const PRIVATE_EXPORTS = [
   '@gameable/sdk/package.json',
   '@gameable/sdk/wit/*.wit', // gameable/wit/*.wit
   '@gameable/cli/package.json',
+  '@gameable/wasm-host/package.json',
   '@gameable/assets-aosrig/assets/*', // gameable/assets/*
   '@gameable/assets-placeholder/assets/*', // gameable/assets/*
   '@gameable/character/tools/gnm_neutral_pack.py',

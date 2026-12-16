@@ -2,8 +2,10 @@
  * The runtime's built-in systems: the look accumulator, velocity integration
  * for body-less entities, and the camera rig `player.camera` declares.
  */
+import { physicsModifiers } from '../physicsModifiers';
 import { camera } from '../camera';
 import { Not, RigidBody, Transform, Velocity, commitRemovals, registerQuery } from '../ecs';
+import { lookGain } from '../input';
 import { TRANSFORM_FLAGS } from '../packing';
 import type { GameDefinition } from '../defineGame';
 import type { Query } from '../ecs';
@@ -60,8 +62,9 @@ export class BuiltinSystems {
     const rt = this.rt;
     rt.players.integrateLooks();
     const mouse = rt.inputLanes.mouse;
-    if (!mouse.locked) return;
-    const s = rt.look.sensitivity;
+    const gain = lookGain(rt.inputLanes);
+    if (gain === 0) return;
+    const s = rt.look.sensitivity * gain;
     rt.look.yaw -= mouse.dx * s;
     rt.look.pitch -= mouse.dy * s;
     const limit = Math.PI / 2 - 0.001;
@@ -97,11 +100,21 @@ export class BuiltinSystems {
     for (let i = 0; i < entities.length; i += 1) {
       const e = entities[i] ?? 0;
       if (e === 0) continue;
-      if (hasGravity) {
-        lx[e] = (lx[e] ?? 0) + gx * dt;
-        ly[e] = (ly[e] ?? 0) + gy * dt;
-        lz[e] = (lz[e] ?? 0) + gz * dt;
+      let scale = 1;
+      let terminal = Infinity;
+      for (let j = 0; j < physicsModifiers.length; j++) {
+        const settings = physicsModifiers[j](e);
+        if (settings) {
+          scale *= settings.gravityScale;
+          terminal = Math.min(terminal, Math.max(0, settings.terminalVelocity));
+        }
       }
+      if (hasGravity) {
+        lx[e] = (lx[e] ?? 0) + gx * dt * scale;
+        ly[e] = (ly[e] ?? 0) + gy * dt * scale;
+        lz[e] = (lz[e] ?? 0) + gz * dt * scale;
+      }
+      if (terminal !== Infinity) ly[e] = Math.max(ly[e], -terminal);
       const vx = lx[e] ?? 0;
       const vy = ly[e] ?? 0;
       const vz = lz[e] ?? 0;

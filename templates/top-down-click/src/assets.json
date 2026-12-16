@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "char.hero",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    },
+    {
+      "id": "char.enemy",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    },
+    {
+      "id": "cube-muted",
+      "type": "gltf",
+      "src": "cube-muted.gltf"
+    },
+    {
+      "id": "cube-dark",
+      "type": "gltf",
+      "src": "cube-dark.gltf"
+    },
+    {
+      "id": "cube-mint",
+      "type": "gltf",
+      "src": "cube-mint.gltf"
+    },
+    {
+      "id": "cube-pink",
+      "type": "gltf",
+      "src": "cube-pink.gltf"
+    },
+    {
+      "id": "cube-white",
+      "type": "gltf",
+      "src": "cube-white.gltf"
+    }
+  ]
+}

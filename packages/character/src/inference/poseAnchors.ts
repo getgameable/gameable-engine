@@ -10,19 +10,19 @@
 // where `GlobalRigid` is fitted PER FRAME onto the tracked wrap — and a MetaHuman
 // face control set has no rigid head or neck pose controls (0 of eyeline-v10c's
 // 168). So the rig can reproduce how the face DEFORMS but not where the head IS,
-// and the frame it should be placed in genuinely differs pose to pose. aos-texavatars
-// measured one fixed transform at 9-17 mm out at other poses and re-fits per pose
+// and the frame it should be placed in genuinely differs pose to pose. The TexAvatars
+// viewer measured one fixed transform at 9-17 mm out at other poses and re-fits per pose
 // (`ensureOrlCalibration`, web/src/main.ts) against that pose's own baked
 // `frame_vertices`.
 //
 // WHY THIS IS NOT THAT, AND CANNOT BE. That re-fit needs baked ground-truth
 // vertices for the pose being shown, which exist only for the ~246 TRAINED poses.
-// aos-texavatars is a pose browser — you select trained pose N and it re-fits at N
+// The TexAvatars viewer is a pose browser — you select trained pose N and it re-fits at N
 // — while this repo drives a continuous rig synthesized from ARKit-52, for which
 // no baked mesh exists at all. Re-fitting per frame is also not affordable: it is a
 // GPU→CPU readback plus a Kabsch fit over 24k vertices plus a 288 KB upload.
 //
-// So the fit is moved OFFLINE (tools/bake_pose_anchors.mjs — aos-texavatars' own
+// So the fit is moved OFFLINE (tools/bake_pose_anchors.mjs — the TexAvatars viewer's own
 // documented "Phase 5" shape). The baker fits every trained pose once and ships the
 // 12 numbers per pose; at runtime the live rig is located among the trained poses
 // and their anchors are BLENDED. ~12 KB, no readback, no per-frame decode.
@@ -44,7 +44,7 @@
 // WHAT IT DOES NOT DO. `corr` is NOT re-fitted — the neutral one is kept. That term
 // is the rig-vs-WRAP shape gap (`neutral_vertices` is a tracked mesh the rig only
 // approximates), which is a property of the two surfaces rather than of the pose;
-// aos-texavatars re-fits it per pose only because it is already reading that pose's
+// the TexAvatars viewer re-fits it per pose only because it is already reading that pose's
 // baked verts for the similarity, and it costs 288 KB per pose to ship. So this
 // closes the rigid-placement half of the gap and leaves the shape half where it was.
 //
@@ -52,10 +52,9 @@
 // of it — deliberate, because a wrong blend here moves the whole splat field with
 // nothing to see but a face that is subtly in the wrong place.
 //
-// Ported from aos-threejs-poc/src/ogs/inference/poseAnchors.js @ cdd63b10. The
-// `?poseanchor=1` URL gate is DROPPED — a game has no URL to carry flags in — and
-// replaced by `CharacterOptions.poseAnchors`, which defaults OFF for the reason the
-// POC's flag documents: a blink relocates the head by 5.1 mm in one frame, and a
+// The `?poseanchor=1` URL gate this used to have is DROPPED — a game has no URL to
+// carry flags in — and replaced by `CharacterOptions.poseAnchors`, which defaults OFF
+// for the reason the old flag documented: a blink relocates the head by 5.1 mm in one frame, and a
 // ~4.6 mm mean placement correction does not pay for a head pop synchronised with
 // blinking.
 

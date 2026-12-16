@@ -6,15 +6,18 @@
  */
 import {
   Bone,
+  BoxGeometry,
   BufferGeometry,
   Float32BufferAttribute,
   Group,
+  Mesh,
   MeshBasicNodeMaterial,
   Object3D,
   Skeleton,
   SkinnedMesh,
   Uint16BufferAttribute,
   Vector3,
+  Vector4,
   type WebGPURenderer,
 } from 'three/webgpu';
 import { createGaussianSplatGeometry } from 'three/addons/utils/GaussianSplatUtils.js';
@@ -29,7 +32,11 @@ import {
   SHADOW_QUALITIES,
   shadowQualityPreset,
 } from './shadows.js';
-import { AnimatedGaussianSplat } from './three-fork/AnimatedGaussianSplat.js';
+import type { SplatShadowSource } from './shadowSources.js';
+import {
+  AnimatedGaussianSplat,
+  type SplatShadowSourceReceiver,
+} from './three-fork/AnimatedGaussianSplat.js';
 
 /** A renderer that records its draws; `webgpu: false` is the WebGL fallback. */
 function stubRenderer(webgpu = true): WebGPURenderer & { render: ReturnType<typeof vi.fn> } {
@@ -113,6 +120,28 @@ function room(): AnimatedGaussianSplat {
       add(3, h, a, 100);
     }
   }
+  const count = centers.length / 3;
+  const covariances = new Float32Array(count * 6);
+  for (let i = 0; i < count; i += 1) covariances.set([4e-4, 0, 0, 4e-4, 0, 4e-4], i * 6);
+  return new AnimatedGaussianSplat(
+    createGaussianSplatGeometry(new Float32Array(centers), covariances, new Uint8Array(colors)),
+  );
+}
+
+/**
+ * A small splat dense enough to fill the cubes it is cast through.
+ *
+ * @param alpha Its gaussians' opacity, 0 to 255.
+ * @returns The splat.
+ */
+function denseSplat(alpha = 255): AnimatedGaussianSplat {
+  const centers: number[] = [];
+  const colors: number[] = [];
+  for (let x = 0; x < 0.5; x += 0.02)
+    for (let y = 0; y < 0.5; y += 0.02) {
+      centers.push(x, y, 0.1);
+      colors.push(200, 200, 200, alpha);
+    }
   const count = centers.length / 3;
   const covariances = new Float32Array(count * 6);
   for (let i = 0; i < count; i += 1) covariances.set([4e-4, 0, 0, 4e-4, 0, 4e-4], i * 6);
@@ -323,6 +352,26 @@ describe('createSplatShadows', () => {
     shadows.dispose();
   });
 
+  it("darkens the gaussians by a share of their files' colours with strengthOf 'file', and says the same strength", () => {
+    for (const strengthOf of ['light', 'file'] as const) {
+      const shadows = createSplatShadows(stubRenderer(), new Object3D(), {
+        quality: 'soft',
+        strengthOf,
+      });
+      const { rig: body, holder } = rig();
+      const splat = new AnimatedGaussianSplat({ capacity: 4 });
+      const place = room();
+      shadows.addPlace(place);
+      shadows.addCharacter({}, { rig: body, holder, splat });
+      shadows.setKeyLight({ ...CAPTURED, shadowStrength: 0.45 });
+      expect(shadows.info.strength).toBeCloseTo(0.45, 6);
+      // what is left of a colour on screen: all of the linear light but the strength, encoded again
+      const left = (1 - receiverValue(place, 'strength')) ** (1 / 2.2);
+      expect(left).toBeCloseTo(strengthOf === 'file' ? 0.55 : 0.55 ** (1 / 2.2), 6);
+      shadows.dispose();
+    }
+  });
+
   it('forgets a removed character: no casters, no receiver', () => {
     const renderer = stubRenderer();
     const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
@@ -343,7 +392,10 @@ describe('createSplatShadows', () => {
 });
 
 /** A receiver's uniform as it would read at the next render. */
-function receiverValue(splat: AnimatedGaussianSplat, name: 'bias' | 'tileCount'): number {
+function receiverValue(
+  splat: AnimatedGaussianSplat,
+  name: 'bias' | 'strength' | 'tileCount',
+): number {
   const receiver = (
     splat as unknown as {
       _buffers: { shadowReceiver: Record<string, { update(frame: object): void; value: number }> };
@@ -456,6 +508,426 @@ describe('redraws', () => {
     collider.position.y = 0.2;
     shadows.update(1 / 60);
     expect(shadows.info.rendered).toBe(true);
+    shadows.dispose();
+  });
+});
+
+/** A one-metre box mesh standing on the floor at the origin. */
+function prop(): Mesh {
+  const mesh = new Mesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial());
+  mesh.position.y = 0.5;
+  mesh.updateMatrixWorld(true);
+  return mesh;
+}
+
+/**
+ * The shadow sources a place's receiver was last given.
+ *
+ * @param spy The place's `setShadowReceiver`, spied on.
+ * @returns Its `sources`.
+ */
+function lastSources(spy: { mock: { calls: unknown[][] } }): SplatShadowSourceReceiver {
+  const options = spy.mock.calls.at(-1)?.[0] as { sources?: SplatShadowSourceReceiver } | null;
+  if (!options?.sources) throw new Error('no shadow sources were given to the place');
+  return options.sources;
+}
+
+/**
+ * Where a tile puts a world point: normalised device coordinates, and w.
+ *
+ * @param sources The receiver's sources.
+ * @param tile The tile.
+ * @param point The world point.
+ * @returns `[x, y, z, w]`, x y z divided by w.
+ */
+function project(
+  sources: SplatShadowSourceReceiver,
+  tile: number,
+  point: readonly [number, number, number],
+): [number, number, number, number] {
+  const clip = new Vector4(...point, 1).applyMatrix4(sources.tiles[tile]);
+  return [clip.x / clip.w, clip.y / clip.w, clip.z / clip.w, clip.w];
+}
+
+describe('shadow sources', () => {
+  const spot: SplatShadowSource = {
+    type: 'spot',
+    position: [0, 3, 0],
+    direction: [0, -1, 0],
+    angle: 0.6,
+    range: 8,
+    softness: 0.2,
+    strength: 0.7,
+  };
+
+  it('shades a place from a spot, with only a mesh casting, and draws again only when it moves', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    const place = room();
+    const receive = vi.spyOn(place, 'setShadowReceiver');
+    shadows.addPlace(place, { sources: [spot] });
+    const box = prop();
+    shadows.addCaster(box);
+    shadows.update(1 / 60);
+    // No character: no key light maps, one atlas tile.
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    expect(shadows.info).toMatchObject({ shadowSources: 1, sourceTiles: 1, casters: 1 });
+    const options = receive.mock.calls.at(-1)?.[0] as { map: unknown };
+    expect(options.map).toBeNull();
+    const sources = lastSources(receive);
+    expect(sources.live).toEqual({ count: 1, grid: 1 });
+    // The spot looks straight down: the floor under it is the tile's middle, in front of the camera.
+    const [x, y, z, w] = project(sources, 0, [0, 0, 0]);
+    expect(Math.abs(x)).toBeLessThan(1e-6);
+    expect(Math.abs(y)).toBeLessThan(1e-6);
+    expect(z).toBeGreaterThan(0);
+    expect(z).toBeLessThan(1);
+    expect(w).toBeGreaterThan(0);
+    expect(sources.params[0].x).toBeCloseTo(0.7);
+    expect(sources.at[0].toArray()).toEqual([0, 3, 0, 8]);
+    expect(sources.cones[0].w).toBeCloseTo(Math.cos(0.6));
+    // Nothing moves: the atlas stays; the box moves: once more; the box goes: once more.
+    renderer.render.mockClear();
+    shadows.update(1 / 60);
+    expect(renderer.render).not.toHaveBeenCalled();
+    box.position.x = 0.4;
+    shadows.update(1 / 60);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    shadows.removeCaster(box);
+    shadows.update(1 / 60);
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(shadows.info.casters).toBe(0);
+    shadows.dispose();
+  });
+
+  it('gives a point six tiles, each looking along its own axis', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const place = room();
+    const receive = vi.spyOn(place, 'setShadowReceiver');
+    shadows.addPlace(place, {
+      sources: [{ type: 'point', position: [1, 2, -1], range: 6, softness: 0, strength: 0.5 }],
+    });
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    // All six are aimed, but only the faces that can see the prop draw (the first always does:
+    // it clears the atlas).
+    expect(shadows.info.sourceTiles).toBe(6);
+    expect(renderer.render).toHaveBeenCalledTimes(4);
+    const sources = lastSources(receive);
+    expect(sources.live).toEqual({ count: 6, grid: 3 });
+    const axes: [number, number, number][] = [
+      [1, 0, 0],
+      [-1, 0, 0],
+      [0, 1, 0],
+      [0, -1, 0],
+      [0, 0, 1],
+      [0, 0, -1],
+    ];
+    for (let face = 0; face < 6; face += 1) {
+      expect(sources.params[face].w).toBe(face);
+      const [dx, dy, dz] = axes[face];
+      const [x, y, , w] = project(sources, face, [1 + dx, 2 + dy, -1 + dz]);
+      expect(Math.abs(x)).toBeLessThan(1e-6);
+      expect(Math.abs(y)).toBeLessThan(1e-6);
+      expect(w).toBeGreaterThan(0);
+    }
+    shadows.dispose();
+  });
+
+  it('frames a sun over everything that casts, and needs something casting', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const place = room();
+    const receive = vi.spyOn(place, 'setShadowReceiver');
+    const sun: SplatShadowSource = {
+      type: 'sun',
+      direction: [0.3, -1, 0.2],
+      softness: 0.5,
+      strength: 0.6,
+    };
+    shadows.addPlace(place, { sources: [sun] });
+    shadows.update(1 / 60);
+    // Nothing casts yet: a sun has nothing to frame.
+    expect(renderer.render).not.toHaveBeenCalled();
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    const sources = lastSources(receive);
+    expect(sources.at[0].w).toBe(0);
+    for (const corner of [
+      [0.5, 1, 0.5],
+      [-0.5, 0, -0.5],
+    ] as const) {
+      const [x, y, z] = project(sources, 0, corner);
+      expect(Math.abs(x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(y)).toBeLessThanOrEqual(1);
+      expect(z).toBeGreaterThan(0);
+      expect(z).toBeLessThan(1);
+    }
+    shadows.dispose();
+  });
+
+  it('lets a splat cast through a mesh built from its gaussians, and stops it receiving', () => {
+    const renderer = stubRenderer();
+    let drawn: Object3D[] = [];
+    renderer.render.mockImplementation((scene: Object3D) => {
+      drawn = [...scene.children];
+    });
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    shadows.addPlace(room(), { sources: [spot] });
+    const statue = denseSplat();
+    const receive = vi.spyOn(statue, 'setShadowReceiver');
+    shadows.addPlace(statue);
+    shadows.addCaster(statue);
+    shadows.update(1 / 60);
+    expect(shadows.info.casters).toBe(1);
+    // Its stand-in, not the splat's own one quad.
+    const stand = drawn[0] as Mesh;
+    expect(stand.geometry).not.toBe(statue.geometry);
+    expect(stand.geometry.index?.count).toBeGreaterThan(6);
+    // It would shade itself.
+    expect(receive).toHaveBeenLastCalledWith(null);
+    // The stand-in follows it.
+    statue.position.x = 1;
+    statue.updateMatrixWorld(true);
+    shadows.update(1 / 60);
+    expect(stand.matrix.elements[12]).toBe(1);
+    // Taken back, it receives again.
+    shadows.removeCaster(statue);
+    expect(shadows.info.casters).toBe(0);
+    expect(receive.mock.calls.at(-1)?.[0]).not.toBeNull();
+    shadows.dispose();
+  });
+
+  it('warns and does not cast for a splat that would need too large a mesh', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    // Pairs of gaussians 20 cm apart: each pair a cube of its own, so 12 triangles a pair. They
+    // sit well inside their 5 cm cubes (the one at the origin sets where the cubes start).
+    const pairs = 90_000;
+    const centers = new Float32Array(pairs * 6 + 3);
+    for (let i = 0; i < pairs; i += 1) {
+      const x = (i % 300) * 0.2 + 0.025;
+      const z = Math.floor(i / 300) * 0.2 + 0.025;
+      centers.set([x, 0.025, z, x + 0.002, 0.025, z], i * 6 + 3);
+    }
+    const covariances = new Float32Array(pairs * 12 + 6);
+    const colors = new Uint8Array(pairs * 8 + 4).fill(255);
+    const huge = new AnimatedGaussianSplat(
+      createGaussianSplatGeometry(centers, covariances, colors),
+    );
+    shadows.addCaster(huge);
+    expect(shadows.info.casters).toBe(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('casts no shadow'));
+    warn.mockRestore();
+    shadows.dispose();
+  });
+
+  it('casts nothing for a splat inside a group, and warns: its quad would cast a square', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const renderer = stubRenderer();
+    const drawn: Object3D[] = [];
+    renderer.render.mockImplementation((scene: Object3D) => {
+      drawn.push(...scene.children);
+    });
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    shadows.addPlace(room(), { sources: [spot] });
+    const statue = denseSplat();
+    const group = new Object3D();
+    group.add(statue);
+    shadows.addCaster(group);
+    shadows.update(1 / 60);
+    // Nothing draws its one quad.
+    expect(drawn.some((object) => (object as Mesh).geometry === statue.geometry)).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('call addCaster on the splat itself'),
+    );
+    warn.mockRestore();
+    shadows.dispose();
+  });
+
+  it('warns and does not cast for a splat with nothing opaque enough', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const shadows = createSplatShadows(stubRenderer(), new Object3D(), { quality: 'soft' });
+    shadows.addCaster(denseSplat(40));
+    expect(shadows.info.casters).toBe(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('opaque enough'));
+    warn.mockRestore();
+    shadows.dispose();
+  });
+
+  it('draws into a tile only what it can see, and shows everything again after', () => {
+    const renderer = stubRenderer();
+    const seen: number[] = [];
+    let drawn: Object3D | null = null;
+    renderer.render.mockImplementation((scene: Object3D) => {
+      drawn = scene;
+      seen.push(scene.children.filter((child) => child.visible).length);
+    });
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    shadows.addPlace(room(), { sources: [spot] });
+    const far = prop();
+    far.position.x = 20;
+    far.updateMatrixWorld(true);
+    shadows.addCaster(prop());
+    shadows.addCaster(far);
+    shadows.update(1 / 60);
+    expect(seen).toEqual([1]);
+    const scene = drawn as Object3D | null;
+    expect(scene?.children.every((child) => child.visible)).toBe(true);
+    shadows.dispose();
+  });
+
+  it('leaves a character out of the tiles that cannot see it, and skips an empty tile', () => {
+    const renderer = stubRenderer();
+    const seen: number[] = [];
+    renderer.render.mockImplementation((scene: Object3D) => {
+      seen.push(scene.children.filter((child) => child.visible).length);
+    });
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    const { rig: body, holder } = rig();
+    shadows.addCharacter({}, { rig: body, holder, captured: CAPTURED });
+    const away = (x: number): SplatShadowSource => ({ ...spot, position: [x, 3, 0] });
+    shadows.addPlace(room(), { sources: [away(50), away(-50), spot] });
+    shadows.update(1 / 60);
+    expect(shadows.info.sourceTiles).toBe(3);
+    // The characters' own map shows it; the first spot draws empty, to clear the atlas; the
+    // second, as empty, is skipped; the third is over it.
+    expect(seen).toEqual([2, 0, 2]);
+    shadows.dispose();
+  });
+
+  it('gives a hidden place no tiles and no key map, until it shows again', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    const { rig: body, holder } = rig();
+    shadows.addCharacter({}, { rig: body, holder, captured: CAPTURED });
+    const authoredPlace = room();
+    const plainPlace = room();
+    const hiding = new Object3D();
+    hiding.add(authoredPlace, plainPlace);
+    shadows.addPlace(authoredPlace, { sources: [spot] });
+    shadows.addPlace(plainPlace);
+    hiding.visible = false;
+    renderer.render.mockClear();
+    shadows.update(1 / 60);
+    expect(shadows.info.sourceTiles).toBe(0);
+    // The characters' own map alone.
+    expect(renderer.render).toHaveBeenCalledTimes(1);
+    hiding.visible = true;
+    renderer.render.mockClear();
+    shadows.update(1 / 60);
+    expect(shadows.info.sourceTiles).toBe(1);
+    // That, the key map for the plain place, and the tile: nothing else moved, yet they draw.
+    expect(renderer.render).toHaveBeenCalledTimes(3);
+    shadows.dispose();
+  });
+
+  it("replaces the key light on the place, and aims the characters' own shadow from the first spot", () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    const { rig: body, holder } = rig();
+    shadows.addCharacter({}, { rig: body, holder, captured: CAPTURED });
+    shadows.addPlace(room(), { sources: [spot] });
+    renderer.render.mockClear();
+    shadows.update(1 / 60);
+    // The characters' own map and the atlas; no key map for the place.
+    expect(renderer.render).toHaveBeenCalledTimes(2);
+    expect(shadows.info.route).toBe('shadow source');
+    expect(shadows.info.elevation).toBeCloseTo(90, 1);
+    // A place without sources wants the key map again.
+    shadows.addPlace(room());
+    renderer.render.mockClear();
+    shadows.update(1 / 60);
+    expect(renderer.render).toHaveBeenCalledTimes(3);
+    shadows.dispose();
+  });
+
+  it("turns the characters' own shadow with a place turned after it was added", () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'soft' });
+    const { rig: body, holder } = rig();
+    shadows.addCharacter({}, { rig: body, holder, captured: CAPTURED });
+    const place = room();
+    shadows.addPlace(place, { sources: [spot] });
+    shadows.update(1 / 60);
+    expect(shadows.info.elevation).toBeCloseTo(90, 1);
+    // A quarter turn about z: the spot now looks along the floor, and so does the characters' shadow.
+    place.rotation.z = Math.PI / 2;
+    shadows.update(1 / 60);
+    expect(shadows.info.route).toBe('shadow source');
+    expect(shadows.info.elevation).toBeCloseTo(0, 1);
+    shadows.dispose();
+  });
+
+  it('holds a spot wider than its map covers to the map, so its cone ends inside it', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const place = room();
+    const receive = vi.spyOn(place, 'setShadowReceiver');
+    shadows.addPlace(place, { sources: [{ ...spot, angle: Math.PI / 2 - 0.01 }] });
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    const sources = lastSources(receive);
+    const edge = Math.acos(sources.cones[0].w);
+    expect(edge).toBeCloseTo(1.48, 5);
+    // A point on the cone's edge, a metre out from the spot, lands inside the tile (at its edge,
+    // the widest the map covers).
+    const [x, y, , w] = project(sources, 0, [Math.sin(edge), 3 - Math.cos(edge), 0]);
+    expect(w).toBeGreaterThan(0);
+    expect(Math.abs(x)).toBeLessThanOrEqual(1 + 1e-9);
+    expect(Math.abs(y)).toBeLessThanOrEqual(1 + 1e-9);
+    shadows.dispose();
+  });
+
+  it('follows the place: its sources move with it', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const place = room();
+    place.position.x = 5;
+    const receive = vi.spyOn(place, 'setShadowReceiver');
+    shadows.addPlace(place, { sources: [spot] });
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    expect(lastSources(receive).at[0].toArray()).toEqual([5, 3, 0, 8]);
+    shadows.dispose();
+  });
+
+  it('keeps at most sixteen tiles: a source that does not fit is left out', () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const point: SplatShadowSource = {
+      type: 'point',
+      position: [0, 2, 0],
+      range: 5,
+      softness: 0,
+      strength: 0.5,
+    };
+    shadows.addPlace(room(), { sources: [point] });
+    shadows.addPlace(room(), { sources: [point, point] });
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    expect(shadows.info.sourceTiles).toBe(12);
+    expect(shadows.info.shadowSources).toBe(2);
+    shadows.dispose();
+  });
+
+  it("gives each place only its own sources' tiles: one place's sun never shades another", () => {
+    const renderer = stubRenderer();
+    const shadows = createSplatShadows(renderer, new Object3D(), { quality: 'simple' });
+    const a = room();
+    const b = room();
+    const receiveA = vi.spyOn(a, 'setShadowReceiver');
+    const receiveB = vi.spyOn(b, 'setShadowReceiver');
+    shadows.addPlace(a, { sources: [{ type: 'sun', direction: [0, -1, 0], softness: 0, strength: 0.5 }] });
+    shadows.addPlace(b, { sources: [spot, spot] });
+    shadows.addCaster(prop());
+    shadows.update(1 / 60);
+    expect(shadows.info.sourceTiles).toBe(3);
+    expect(lastSources(receiveA).span).toEqual({ first: 0, count: 1 });
+    expect(lastSources(receiveB).span).toEqual({ first: 1, count: 2 });
     shadows.dispose();
   });
 });

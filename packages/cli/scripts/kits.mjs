@@ -2,8 +2,8 @@
 /**
  * The multiplayer kits, found rather than listed: a directory under
  * `templates/` is a kit when its `src/game.ts` declares `features.multiplayer`.
- * The docs site (`tools/docs/build-games.mjs`), the room server image
- * (`deploy/rooms/Dockerfile`) and their tests all read this one list, so a kit
+ * The docs site (`tools/docs/build-games.mjs`), the room server image and
+ * their tests all read this one list, so a kit
  * merged tomorrow is built, hosted and served without touching any of them.
  *
  * Node's own modules only: the image runs it before `npm ci`.
@@ -45,8 +45,8 @@ export function catalogNameOf(packageName) {
 /**
  * @param root The repository root.
  * @returns Every multiplayer kit, sorted by directory: `dir` (relative, such as
- *   `templates/mystery`), `name` (its `/play/<name>/` segment) and `catalog`
- *   (the room server's name for it, such as `example-mystery`).
+ *   `templates/race`), `name` (its `/play/<name>/` segment) and `catalog`
+ *   (the room server's name for it, such as `template-race`).
  */
 export function multiplayerKits(root = ROOT) {
   const templates = join(root, 'templates');

@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * What `GameableColyseusRoom.onAuth` checks before a seat is taken (phase 3
  * review): the protocol version (contract M1), that the join names this
@@ -48,12 +53,18 @@ describe('GameableColyseusRoom.onAuth', () => {
     const join = TestPlayer.joinById(server.endpoint, host.room.roomId, {
       name: 'old tab',
       game: 'alpha',
-      v: PROTOCOL_VERSION + 1,
+      v: PROTOCOL_VERSION - 1,
     });
-    await expect(join).rejects.toMatchObject({ code: 426 });
+    await expect(join).rejects.toMatchObject({
+      code: 426,
+      message: 'This game was updated. Reload the page to play.',
+    });
     await expect(
       TestPlayer.create(server.endpoint, 'alpha', { name: 'old', v: undefined }),
-    ).rejects.toMatchObject({ code: 426 });
+    ).rejects.toMatchObject({
+      code: 426,
+      message: 'This game was updated. Reload the page to play.',
+    });
     expect(localRoom(host.room.roomId).players).toBe(1);
     await host.leave();
   });

@@ -85,7 +85,7 @@ export function sdkExports(repoRoot: string): Set<string> {
 export function sdkImports(source: string): string[] {
   const names: string[] = [];
   for (const match of source.matchAll(
-    /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]@gameable\/sdk['"]/g,
+    /import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"](?:gameable|@gameable\/sdk)['"]/g,
   )) {
     for (const raw of (match[1] ?? '').split(',')) {
       const name = raw

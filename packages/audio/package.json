@@ -1,6 +1,6 @@
 {
   "name": "@gameable/audio",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "WebAudio buses, one-shot playback and positional emitters.",
@@ -19,9 +19,16 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "dependencies": {
+    "@gameable/assets": "0.2.0"
   }
 }

@@ -4,8 +4,8 @@
     "rootDir": "src",
     "outDir": "dist",
     // The CLI is node-only: it spawns child processes and needs no WebGPU. DOM
-    // stays in `lib` only because that is where `WebAssembly` is declared.
-    "types": ["node"]
+    // and WebGPU declarations describe the host API used by the bundle smoke test.
+    "types": ["node", "@webgpu/types"]
   },
   "include": ["src"]
 }

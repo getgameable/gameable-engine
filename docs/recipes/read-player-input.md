@@ -2,110 +2,75 @@
 
 ## Goal
 
-Move the player with `WASD` or the left stick, and fire with the left mouse
-button or the right trigger — without a key code appearing anywhere in your
-game code. When you are done, `input.axis2('move')` drives the character and
-`input.pressed('fire')` fires exactly once per click.
+Declare named actions once; read them on keyboard, gamepad and touch.
 
 ## Files you will edit
 
-- `src/game.ts` — declare the bindings.
-- `src/systems/move.ts` — read the actions.
+- `src/game.ts` — declare bindings and read input.
 
 ## Steps
 
-1. Declare the action map in `src/game.ts`. Names are yours; bindings are
-   `KeyboardEvent.code` values, friendly aliases (`'W'`, `'Space'`, `'LMB'`)
-   or `Gamepad*` names.
+1. Bind buttons and axes in `defineGame`:
 
    ```ts
    import { defineGame } from 'gameable';
-   import { move } from './systems/move';
+
+   const feedback = { fired: 0 };
 
    export default defineGame({
-     assets: './assets.json',
-     world: 'arena',
      actions: {
-       fire: ['LMB', 'GamepadRT'],
-       jump: ['Space', 'GamepadA'],
-       move: { axis2: ['A', 'D', 'S', 'W'], gamepadAxes: [0, 1] },
+       fire: { keys: ['Space'], gamepad: [7], touch: 'tap' },
+       reload: { keys: ['R'], gamepad: [2], touch: 'button:RELOAD' },
+       move: { axis2: ['A', 'D', 'S', 'W'], stick: 'left', gamepadAxes: [0, 1] },
      },
-     systems: [move],
+     systems: [
+       (ctx) => {
+         const move = ctx.input.axis2('move');
+         if (ctx.player) ctx.physics.moveCharacter(ctx.player, move.x * 5, 0, -move.y * 5);
+         if (ctx.input.action('fire').pressed) {
+           feedback.fired = ctx.frame;
+           ctx.hud.set(feedback);
+         }
+       },
+     ],
    });
    ```
 
-2. Read them in `src/systems/move.ts`. `axis2` returns `[x, y]` in -1..1, with
-   `+y` forward; the tuple is reused every call, so destructure it instead of
-   keeping the reference.
+   Read pooled `{ down, pressed, released }` immediately. Any binding can supply
+   an edge. Standard gamepad indices: RT 7, X 2. Touch: `tap`, `hold`,
+   `doubleTap`, or `button:<label>` (up to 32 automatic touch buttons).
+   Enable the host input module; `touch: false` disables touch. Mouse aliases
+   `LMB`, `RMB`, `MMB` exclude the touch look finger.
 
-   ```ts
-   import { input, type Ctx } from 'gameable';
+   Axes combine `[-X, +X, -Y, +Y]` keys, a touch stick (default left) and
+   `gamepadAxes`: y forward, radial 0.15 deadzone, unit-clamped. Host touch
+   sticks: `touch: { sticks: 'both' }, overlay: true`.
 
-   const SPEED = 5;
+2. Run `gameable check`. Each declared button needs keyboard, gamepad and
+   touch bindings. Intentionally keyboard-only? Declare
+   `{ keys: ['Space'], devices: ['keyboard'] }`. `devices` also restricts runtime
+   bindings. The checker reads literals and same-file constants; computed
+   declarations receive a warning to verify coverage manually.
 
-   export function move(ctx: Ctx): void {
-     const [x, y] = input.axis2('move');
-     ctx.player.velocity[0] = x * SPEED;
-     ctx.player.velocity[2] = -y * SPEED;
+3. Use the low-level API when needed:
 
-     if (input.pressed('jump')) ctx.player.jump();
-   }
-   ```
+   `pressed(key)` / `released(key)` are step edges; `isDown(key)` is held.
+   Keys accept codes (`KeyW`), aliases (`W`) and gestures (`Tap`, `Hold`).
+   Taps pulse both edges without held state. `gamepad(index)` returns a pad or
+   null; `buttons`, `pressed`, `released` are masks (`1 << buttonIndex`).
+   `mouse` exposes x/y, dx/dy, wheel and locked; readers take masks. Touch
+   also drives the pointer. Pointer lock belongs to the host.
 
-3. Use the edge readers, not the held reader, for one-shot actions.
-   `pressed('fire')` is true on exactly one **simulation step** per click —
-   including a click that starts and ends between two rendered frames, and
-   however many frames the display drew since the last step — while
-   `down('fire')` stays true for as long as the button is held, which is what
-   an automatic weapon wants.
-
-   ```ts
-   if (input.pressed('fire')) fireOnce();
-   if (input.down('fire')) holdTrigger();
-   ```
-
-4. For a mouse-look camera, ask for pointer lock and read the frame's delta.
-   Deltas are zero unless the lock is held, so this is safe to run always.
-
-   ```ts
-   import { input, type Ctx } from 'gameable';
-
-   const SENSITIVITY = 0.0022;
-
-   export function look(ctx: Ctx): void {
-     if (input.pressed('fire') && !input.locked) input.requestPointerLock();
-     ctx.camera.yaw -= input.mouse.dx * SENSITIVITY;
-     ctx.camera.pitch -= input.mouse.dy * SENSITIVITY;
-   }
-   ```
+   `axis2('A', 'D', 'S', 'W')` returns pooled x/y, merging WASD, arrows, left
+   touch and first physical pad; page control overrides it. The fifth argument
+   selects `left`, `right` or `none`. Other keys merge only keys and touch.
 
 ## Verify
 
-```sh
-npm run dev
-```
-
-Hold `W` and the player walks forward; the left stick does the same. Click and
-the weapon fires once per click, not once per frame. Then assert it headlessly:
-
-```sh
-npm test
-```
-
-```ts
-// tests/smoke.spec.ts
-it('fires once per click', () => {
-  harness.mouseDown(0);
-  harness.frame();
-  expect(harness.shots).toBe(1);
-  harness.frame(); // still held, no second shot
-  expect(harness.shots).toBe(1);
-});
-```
+Run `npm run dev`. Test movement with keys and both left sticks. Space,
+RT or a tap fires; R, X or the RELOAD touch button reloads. Run `gameable check`.
 
 ## See also
 
-- [Engine modules](../concepts/modules.md)
-- [The engine loop](../concepts/engine-loop.md)
 - [`gameable/input` API](../api/@gameable.input.md), and `packages/input/README.md`
 - [Build your first FPS](../start/02-first-fps.md)

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "visit",
+  "title": "Character visit",
+  "description": "Visit a character in their home, chat and watch their routine.",
+  "genres": ["conversation", "hangout"],
+  "camera": ["orbit"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio", "voice"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["character", "visitor", "chat", "greeting", "talk", "show", "hangout"],
+  "examplePrompts": ["Visit a character in their home, chat and watch their routine."],
+  "limits": [
+    "Legacy page template: edit src/game.ts rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Generic player parity with the template-specific host page",
+    "Multiplayer without adapting the script"
+  ]
+}

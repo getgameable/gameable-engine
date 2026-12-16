@@ -17,7 +17,7 @@ import type { GameDefinition } from 'gameable';
 
 import { buildManifest, joltWasmUrl } from './hostAssets';
 import { PHYSICS_OPTIONS } from './physicsOptions';
-import { wasmGuest } from './sandbox';
+import { wasmGuest } from 'gameable/host';
 
 /**
  * Start the authority. It is wasm even under `npm run dev`, where this page's

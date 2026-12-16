@@ -13,6 +13,7 @@ import type { EngineModule, HostContext } from '@gameable/core';
 import type { PhysicsService } from '@gameable/physics-jolt';
 import type { FrameOutput, HostFrameInput, PlayerInput } from '@gameable/sdk';
 
+import { vehicleBridge } from '../adapter/VehicleBridge';
 import { BodyRows } from '../adapter/BodyRows';
 import { ContactReader } from '../adapter/ContactReader';
 import { EventBuffer } from '../adapter/EventBuffer';
@@ -20,7 +21,7 @@ import { createInputSnapshot } from '../adapter/inputSnapshot';
 import { applyOutput } from '../apply';
 import { createInputEncoder, type EncodeArgs, type InputEncoder } from '../encode-input';
 import type { Sandbox } from '../sandbox';
-import type { GuestLoopOptions, LoopAdapter, LoopEngine } from './types';
+import type { GuestLoopOptions, LoopAdapter, LoopEngine, StepTap } from './types';
 
 /** The players lane of a loop that has none: a single-player page. */
 const NO_PLAYERS: readonly PlayerInput[] = Object.freeze([]);
@@ -70,6 +71,8 @@ export abstract class GuestLoop<
   protected elapsed = 0;
   /** True once the guest has died; latches. */
   protected dead = false;
+  /** Sees each step's input and output: the page's playtest. Null for none. */
+  protected tap: StepTap | null = null;
 
   private readonly contacts = new ContactReader();
   private readonly eventBuffer = new EventBuffer();
@@ -127,6 +130,15 @@ export abstract class GuestLoop<
     // physics rows that land after this module has returned.
     this.beginStep();
     this.readInput();
+    // After the step's input is read and before it is encoded: an agent or a
+    // replay playing the game writes its input here.
+    if (this.tap !== null) {
+      try {
+        this.tap.input(this.args.inputState);
+      } catch (error) {
+        this.dropTap(error);
+      }
+    }
     this.beforeEncode?.();
     const args = this.args;
     args.contacts = this.contacts.read(this.physics, this.bodyEntity);
@@ -151,7 +163,25 @@ export abstract class GuestLoop<
       this.die();
       return;
     }
+    if (this.tap !== null) {
+      try {
+        this.tap.stepped(args.bodies, args.bodyCount, out, dt);
+      } catch (error) {
+        this.dropTap(error);
+      }
+    }
     applyOutput(this.adapter, out);
+  }
+
+  /**
+   * Let go of a tap that threw: the playtest is on in every game by default,
+   * so it must never stop one. The game goes on without it.
+   *
+   * @param error What it threw.
+   */
+  private dropTap(error: unknown): void {
+    console.warn('playtest: turned off for this page after an error', error);
+    this.tap = null;
   }
 
   /** Unsubscribe, shut the guest down (when there is one) and dispose the adapter. */
@@ -239,6 +269,7 @@ export abstract class GuestLoop<
     const world = this.physics;
     if (world === null) return;
     this.bodies.read(world);
+    this.args.vehicles = vehicleBridge(world).read();
     this.adapter.applyBodyRows(this.bodies.rows, this.bodies.count);
   };
 

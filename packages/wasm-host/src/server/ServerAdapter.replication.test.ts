@@ -83,6 +83,41 @@ const VISUAL: Command[] = [
 ];
 
 const TRANSIENT: Command[] = [
+  {
+    tag: 'play-music',
+    val: {
+      tracks: [],
+      stems: [],
+      stemGains: [],
+      bpm: 0,
+      beatsPerBar: 4,
+      firstBeat: 0,
+      fadeMs: 0,
+      start: 'now',
+      looping: false,
+      volume: 1,
+    },
+  },
+  { tag: 'stop-music', val: 50 },
+  { tag: 'set-music-layer', val: { layer: 0, gain: 1, fadeMs: 0 } },
+  {
+    tag: 'play-sound-on-beat',
+    val: { sound: 0, asset: 0, quantize: 'beat', subdivision: 1, volume: 1, bus: 'sfx' },
+  },
+  {
+    tag: 'set-bus-fx',
+    val: {
+      bus: 'sfx',
+      preset: 'dry',
+      reverb: undefined,
+      lowpassHz: undefined,
+      highpassHz: undefined,
+      compressor: undefined,
+      fadeMs: 0,
+    },
+  },
+  { tag: 'set-sound-occlusion', val: { sound: 0, amount: 0, fadeMs: 0 } },
+
   { tag: 'say', val: { entity: 5, text: 'hi' } },
   {
     tag: 'play-sound',
@@ -101,11 +136,17 @@ const TRANSIENT: Command[] = [
 ];
 
 describe('ServerAdapter: what changed this tick', () => {
-  it('routes the five per-tick events to transient and the four visual ones to the record', () => {
+  it('routes per-tick events to transient and the four visual ones to the record', () => {
     const a = createServerAdapter(fakePhysics());
     a.beginTick();
     applyOutput(a, out([spawn(5), ...VISUAL, ...TRANSIENT]));
     expect(a.transient.map((c) => c.tag)).toEqual([
+      'play-music',
+      'stop-music',
+      'set-music-layer',
+      'play-sound-on-beat',
+      'set-bus-fx',
+      'set-sound-occlusion',
       'say',
       'play-sound',
       'stop-sound',
@@ -118,6 +159,41 @@ describe('ServerAdapter: what changed this tick', () => {
     expect(visual?.lookAt?.weight).toBe(1);
     expect(visual?.clipWeights?.clips).toEqual(['idle']);
     expect(visual?.serial).toBe(a.world.frame);
+  });
+
+  it('copies music lists and reuses pooled transient slots', () => {
+    const a = createServerAdapter(fakePhysics());
+    const command: Command = {
+      tag: 'play-music',
+      val: {
+        tracks: [1, 2],
+        stems: [3],
+        stemGains: [0.5],
+        bpm: 120,
+        beatsPerBar: 4,
+        firstBeat: 0,
+        fadeMs: 0,
+        start: 'now',
+        looping: false,
+        volume: 1,
+      },
+    };
+    a.beginTick();
+    applyOutput(a, out([command]));
+    const copied = a.transient[0];
+    if (copied.tag !== 'play-music') throw new Error('expected play-music');
+    const tracks = copied.val.tracks;
+    command.val.tracks[0] = 99;
+    command.val.stems[0] = 98;
+    command.val.stemGains[0] = 0;
+    expect(copied.val.tracks).toEqual([1, 2]);
+    expect(copied.val.stems).toEqual([3]);
+    expect(copied.val.stemGains).toEqual([0.5]);
+    a.beginTick();
+    applyOutput(a, out([command]));
+    expect(a.transient[0]).toBe(copied);
+    expect(copied.val.tracks).toBe(tracks);
+    expect(tracks).toEqual([99, 2]);
   });
 
   it('the same visual state sent again next tick changes nothing', () => {

@@ -1,6 +1,6 @@
 {
   "name": "@gameable/input",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Keyboard, mouse, pointer lock, gamepad and touch into packed bitsets and named actions.",
@@ -14,16 +14,20 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "devDependencies": {
     "jsdom": "29.1.1"
   },
   "dependencies": {
-    "@gameable/core": "0.0.0",
-    "@gameable/sdk": "0.0.0"
+    "@gameable/core": "0.2.0",
+    "@gameable/sdk": "0.2.0"
   }
 }

@@ -279,7 +279,7 @@ function faceClipOf(id: string, url: string, row: AnimationAssetRow): AamFaceCli
  * import { parseManifest } from 'gameable/assets';
  * import { mergeManifests } from 'gameable/aam';
  *
- * const base = parseManifest({ version: 1, baseUrl: '/assets/', assets: [] });
+ * const base = parseManifest({ version: 1, baseUrl: 'assets/', assets: [] });
  * const merged = mergeManifests(base, [
  *   { id: 'char.myra.wave', type: 'gltf', src: 'https://aam.example/f/wave.glb' },
  * ]);

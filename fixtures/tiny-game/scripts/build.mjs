@@ -59,10 +59,12 @@ const SDK_ENTRY = `${ROOT}/packages/sdk/src/wit/entry.ts`;
  * Where one game module of the fixture builds to.
  *
  * @param {string} game A module of `src/`, without `.ts`; `game` is the fixture itself.
+ * @param {string} [out] Another directory to build into, absolute and forward-slashed.
  * @returns {{ build: string, guestDir: string, guestEntry: string, wasm: string, source: string }} Its paths.
  */
-function pathsFor(game) {
-  const build = game === 'game' ? BUILD : `${BUILD}/${game}`;
+function pathsFor(game, out) {
+  // A caller's `join()` is backslashed on Windows; every path here is forward-slashed.
+  const build = out?.replaceAll('\\', '/') ?? (game === 'game' ? BUILD : `${BUILD}/${game}`);
   const guestDir = `${build}/guest`;
   return {
     build,
@@ -73,8 +75,8 @@ function pathsFor(game) {
   };
 }
 
-/** Everything whose mtime decides whether the build is stale. */
-const SOURCE_DIRS = [`${FIXTURE}/src`, `${ROOT}/packages/sdk/src`, WIT];
+/** Everything whose mtime decides whether the build is stale, with the WIT the build is given. */
+const SOURCE_DIRS = [`${FIXTURE}/src`, `${ROOT}/packages/sdk/src`];
 const SOURCE_FILES = [`${FIXTURE}/scripts/build.mjs`];
 
 /**
@@ -179,11 +181,14 @@ function bundleConfigSource() {
  *
  * @param {string} fromDir Absolute directory.
  * @param {string} toPath Absolute file.
- * @returns {string} A specifier starting with `./` or `../`.
+ * @returns {string} A specifier starting with `./` or `../`, or the absolute path when the two are
+ *   on different drives.
  */
 function relativeFrom(fromDir, toPath) {
-  const from = fromDir.split('/');
-  const to = toPath.split('/');
+  const from = fromDir.replaceAll('\\', '/').split('/');
+  const to = toPath.replaceAll('\\', '/').split('/');
+  // Another drive (Windows): there is no relative path, so the specifier is absolute.
+  if (from[0]?.toLowerCase() !== to[0]?.toLowerCase()) return to.join('/');
   while (from.length > 0 && to.length > 0 && from[0] === to[0]) {
     from.shift();
     to.shift();
@@ -197,20 +202,27 @@ function relativeFrom(fromDir, toPath) {
 /**
  * Build the guest if anything changed.
  *
- * @param {{ force?: boolean, quiet?: boolean, game?: string }} options Build options;
- *   `game` names the module of `src/` to build (default `game`).
+ * `wit` and `out` build the same game against another copy of the contract, into another
+ * directory: the boundary tests build one against the contract as it was before its lists
+ * grew, to run a game compiled then on the host of today.
+ *
+ * @param {{ force?: boolean, quiet?: boolean, game?: string, wit?: string, out?: string }} options
+ *   Build options; `game` names the module of `src/` to build (default `game`); `wit` and
+ *   `out` are absolute, forward-slashed directories.
  * @returns {{ built: boolean, guestEntry: string, guestDir: string }} What happened.
  */
 export function buildTinyGame(options = {}) {
   const quiet = options.quiet ?? false;
-  const at = pathsFor(options.game ?? 'game');
+  const wit = options.wit ?? WIT;
+  const at = pathsFor(options.game ?? 'game', options.out);
   const label =
     options.game === undefined || options.game === 'game'
       ? 'tiny-game'
       : `tiny-game/${options.game}`;
   const builtAt = newest(at.guestEntry);
   let sourceAt = 0;
-  for (const dir of [...SOURCE_DIRS, ...SOURCE_FILES]) sourceAt = Math.max(sourceAt, newest(dir));
+  for (const dir of [...SOURCE_DIRS, wit, ...SOURCE_FILES])
+    sourceAt = Math.max(sourceAt, newest(dir));
 
   if (!options.force && builtAt > 0 && builtAt >= sourceAt) {
     if (!quiet) console.log(`${label}: up to date`);
@@ -240,7 +252,7 @@ export function buildTinyGame(options = {}) {
       '-n',
       'game-module',
       '--wit',
-      WIT,
+      wit,
       '--bundle-config',
       bundleConfigPath,
       '-o',

@@ -1,0 +1,18 @@
+{
+  "name": "@gameable/example-relight-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Relight lab: an exported studio character standing in a place, the lights set from the address or from a script, for a re-lighting study.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

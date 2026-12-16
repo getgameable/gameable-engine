@@ -1,12 +1,15 @@
 /**
  * Where a scene's key light comes from, worked out once at load with no light placed by anyone.
  *
- * Three routes, all pure functions over typed arrays (no GPU, no DOM, no allocation per frame):
+ * Four routes, all pure functions over typed arrays (no GPU, no DOM, no allocation per frame):
  *
+ * - **light probe**: nine spherical-harmonic coefficients of the light at the character (three's
+ *   `SphericalHarmonics3` order, the format the engine's environment lighting and the team's
+ *   baked probe grids use; {@link estimateKeyLightFromSH});
  * - **panorama**: a place's own 360° picture ({@link estimateKeyLightFromPanorama});
  * - **place gaussians**: the same estimate over a small panorama drawn from the place's own
  *   gaussians as seen from where the character stands ({@link panoramaFromGaussians}), which
- *   finds the place's bright gaussians (its lamps, windows, sky);
+ *   finds the place's bright gaussians (its lamps, windows, sky) the way a light probe would;
  * - **character**: the light baked into a character's own colours, fitted against its surface
  *   normals ({@link estimateKeyLightFromSurfels}).
  *
@@ -454,7 +457,7 @@ export function estimateKeyLightFromPanorama(
  * Draw a small panorama of a place's gaussians as seen from one point: each pixel takes the
  * colour of the nearest surface in its direction (the front layer of gaussians), so a lamp
  * behind a wall is not seen and a window beside the character is. Feed the result to
- * {@link estimateKeyLightFromPanorama}: the light the place gives at that point.
+ * {@link estimateKeyLightFromPanorama}; it is the place's light probe at that point.
  *
  * @param cloud The place's gaussians.
  * @param at The probe point in world space (a character's chest height is a good one).
@@ -755,5 +758,87 @@ export function estimateKeyLightFromSurfels(
     fitStrength: k,
     groupsUsed,
     fitDirection: [d[0] / k, d[1] / k, d[2] / k],
+  };
+}
+
+/** Three's `SphericalHarmonics3` basis constants for bands 0 to 2. */
+const SH_Y = [0.282095, 0.488603, 1.092548, 0.315392, 0.546274];
+/** Irradiance convolution per band (Ramamoorthi and Hanrahan): pi, 2pi/3, pi/4. */
+const SH_A = [Math.PI, (2 * Math.PI) / 3, Math.PI / 4];
+
+/**
+ * Irradiance from nine luminance radiance coefficients on a surface facing `n`.
+ *
+ * @param c Nine luminance coefficients, three's order.
+ * @param x Normal x.
+ * @param y Normal y.
+ * @param z Normal z.
+ * @returns Irradiance (arbitrary units).
+ */
+function shIrradiance(c: ArrayLike<number>, x: number, y: number, z: number): number {
+  return (
+    SH_A[0] * c[0] * SH_Y[0] +
+    SH_A[1] * SH_Y[1] * (c[1] * y + c[2] * z + c[3] * x) +
+    SH_A[2] *
+      (c[4] * SH_Y[2] * x * y +
+        c[5] * SH_Y[2] * y * z +
+        c[6] * SH_Y[3] * (3 * z * z - 1) +
+        c[7] * SH_Y[2] * x * z +
+        c[8] * SH_Y[4] * (x * x - y * y))
+  );
+}
+
+/**
+ * Read the key light from a light probe: nine radiance coefficients of the light arriving at one
+ * point, in three's `SphericalHarmonics3` order, either nine RGB triples (the engine's
+ * `radianceSH`) or 27 flat numbers (a baked probe grid's `sh`).
+ *
+ * The first band's direction is where the most light comes from; `keyToFill` compares the
+ * irradiance facing it with the irradiance facing away. A probe is smooth by nature: it finds
+ * the side the light comes from, not a small lamp's exact position.
+ *
+ * @param sh The probe.
+ * @param options The key is held no lower than `minElevation` degrees (default 20).
+ * @returns The key light; `confidence` near 0 for light that is the same from every side.
+ */
+export function estimateKeyLightFromSH(
+  sh: readonly (readonly [number, number, number])[] | ArrayLike<number>,
+  options: { readonly minElevation?: number } = {},
+): KeyLightEstimate {
+  const c = new Float64Array(9);
+  const flat: number[] = [];
+  if (Array.isArray(sh) && Array.isArray(sh[0])) {
+    for (const triple of sh as readonly (readonly number[])[])
+      flat.push(triple[0], triple[1], triple[2]);
+  } else {
+    for (let i = 0; i < 27; i += 1) flat.push((sh as ArrayLike<number>)[i]);
+  }
+  if (flat.length < 27) throw new RangeError('A light probe needs nine RGB coefficients');
+  for (let i = 0; i < 9; i += 1) c[i] = luminance(flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]);
+  if (!c.every((v) => Number.isFinite(v)))
+    throw new RangeError('Light probe coefficients must be finite');
+  const x = c[3],
+    y = c[1],
+    z = c[2];
+  const band1 = Math.hypot(x, y, z);
+  if (!(c[0] > 0) || !(band1 > 1e-9)) return DEFAULT_KEY_LIGHT;
+  const direction = clampElevation(
+    [x / band1, y / band1, z / band1],
+    options.minElevation ?? 20,
+    90,
+  );
+  const facing = shIrradiance(c, direction[0], direction[1], direction[2]);
+  const away = shIrradiance(c, -direction[0], -direction[1], -direction[2]);
+  const keyToFill = facing / Math.max(away, facing * 1e-3, 1e-12);
+  const [azimuth, elevation] = anglesFromDirection(direction);
+  // One directional light gives band1 / band0 = 0.4886 / 0.2821 = 1.73; even light gives 0.
+  const ratio = band1 / c[0];
+  return {
+    direction,
+    elevation,
+    azimuth,
+    keyToFill,
+    shadowStrength: strengthOf(keyToFill),
+    confidence: Math.max(0, Math.min(1, (ratio - 0.1) / 0.5)),
   };
 }

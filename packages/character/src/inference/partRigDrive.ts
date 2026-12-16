@@ -13,8 +13,6 @@
 // The clip itself is reduced to bone ROTATIONS first (`poseTracksOnly`), which is not an
 // optimisation: the MetaHuman clip's `root` quaternion is a 90 degree turn about X that
 // lays the whole body on its side.
-//
-// Ported from aos-threejs-poc/src/lib/partRigDrive.js @ cdd63b10
 
 import { AnimationClip, AnimationMixer, Group, Matrix4 } from 'three/webgpu';
 import type { AnimationAction, Object3D, SkinnedMesh } from 'three/webgpu';

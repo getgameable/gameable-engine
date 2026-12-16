@@ -11,6 +11,8 @@ export interface PlayerSummary {
   id: number;
   /** The display name the player joined with. */
   name: string;
+  /** The player's public character URL, when supplied. */
+  look?: string;
   /** False while the seat is held for a reconnect. */
   connected: boolean;
 }
@@ -25,9 +27,12 @@ export type ClientText =
       v: number;
       room: string;
       name: string;
+      /** The player's public character URL, when supplied. */
+      look?: string;
       seat?: { id: number; secret: string };
       token?: string;
     }
+  | { t: 'look'; look: string | null }
   | { t: 'msg'; name: string; payload: unknown }
   | { t: 'ping'; at: number };
 
@@ -76,10 +81,30 @@ export interface WireMouse {
 }
 
 /**
- * One step of input as `encodeInput` reads it. The host's input snapshot fits
- * this shape as it is; nothing has to be copied into it.
+ * Page-decided final control state, bound to an input sequence.
+ *
+ * @example
+ * ```ts
+ * import type { WireControl } from 'gameable/net';
+ * const control: WireControl = { yaw: 1, pitch: 0, moveX: 0, moveY: 1, spawn: 2 };
+ * ```
  */
+export interface WireControl {
+  /** Absolute camera yaw in radians. */
+  yaw: number;
+  /** Absolute camera pitch in radians. */
+  pitch: number;
+  /** Final right-positive movement axis, [-1, 1]. */
+  moveX: number;
+  /** Final forward-positive movement axis, [-1, 1]. */
+  moveY: number;
+  /** Last observed spawn generation (u16). */
+  spawn: number;
+}
+
+/** One step of input to encode; absent control encodes as zeros. */
 export interface InputSnapshotLike {
+  readonly control?: Readonly<WireControl>;
   /** Keys held, `KEY_WORDS` words. */
   readonly down: Uint32Array;
   /** Keys that went down this step, `KEY_WORDS` words. */
@@ -96,6 +121,7 @@ export interface InputSnapshotLike {
  * one record can be reused for every frame from a player.
  */
 export interface MutableInputSnapshot {
+  readonly control: WireControl;
   readonly down: Uint32Array;
   readonly pressed: Uint32Array;
   readonly released: Uint32Array;
@@ -140,6 +166,8 @@ export interface RowSource {
  * when a rows frame is encoded.
  */
 export interface PlayerRowSource {
+  /** Camera reset generation (u16), default 0 for legacy sources. */
+  readonly spawn?: number;
   /** The entity the player controls. */
   readonly entity: number;
   /** Body position xyz, metres. */
@@ -155,6 +183,8 @@ export interface PlayerRowSource {
  * decode: read it, or copy it, before the next.
  */
 export interface PlayerRow {
+  /** Camera reset generation (u16). */
+  spawn?: number;
   /** The entity the player controls. */
   entity: number;
   /** The newest input `seq` the authority had applied for this player when it read the body. */

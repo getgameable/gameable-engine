@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { packQuat, Quantizer, unpackQuat } from './Quantizer.js';
+import { packQuat, packQuatWord, Quantizer, unpackQuat } from './Quantizer.js';
 
 // A small seeded PRNG, so a failure names the same rotation every run.
 function mulberry32(seed: number): () => number {
@@ -86,4 +86,17 @@ describe('packQuat / unpackQuat', () => {
       expect(Math.abs(length - 1)).toBeLessThan(1e-5);
     }
   });
+});
+
+it('writes the signed codec word with exactly the public unsigned encoder bits', () => {
+  const random = mulberry32(3003);
+  const bytes = new DataView(new ArrayBuffer(4));
+  for (let i = 0; i < 10_000; i += 1) {
+    const x = random() * 2 - 1;
+    const y = random() * 2 - 1;
+    const z = random() * 2 - 1;
+    const w = random() * 2 - 1;
+    bytes.setUint32(0, packQuatWord(x, y, z, w), true);
+    expect(bytes.getUint32(0, true)).toBe(packQuat(x, y, z, w));
+  }
 });

@@ -39,13 +39,16 @@ export interface SeatBudgets {
    */
   text?: TextLimitOptions;
   /**
-   * INPUT frames. Default 120, +120 per second: twice the 60 Hz a client
-   * sends at, so a burst after a stall passes and a flood does not.
+   * INPUT frames. Default 600 (ten seconds at the normal 60 Hz), +120
+   * per second. Delayed input can arrive together after a network stall;
+   * the unchanged refill rate still rejects sustained floods.
    */
   input?: BudgetOptions;
 }
 
-const INPUT_BUDGET: BudgetOptions = { burst: 120, refill: 120, everyMs: 1000 };
+// Refill one token at a time so live input following a drained backlog does
+// not wait for a whole-second refill. The sustained ceiling remains 120/s.
+const INPUT_BUDGET: BudgetOptions = { burst: 600, refill: 1, everyMs: 1000 / 120 };
 
 /**
  * The seats of one room. Ids are 0 upward, the lowest free one first, so the
@@ -176,7 +179,7 @@ export class SeatMap {
  * A new seat map.
  *
  * @param budgets The budgets each seat gets; defaults 40 (+20 per 5 s) for
- *   text and 120 (+120 per s) for input.
+ *   text and 600 (+120 per s) for input.
  * @returns The map.
  *
  * @example

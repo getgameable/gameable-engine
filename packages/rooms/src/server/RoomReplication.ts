@@ -5,6 +5,7 @@
 import type { RoomGame } from '@gameable/net/server';
 import { type Client, ClientState, logger } from '@colyseus/core';
 
+import { WorkerRoomGame } from './host/WorkerRoomGame.js';
 import type { ReplicationSource } from './GameableSerializer.js';
 import { type GameableWire, createAosWire } from './GameableWire.js';
 import type { Seat, SeatMap } from './SeatMap.js';
@@ -70,7 +71,14 @@ export class RoomReplication implements ReplicationSource {
     const game = this.game;
     const snapshot = game.snapshotFor(id);
     const players = this.seats.summaries();
-    const welcome = this.wire.welcome(id, game.entityOf?.(id) ?? 0, game.frame, snapshot, players, this.room);
+    const welcome = this.wire.welcome(
+      id,
+      game.entityOf?.(id) ?? 0,
+      game instanceof WorkerRoomGame ? game.snapshotFrame(id) : game.frame,
+      snapshot,
+      players,
+      this.room,
+    );
     this.announce(seat);
     return welcome;
   }
@@ -80,6 +88,11 @@ export class RoomReplication implements ReplicationSource {
     const game = this.game;
     for (const seat of this.seats.list()) {
       const player = seat.player;
+      if (game instanceof WorkerRoomGame) {
+        const client = this.joined(seat);
+        for (const frame of game.takeFrames(player.id)) client?.raw(frame);
+        continue;
+      }
       const view = game.viewFor(player.id); // taken for held seats too
       const client = this.joined(seat);
       if (client === undefined) continue;

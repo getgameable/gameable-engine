@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "camp",
+      "class": "Camp",
+      "position": [0, 0.15, 0]
+    },
+    {
+      "name": "survival",
+      "class": "SurvivalMode",
+      "position": [0, 0, 0]
+    },
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [0, 1.15, 2]
+    },
+    {
+      "name": "tree",
+      "class": "Resource",
+      "position": [3, 0.7, 2],
+      "props": {
+        "kind": "tree"
+      }
+    },
+    {
+      "name": "rock",
+      "class": "Resource",
+      "position": [-3, 0.7, 2],
+      "props": {
+        "kind": "rock"
+      }
+    },
+    {
+      "name": "bush",
+      "class": "Resource",
+      "position": [2, 0.7, -2],
+      "props": {
+        "kind": "bush"
+      }
+    },
+    {
+      "name": "tree2",
+      "class": "Resource",
+      "position": [-5, 0.7, -4],
+      "props": {
+        "kind": "tree"
+      }
+    },
+    {
+      "name": "rock2",
+      "class": "Resource",
+      "position": [6, 0.7, -3],
+      "props": {
+        "kind": "rock"
+      }
+    },
+    {
+      "name": "bush2",
+      "class": "Resource",
+      "position": [-3, 0.7, -4],
+      "props": {
+        "kind": "bush"
+      }
+    },
+    {
+      "name": "sun",
+      "class": "DirectionalLight",
+      "position": [6, 12, 4],
+      "props": {
+        "intensity": 2.1
+      }
+    },
+    {
+      "name": "fog",
+      "class": "HeightFog",
+      "position": [0, 0, 0],
+      "props": {
+        "fogDensity": 0.006
+      }
+    },
+    {
+      "name": "nav",
+      "class": "NavigationBounds",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [14, 3, 14],
+        "cellSize": 0.5,
+        "build": "flat"
+      }
+    },
+    {
+      "name": "nightSpawn",
+      "class": "Spawner",
+      "position": [10, 1.15, -8],
+      "props": {
+        "actorClass": "Bramble",
+        "autoStart": false,
+        "waves": [
+          {
+            "count": 4,
+            "every": 4,
+            "delay": 1
+          }
+        ],
+        "maxAlive": 4
+      }
+    }
+  ]
+}

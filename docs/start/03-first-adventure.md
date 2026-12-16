@@ -11,7 +11,7 @@ cd my-adventure
 npm run dev
 ```
 
-Open the page, click the canvas, and play: WASD to move, shift to run, space to
+Open the page, click the canvas, and play: WASD to move, shift to sprint, space to
 jump, the mouse to swing the camera, `E` to interact, `1` and `2` to answer a
 question. A skinned character walks around a gaussian-splat arena with the
 camera on a boom behind it; two people will talk to you, two chests will open, one of them
@@ -82,8 +82,8 @@ export default defineGame({
   ],
 
   rules: {
-    walkSpeed: 1.6,
-    runSpeed: 4,
+    walkSpeed: 4,
+    runSpeed: 6.5,
     cameraDistance: 4.5,
     interactRange: 2,
     doorTravel: 2.4,

@@ -209,4 +209,3 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   pass1_out[o + 9u] = op;
 }
 
-// Ported from aos-threejs-poc/src/ogs/inference/wgsl/lift_pass1.wgsl @ cdd63b10

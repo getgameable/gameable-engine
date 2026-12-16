@@ -8,6 +8,7 @@ import { resolveServeOptions, roomSeeds } from './options.js';
 describe('resolveServeOptions', () => {
   it('defaults: built mode, port 8790, localhost and 127.0.0.1 origins, no proxy, 8 rooms', () => {
     expect(resolveServeOptions([], '/game', {})).toEqual({
+      guestFrameMs: 3000,
       mode: 'built',
       gameDir: '/game',
       gamesDir: undefined,
@@ -26,14 +27,34 @@ describe('resolveServeOptions', () => {
   });
 
   it('reads every flag, and the container environment under the flags', () => {
-    const env = { PORT: '9000', HOST: '0.0.0.0', TRUST_PROXY: '2', ORIGINS: 'https://a.example, https://b.example' };
+    const env = {
+      PORT: '9000',
+      HOST: '0.0.0.0',
+      TRUST_PROXY: '2',
+      ORIGINS: 'https://a.example, https://b.example',
+    };
     expect(resolveServeOptions([], '/g', env)).toMatchObject({
       port: 9000,
       host: '0.0.0.0',
       trustProxy: 2,
       origins: ['https://a.example', 'https://b.example'],
     });
-    const argv = ['--port', '0', '--host', '::', '--trust-proxy', '1', '--origins', 'https://c.example', '--games', '/srv/games', '--max-rooms', '4', '--seed', '7'];
+    const argv = [
+      '--port',
+      '0',
+      '--host',
+      '::',
+      '--trust-proxy',
+      '1',
+      '--origins',
+      'https://c.example',
+      '--games',
+      '/srv/games',
+      '--max-rooms',
+      '4',
+      '--seed',
+      '7',
+    ];
     const flagged = resolveServeOptions(argv, '/g', env);
     expect(flagged).toMatchObject({
       port: 0,
@@ -70,9 +91,67 @@ describe('roomSeeds', () => {
 
 describe('gameNameOf', () => {
   it("is the package name without its npm scope (the coordinator's ruling, net/page's catalogName)", () => {
-    expect(gameNameOf(fileURLToPath(new URL('../../../../templates/mystery', import.meta.url)))).toBe('example-mystery');
-    expect(gameNameOf(fileURLToPath(new URL('../../../../templates/third-person', import.meta.url)))).toBe(
-      'template-third-person',
+    expect(gameNameOf(fileURLToPath(new URL('../../../../templates/race', import.meta.url)))).toBe(
+      'template-race',
     );
+    expect(
+      gameNameOf(fileURLToPath(new URL('../../../../templates/third-person', import.meta.url))),
+    ).toBe('template-third-person');
   });
+});
+
+it('configures HTTP bundles with a cache resolved against cwd', () => {
+  const configured = resolveServeOptions(
+    ['--bundles', 'https://storage.test/prefix', '--bundle-cache', 'cache'],
+    '/game',
+    {},
+  );
+  expect(configured.bundlesUrl).toBe('https://storage.test/prefix/');
+  expect(configured.bundleCacheDir).toMatch(/\/game\/cache$/);
+  expect(
+    resolveServeOptions(['--bundles', 'https://storage.test'], '/game', {}).bundleCacheDir,
+  ).toMatch(/\/game\/\.gameable\/bundles$/);
+});
+
+it.each([
+  ['--bundles', 'file:///tmp'],
+  ['--bundles', 'https://user:pass@storage.test'],
+  ['--bundles', 'https://storage.test', '--direct'],
+  ['--bundle-cache', '/tmp/cache'],
+])('rejects incompatible bundle options %s', (...args) => {
+  expect(() => resolveServeOptions(args, '/game', {})).toThrow();
+});
+
+it('serves the built catalog alongside on-demand bundles', () => {
+  const options = resolveServeOptions(
+    ['--bundles', 'https://storage.test', '--games', '/games'],
+    '/game',
+    {},
+  );
+  expect(options.gamesDir).toMatch(/\/games$/);
+  expect(options.bundlesUrl).toBe('https://storage.test/');
+});
+
+it('configures the guest memory cap from a flag or environment', () => {
+  expect(resolveServeOptions(['--guest-memory-mib', '64'], '/game', {}).guestMemoryLimitBytes).toBe(
+    64 * 1024 * 1024,
+  );
+  expect(
+    resolveServeOptions([], '/game', { GAMEABLE_GUEST_MEMORY_MIB: '128' }).guestMemoryLimitBytes,
+  ).toBe(128 * 1024 * 1024);
+  expect(() => resolveServeOptions(['--guest-memory-mib', '0'], '/game', {})).toThrow(
+    /guest-memory-mib/,
+  );
+});
+
+it('resolves the guest frame watchdog from flags and environment and refuses invalid deadlines', () => {
+  expect(resolveServeOptions([], '/game', {}).guestFrameMs).toBe(3000);
+  expect(resolveServeOptions([], '/game', { GAMEABLE_GUEST_FRAME_MS: '400' }).guestFrameMs).toBe(
+    400,
+  );
+  expect(
+    resolveServeOptions(['--guest-frame-ms', '100'], '/game', { GAMEABLE_GUEST_FRAME_MS: '400' })
+      .guestFrameMs,
+  ).toBe(100);
+  expect(() => resolveServeOptions(['--guest-frame-ms', '0'], '/game', {})).toThrow();
 });

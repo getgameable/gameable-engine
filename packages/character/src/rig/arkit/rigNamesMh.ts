@@ -1,10 +1,8 @@
 // Canonical MetaHuman 188-control ordering — the output space of `arkitToMh`
 // (./arkitToMh.ts writes indices into THIS ordering). Vendored from
-// aos-facerigmatcher/facerigmatcher/common/rig_names_mh.json; it ships with the
+// the face-rig matcher's `common/rig_names_mh.json`; it ships with the
 // runtime so a per-character ARKit gather can be derived from a bundle's own
 // `rig_names.json` (./rigGatherFromNames.ts) rather than baked per character.
-//
-// Ported from aos-threejs-poc/src/ogs/rig/rigNamesMh.js @ cdd63b10
 
 /** The 188 MetaHuman board controls, in `arkitToMh` index order. */
 export const MH_RIG_NAMES: string[] = [

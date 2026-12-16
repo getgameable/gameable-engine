@@ -140,7 +140,10 @@ export function createAnthropicClient(options: AnthropicOptions): ModelClient {
    */
   async function getClient(): Promise<AnthropicLike> {
     clientPromise ??= (async (): Promise<AnthropicLike> => {
-      const mod = await import('@anthropic-ai/sdk');
+      // By a variable, so tsc does not resolve it: the SDK is this tool's own dependency (its
+      // package.json), installed for live runs only, and the typecheck runs on the root install.
+      const sdk = '@anthropic-ai/sdk';
+      const mod = (await import(sdk)) as { default: AnthropicSdk };
       const Anthropic = mod.default;
       // Zero-arg: picks up ANTHROPIC_API_KEY or an `ant auth login` profile.
       return { client: new Anthropic(), RateLimitError: Anthropic.RateLimitError };
@@ -216,6 +219,12 @@ interface AnthropicLike {
     };
   };
   readonly RateLimitError: new (...args: never[]) => Error;
+}
+
+/** The SDK module's default export: the client class, with its error classes on it. */
+interface AnthropicSdk {
+  new (): AnthropicLike['client'];
+  readonly RateLimitError: AnthropicLike['RateLimitError'];
 }
 
 /** Options for {@link createOllamaClient}. */

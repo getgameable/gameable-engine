@@ -16,6 +16,7 @@ export class NeutralInput {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: false,
   } satisfies InputSnapshotLike;
 
@@ -27,6 +28,9 @@ export class NeutralInput {
    * @param sent The input frame just sent: its held keys and buttons are what a release lets go of.
    */
   remember(seq: number, sent: InputSnapshotLike): void {
+    this.snapshot.control.yaw = sent.control?.yaw ?? 0;
+    this.snapshot.control.pitch = sent.control?.pitch ?? 0;
+    this.snapshot.control.spawn = sent.control?.spawn ?? 0;
     this.seq = seq;
     this.snapshot.released.set(sent.down);
     this.snapshot.mouse.released = sent.mouse.buttons;

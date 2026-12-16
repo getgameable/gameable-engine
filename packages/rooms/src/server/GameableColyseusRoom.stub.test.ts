@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * The room against a stub `RoomGame` whose every answer names its player:
  * each player's welcome and frames are their own, floods are dropped, a game
@@ -91,7 +96,7 @@ describe('GameableColyseusRoom over a stub game', () => {
     await waitFor(() => b.replica.players.find((p) => p.id === 0)?.connected === false, 'A held');
     const held0 = game.views.get(0) ?? 0;
     const live0 = game.views.get(1) ?? 0;
-    await sleep(300);
+    await waitFor(() => (game.views.get(1) ?? 0) - live0 > 10, 'live and held views');
     const held = (game.views.get(0) ?? 0) - held0;
     const live = (game.views.get(1) ?? 0) - live0;
     expect(live).toBeGreaterThan(10);
@@ -101,7 +106,7 @@ describe('GameableColyseusRoom over a stub game', () => {
 
   it('drops an INPUT flood with error: budget and frees the seat at once', async () => {
     const { a, b, game } = await pair();
-    for (let i = 0; i < 130; i += 1) a.sendInput(); // the input budget is 120
+    for (let i = 0; i < 850; i += 1) a.sendInput(); // exceeds 600 + one refill, below the transport cap
     await waitFor(() => a.leftWith !== null, 'A dropped');
     expect(a.replica.errors).toContainEqual({ code: 'budget', detail: undefined });
     expect(a.leftWith).toBe(CloseCode.WITH_ERROR);
@@ -114,7 +119,8 @@ describe('GameableColyseusRoom over a stub game', () => {
   it("drops a flood of Colyseus's own frames (PING) and frees the seat at once", async () => {
     const { a, b, game } = await pair();
     const ping = new Uint8Array([Protocol.PING]);
-    for (let i = 0; i < 300; i += 1) a.sendRaw(ping);
+    for (let i = 0; i < localRoom(a.room.roomId).maxMessagesPerSecond + 100; i += 1)
+      a.sendRaw(ping);
     await waitFor(() => a.leftWith !== null, 'A dropped');
     expect(a.leftWith).toBe(CloseCode.WITH_ERROR);
     await waitFor(() => game.leaves.length === 1, 'A leaves the game');

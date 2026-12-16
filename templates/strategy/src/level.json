@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "GameMode",
+      "name": "mode",
+      "position": [0, 0, 0],
+      "props": {
+        "respawnDelay": -1
+      }
+    },
+    {
+      "class": "MeshActor",
+      "name": "floor",
+      "position": [0, -0.5, 0],
+      "props": {
+        "asset": "cube-muted",
+        "scale": [32, 1, 28],
+        "collision": "block",
+        "halfExtents": [16, 0.5, 14]
+      }
+    },
+    {
+      "class": "NavigationBounds",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [15, 3, 13],
+        "build": "flat",
+        "cellSize": 0.5,
+        "agentRadius": 0.45
+      }
+    },
+    {
+      "class": "MeshActor",
+      "position": [-4, 1, -1],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [2, 2, 4],
+        "collision": "block",
+        "halfExtents": [1, 1, 2]
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "position": [-4, 0, -1],
+      "props": {
+        "halfExtents": [1, 2, 2]
+      }
+    },
+    {
+      "class": "MeshActor",
+      "position": [4, 1, 1],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [2, 2, 4],
+        "collision": "block",
+        "halfExtents": [1, 1, 2]
+      }
+    },
+    {
+      "class": "NavigationModifier",
+      "position": [4, 0, 1],
+      "props": {
+        "halfExtents": [1, 2, 2]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 /**
  * Write one game's server bundle without the rest of `gameable build`: the
- * container build's step (`deploy/rooms/Dockerfile`), bundled to `pack.mjs`
+ * room server container build's step, bundled to `pack.mjs`
  * by `scripts/bundle-server.mjs`.
  *
  *     node pack.mjs <gameDir> <distDir>
@@ -20,7 +20,9 @@ if (args.length === 0) {
 const gameDir = toPosix(resolve(args[0]));
 const distDir = args.length > 1 ? toPosix(resolve(args[1])) : undefined;
 if (!(await writeServerBundle(gameDir, { distDir }))) {
-  console.error(`${gameDir} declares no features.multiplayer: there is nothing for a room server to host`);
+  console.error(
+    `${gameDir} declares no features.multiplayer: there is nothing for a room server to host`,
+  );
   process.exit(1);
 }
 console.log(`wrote ${distDir ?? `${gameDir}/dist`}/server`);

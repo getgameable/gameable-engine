@@ -1,6 +1,6 @@
 /** One multiplayer kit under `templates/`. */
 export interface Kit {
-  /** Relative directory, such as `templates/mystery`. */
+  /** Relative directory, such as `templates/race`. */
   readonly dir: string;
   /** Its `/play/<name>/` segment: the directory name. */
   readonly name: string;

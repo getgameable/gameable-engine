@@ -1,7 +1,7 @@
 /**
  * `listRooms` — a game's public rooms, live, from the room server's lobby.
  */
-import { roomsEndpoint } from '@gameable/net/page';
+import { parentRoomSession, roomsEndpoint } from '@gameable/net/page';
 import { Client } from '@colyseus/sdk';
 
 import type { PageLocation } from './module.js';
@@ -36,7 +36,9 @@ export interface ListRoomsOptions {
  * Join the room server's lobby and keep one game's public rooms: the code,
  * the seats taken and the game's phase of each, updated as players join and
  * leave. Private rooms are never listed (the server keeps them out), and
- * only rooms of `game` are kept. Each open list holds one lobby socket, and
+ * only rooms of `game` are kept. A published site frame uses the parent's
+ * game identity, matching `chooseRoom`, even if its menu passes the template
+ * name. Each open list holds one lobby socket, and
  * an address may hold 4: `close()` the list when the panel closes.
  *
  * @param game The game's catalog name (`catalogName`).
@@ -57,6 +59,8 @@ export interface ListRoomsOptions {
  */
 export async function listRooms(game: string, options: ListRoomsOptions = {}): Promise<RoomList> {
   const page = options.location ?? (globalThis as { location?: PageLocation }).location;
+  const published = page ? parentRoomSession(page.href) : null;
+  game = published?.game ?? game;
   const url = options.url ?? (page === undefined ? undefined : roomsEndpoint(page.href));
   if (url === undefined) throw new Error('listRooms: no room server; pass { url }');
   const headers = options.headers;

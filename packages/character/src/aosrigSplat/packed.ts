@@ -19,7 +19,9 @@
 // PACKED BINDINGS ("AOSBNP01", under the key bindings.bin): the 32-byte header of the plain file with
 // 20 bytes a splat, then planes: joints u8 x4, weights u16 x4 (/65535, summing to 65535), the face
 // triangle u16 x3, blend u16 (/65535). The inverse rest frame and the rest origin are rebuilt from the
-// triangle and the head's rest mesh: what the studio's exporter computes them from.
+// triangle and the head's rest mesh: what the studio's exporter computes them from. A video-trained
+// character's lip shade blocks (lipShade.ts) follow the planes as the plain file had them after its
+// records, and go back there.
 
 import type { AosrigSplatDescriptor } from './format.js';
 
@@ -78,8 +80,12 @@ interface Job {
   steps: Step[];
   finish: () => Uint8Array;
 }
-/** Rows a block decodes between pauses. */
-const BLOCK = 32768;
+/**
+ * Rows a block decodes between pauses. With the pause's 8 ms of work between yields, a page task is that and one block
+ * at most: 4,096 rows of the heaviest step (a 1.1 M-point character with 24 harmonics) take about 7 ms, so it stays
+ * under a frame (32,768 rows held the page 51-66 ms a block while another character stood on the stage).
+ */
+const BLOCK = 4096;
 
 const runJob = (job: Job): Uint8Array => {
   for (const step of job.steps) step(0, job.count);
@@ -175,100 +181,117 @@ function prepareSplats(bytes: Uint8Array, expected: number): Job {
   const P = h.properties.length;
   const col = new Map(h.properties.map((p, i) => [p, i]));
   const at = (name: string): number => col.get(name) ?? bad(`no ${name}`);
-  const text = new TextEncoder().encode(
+  // The header padded by a comment to a multiple of 4 bytes, so the rows are written in place behind it: built in an
+  // array of their own and copied after it, they were copied whole once more (236 bytes a gaussian at 45 harmonics,
+  // 370 MB for 1.57 M on the page thread). A PLY reader skips the comment.
+  const lines =
     `ply\nformat binary_little_endian 1.0\nelement vertex ${String(N)}\n` +
-      h.properties.map((p) => `property float ${p}\n`).join('') +
-      'end_header\n',
+    h.properties.map((p) => `property float ${p}\n`).join('');
+  const bare = new TextEncoder().encode(lines + 'end_header\n').length;
+  const pad = (4 - (bare % 4)) % 4;
+  const text = new TextEncoder().encode(
+    lines + (pad ? `comment${' '.repeat(pad)}\n` : '') + 'end_header\n',
   );
+  if (text.length % 4 !== 0) bad('header padding');
   const out = new Uint8Array(text.length + N * P * 4);
   out.set(text);
-  // The rows start right after the header text, which need not be 4-byte aligned: build them in an
-  // aligned array, then copy.
-  const rows = new Float32Array(N * P);
+  const rows = new Float32Array(out.buffer, text.length, N * P);
   const r = h.ranges;
   const wide = (h.posBits ?? 24) === 24;
-  const steps: Step[] = [];
-  ['x', 'y', 'z'].forEach((axis, a) => {
-    const hi = plane(`pos_${axis}_hi`, 1),
-      lo = plane(`pos_${axis}_lo`, 1);
-    const min = r.pos.min[a],
-      c = at(axis);
-    if (wide) {
-      const mid = plane(`pos_${axis}_mid`, 1);
-      const step = (r.pos.max[a] - min) / POS_STEPS;
-      steps.push((from, to) => {
-        for (let i = from; i < to; i++)
-          rows[i * P + c] = min + ((hi[i] << 16) | (mid[i] << 8) | lo[i]) * step;
-      });
-    } else {
-      const step = (r.pos.max[a] - min) / 65535;
-      steps.push((from, to) => {
-        for (let i = from; i < to; i++) rows[i * P + c] = min + ((hi[i] << 8) | lo[i]) * step;
-      });
-    }
-  });
-  for (let k = 0; k < 3; k++) {
-    const q = plane(`scale_${String(k)}`, 1);
-    const min = r.scale.min[k],
-      step = (r.scale.max[k] - min) / 255,
-      c = at(`scale_${String(k)}`);
-    steps.push((from, to) => {
-      for (let i = from; i < to; i++) rows[i * P + c] = min + q[i] * step;
-    });
-  }
+  // One pass a block of rows, each row written whole (the planes read once, the row's 4 * P bytes in order). A pass
+  // a column, each striding 4 * P bytes over every row, and a small array made a row for the rotation, took about a
+  // second of the page thread for 1.57 M gaussians at 45 harmonics. The same sums, in the same order:
+  // the same floats.
+  const axes = (['x', 'y', 'z'] as const).map((axis, a) => ({
+    hi: plane(`pos_${axis}_hi`, 1),
+    mid: wide ? plane(`pos_${axis}_mid`, 1) : null,
+    lo: plane(`pos_${axis}_lo`, 1),
+    min: r.pos.min[a],
+    step: (r.pos.max[a] - r.pos.min[a]) / (wide ? POS_STEPS : 65535),
+    c: at(axis),
+  }));
+  const scales = [0, 1, 2].map((k) => ({
+    q: plane(`scale_${String(k)}`, 1),
+    min: r.scale.min[k],
+    step: (r.scale.max[k] - r.scale.min[k]) / 255,
+    c: at(`scale_${String(k)}`),
+  }));
   const rot = plane('rot', 4);
   const rv = new DataView(rot.buffer, rot.byteOffset, rot.byteLength);
   const rc = [0, 1, 2, 3].map((k) => at(`rot_${String(k)}`));
-  const quat = [0, 0, 0, 0];
-  steps.push((from, to) => {
-    for (let i = from; i < to; i++) {
-      const word = rv.getUint32(i * 4, true);
-      const big = word >>> 30;
-      const c0 = (((word >>> 20) & 1023) / 1023) * 2 - 1,
-        c1 = (((word >>> 10) & 1023) / 1023) * 2 - 1,
-        c2 = ((word & 1023) / 1023) * 2 - 1;
-      const a0 = c0 * SQRT1_2,
-        a1 = c1 * SQRT1_2,
-        a2 = c2 * SQRT1_2;
-      const largest = Math.sqrt(Math.max(0, 1 - a0 * a0 - a1 * a1 - a2 * a2));
-      let s = 0;
-      for (let k = 0; k < 4; k++) quat[k] = k === big ? largest : [a0, a1, a2][s++];
-      for (let k = 0; k < 4; k++) rows[i * P + rc[k]] = quat[k];
-    }
-  });
   const opacity = plane('opacity', 1),
     oc = at('opacity');
-  steps.push((from, to) => {
-    for (let i = from; i < to; i++) {
-      const q = opacity[i];
-      const a = q === 0 ? 0.25 / 255 : q === 255 ? 1 - 0.25 / 255 : q / 255;
-      rows[i * P + oc] = Math.log(a / (1 - a));
-    }
-  });
-  for (let k = 0; k < 3; k++) {
-    const q = plane(`dc_${String(k)}`, 1);
-    const min = r.dc.min[k],
-      step = (r.dc.max[k] - min) / 255,
-      c = at(`f_dc_${String(k)}`);
-    steps.push((from, to) => {
-      for (let i = from; i < to; i++) rows[i * P + c] = min + q[i] * step;
-    });
+  // the opacity's logit for each of its 256 bytes, worked out as a row did
+  const logit = new Float64Array(256);
+  for (let q = 0; q < 256; q++) {
+    const a = q === 0 ? 0.25 / 255 : q === 255 ? 1 - 0.25 / 255 : q / 255;
+    logit[q] = Math.log(a / (1 - a));
   }
+  const dcs = [0, 1, 2].map((k) => ({
+    q: plane(`dc_${String(k)}`, 1),
+    min: r.dc.min[k],
+    step: (r.dc.max[k] - r.dc.min[k]) / 255,
+    c: at(`f_dc_${String(k)}`),
+  }));
+  const shq: Uint8Array[] = [],
+    shStep: number[] = [],
+    shCol: number[] = [];
   for (let k = 0; k < K; k++) {
-    const q = plane(`sh_${String(k)}`, 1);
-    const step = r.sh[k] / (h.shLevels?.[k] ?? 127),
-      c = at(`f_rest_${String(k)}`);
-    steps.push((from, to) => {
-      for (let i = from; i < to; i++) rows[i * P + c] = (q[i] - 127) * step;
-    });
+    shq.push(plane(`sh_${String(k)}`, 1));
+    shStep.push(r.sh[k] / (h.shLevels?.[k] ?? 127));
+    shCol.push(at(`f_rest_${String(k)}`));
   }
+  const [x, y, z] = axes;
+  // the middle bytes of a 24-bit position (an empty plane for a 16-bit one, never read)
+  const none = new Uint8Array(0);
+  const xMid = x.mid ?? none,
+    yMid = y.mid ?? none,
+    zMid = z.mid ?? none;
+  const [s0, s1, s2] = scales;
+  const [d0, d1, d2] = dcs;
+  const [r0, r1, r2, r3] = rc;
+  const steps: Step[] = [
+    (from, to) => {
+      for (let i = from; i < to; i++) {
+        const o = i * P;
+        if (wide) {
+          rows[o + x.c] = x.min + ((x.hi[i] << 16) | (xMid[i] << 8) | x.lo[i]) * x.step;
+          rows[o + y.c] = y.min + ((y.hi[i] << 16) | (yMid[i] << 8) | y.lo[i]) * y.step;
+          rows[o + z.c] = z.min + ((z.hi[i] << 16) | (zMid[i] << 8) | z.lo[i]) * z.step;
+        } else {
+          rows[o + x.c] = x.min + ((x.hi[i] << 8) | x.lo[i]) * x.step;
+          rows[o + y.c] = y.min + ((y.hi[i] << 8) | y.lo[i]) * y.step;
+          rows[o + z.c] = z.min + ((z.hi[i] << 8) | z.lo[i]) * z.step;
+        }
+        rows[o + s0.c] = s0.min + s0.q[i] * s0.step;
+        rows[o + s1.c] = s1.min + s1.q[i] * s1.step;
+        rows[o + s2.c] = s2.min + s2.q[i] * s2.step;
+        const word = rv.getUint32(i * 4, true);
+        const big = word >>> 30;
+        const c0 = (((word >>> 20) & 1023) / 1023) * 2 - 1,
+          c1 = (((word >>> 10) & 1023) / 1023) * 2 - 1,
+          c2 = ((word & 1023) / 1023) * 2 - 1;
+        const a0 = c0 * SQRT1_2,
+          a1 = c1 * SQRT1_2,
+          a2 = c2 * SQRT1_2;
+        const largest = Math.sqrt(Math.max(0, 1 - a0 * a0 - a1 * a1 - a2 * a2));
+        // the largest component at `big`, the three others in order around it
+        rows[o + r0] = big === 0 ? largest : a0;
+        rows[o + r1] = big === 1 ? largest : big === 0 ? a0 : a1;
+        rows[o + r2] = big === 2 ? largest : big === 3 ? a2 : a1;
+        rows[o + r3] = big === 3 ? largest : a2;
+        rows[o + oc] = logit[opacity[i]];
+        rows[o + d0.c] = d0.min + d0.q[i] * d0.step;
+        rows[o + d1.c] = d1.min + d1.q[i] * d1.step;
+        rows[o + d2.c] = d2.min + d2.q[i] * d2.step;
+        for (let k = 0; k < K; k++) rows[o + shCol[k]] = (shq[k][i] - 127) * shStep[k];
+      }
+    },
+  ];
   return {
     count: N,
     steps,
-    finish: () => {
-      out.set(new Uint8Array(rows.buffer), text.length);
-      return out;
-    },
+    finish: () => out,
   };
 }
 
@@ -318,7 +341,11 @@ function prepareBindings(
     throw new Error(`aosrig-splat: packed bindings: ${what}`);
   };
   const N = d.splatCount;
-  if (!isPackedBindings(bytes) || bytes.length !== 32 + N * 20) fail('bad magic or size');
+  // The lip shade's blocks (lipShade.ts), when the plain file carried them, follow the planes as they were: they go
+  // back after the plain records, where `parseBindings` reads them.
+  const planesEnd = 32 + N * 20;
+  if (!isPackedBindings(bytes) || bytes.length < planesEnd) fail('bad magic or size');
+  const trailing = bytes.subarray(planesEnd);
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (
     v.getUint32(8, true) !== 1 ||
@@ -330,7 +357,8 @@ function prepareBindings(
   )
     fail('header disagrees with the descriptor');
   if (rest.length !== d.headVertexCount * 3) fail('the head rest mesh is the wrong size');
-  const out = new Uint8Array(32 + N * 112);
+  const out = new Uint8Array(32 + N * 112 + trailing.length);
+  out.set(trailing, 32 + N * 112);
   const ov = new DataView(out.buffer);
   out.set(new TextEncoder().encode('AOSBND01'));
   [1, N, 112, d.headVertexCount, d.jointNames.length, 0].forEach((x, k) => {

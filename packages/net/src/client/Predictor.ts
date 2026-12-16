@@ -191,7 +191,7 @@ export class Predictor {
     this.world.setVelocity(this.body, last.velocity, this.still);
     this.replay(Math.max(last.seq + 1, ring.newest - PREDICT_RING + 1), ring.newest);
     this.world.readBodyPose(this.body, this.pose, 0);
-    this.publish();
+    this.publish(snap);
     return true;
   }
 
@@ -244,13 +244,17 @@ export class Predictor {
     }
   }
 
-  /** Draw the authority's entity for this player at the predicted body. */
-  private publish(): void {
+  /**
+   * Draw the authority's entity for this player at the predicted body.
+   *
+   * @param snap True for initial placement, a changed seat or an authority teleport.
+   */
+  private publish(snap = false): void {
     const entity = this.ownEntity;
     if (entity === 0) return;
     this.adapter.setTransformFromHost(
       entity,
-      RowFlag.POSITION,
+      RowFlag.POSITION | (snap ? RowFlag.TELEPORT : 0),
       this.pose,
       this.rotation,
       this.pose,

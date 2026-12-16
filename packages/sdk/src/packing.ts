@@ -6,8 +6,10 @@
  * preallocated typed arrays, memoised subarrays and dirty flags, so a steady
  * state tick allocates nothing at all.
  */
+import type { RuntimeState } from './state';
 import { RigidBody, Transform, Velocity } from './ecs';
 import { requireRuntime } from './state';
+import { moveThing, type WorldThing } from './world';
 
 /** Floats per row of `frame-output.transforms`. */
 export const TRANSFORM_STRIDE = 12;
@@ -25,12 +27,14 @@ export const TRANSFORM_FLAGS = Object.freeze({
   ROTATION: 2,
   /** Scale lanes are meaningful. */
   SCALE: 4,
-  /** Visibility changed; the entity is visible. */
+  /** Visibility changed; visible unless HIDDEN is also set. */
   VISIBLE: 8,
   /** Do not interpolate towards this transform. */
   TELEPORT: 16,
   /** The entity is gone; drop it after applying. */
   DESTROYED: 32,
+  /** Value bit for VISIBLE: the entity is hidden. Ignored without VISIBLE. */
+  HIDDEN: 64,
 });
 
 /** `POSITION | ROTATION | SCALE`, what a freshly spawned entity needs. */
@@ -47,6 +51,9 @@ export const TRANSFORM_ALL =
 export class TransformPacker {
   /** Per-entity `transform-flags` accumulated since the last `pack`. */
   readonly dirty: Uint8Array;
+
+  /** Snapshot-owned visibility: bit 0 component hidden, bit 1 actor hidden. */
+  readonly hidden: Uint8Array;
 
   /**
    * Highest entity id `pack` scans to.
@@ -66,6 +73,7 @@ export class TransformPacker {
    */
   constructor(maxEntities: number) {
     this.dirty = new Uint8Array(maxEntities);
+    this.hidden = new Uint8Array(maxEntities);
     this.buf = new Float32Array(maxEntities * TRANSFORM_STRIDE);
     this.subs = new Array<Float32Array | undefined>(maxEntities + 1).fill(undefined);
     // The one row returned when nothing is dirty: entity 0, flags 0. jco's
@@ -120,7 +128,10 @@ export class TransformPacker {
       lastDirty = e;
       const o = rows * TRANSFORM_STRIDE;
       buf[o] = e;
-      buf[o + 1] = flags;
+      buf[o + 1] =
+        (flags & TRANSFORM_FLAGS.VISIBLE) !== 0 && this.hidden[e] !== 0
+          ? flags | TRANSFORM_FLAGS.HIDDEN
+          : flags;
       buf[o + 2] = x[e] ?? 0;
       buf[o + 3] = y[e] ?? 0;
       buf[o + 4] = z[e] ?? 0;
@@ -216,7 +227,7 @@ export class BodyIndex {
    * @param bodies The packed rows, stride 15.
    * @returns Nothing.
    */
-  ingest(bodies: ArrayLike<number>): void {
+  ingest(bodies: ArrayLike<number>, things: ReadonlyMap<number, WorldThing> | null = null): void {
     const n = bodies.length;
     this.lastRowCount = (n / BODY_STRIDE) | 0;
     const map = this.bodyToEntity;
@@ -225,9 +236,47 @@ export class BodyIndex {
     const { x: vx, y: vy, z: vz, ax, ay, az } = Velocity;
     for (let i = 0; i + BODY_STRIDE <= n; i += BODY_STRIDE) {
       const body = (bodies[i] ?? 0) | 0;
-      if (body <= 0 || body >= map.length) continue;
-      const e = map[body] ?? 0;
-      if (e === 0) continue;
+      if (body <= 0) continue;
+      const e = body < map.length ? (map[body] ?? 0) : 0;
+      if (e === 0) {
+        // A made world's thing (its body is the host's, no entity's): where the physics has it now.
+        const thing = things?.get(body);
+        if (thing !== undefined) {
+          const { position, rotation } = thing;
+          const qx = bodies[i + 4] ?? 0;
+          const qy = bodies[i + 5] ?? 0;
+          const qz = bodies[i + 6] ?? 0;
+          const qw = bodies[i + 7] ?? 1;
+          // The body's origin is halfway up the thing, along its local up axis.
+          const half = thing.size.y / 2;
+          const x = (bodies[i + 1] ?? 0) - 2 * (qx * qy - qw * qz) * half;
+          const y = (bodies[i + 2] ?? 0) - (1 - 2 * (qx * qx + qz * qz)) * half;
+          const z = (bodies[i + 3] ?? 0) - 2 * (qy * qz + qw * qx) * half;
+          if (
+            x !== position.x ||
+            y !== position.y ||
+            z !== position.z ||
+            qx !== rotation.x ||
+            qy !== rotation.y ||
+            qz !== rotation.z ||
+            qw !== rotation.w
+          ) {
+            position.x = x;
+            position.y = y;
+            position.z = z;
+            rotation.x = qx;
+            rotation.y = qy;
+            rotation.z = qz;
+            rotation.w = qw;
+            moveThing(thing, position, rotation, thing.moved);
+          }
+          const velocity = (thing.velocity ??= { x: 0, y: 0, z: 0 });
+          velocity.x = bodies[i + 8] ?? 0;
+          velocity.y = bodies[i + 9] ?? 0;
+          velocity.z = bodies[i + 10] ?? 0;
+        }
+        continue;
+      }
       x[e] = bodies[i + 1] ?? 0;
       y[e] = bodies[i + 2] ?? 0;
       z[e] = bodies[i + 3] ?? 0;
@@ -282,4 +331,35 @@ export class BodyIndex {
  */
 export function markMoved(entity: number, flags: number = TRANSFORM_ALL): void {
   requireRuntime().packer.mark(entity, flags);
+}
+
+/**
+ * Decode v1 telemetry into attachment-owned records, ignoring unknown versions.
+ *
+ * @param rt Guest runtime.
+ * @param rows Header [1,22] followed by complete vehicle rows.
+ */
+export function ingestVehicles(rt: RuntimeState, rows?: ArrayLike<number>): void {
+  if (rows === undefined || rows.length === 0) return;
+  if (rows[0] !== 1) return;
+  if (rows[1] !== 22 || (rows.length - 2) % 22 !== 0)
+    throw new Error('Malformed vehicle readback v1');
+  for (let i = 2; i < rows.length; i += 22) {
+    const record = rt.vehicles.get(rows[i]);
+    if (!record || !record.bound) continue;
+    const s = record.state;
+    s.speed = rows[i + 1];
+    s.supportBits = rows[i + 2];
+    s.steer = rows[i + 3];
+    s.reversing = rows[i + 4] !== 0;
+    s.braking = rows[i + 5] !== 0;
+    for (let j = 0; j < 4; j++) {
+      const w = s.wheels[j],
+        k = i + 6 + j * 4;
+      w.compression = rows[k];
+      w.spin = rows[k + 1];
+      w.slip = rows[k + 2];
+      w.grip = rows[k + 3];
+    }
+  }
 }

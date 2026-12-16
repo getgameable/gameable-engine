@@ -43,7 +43,7 @@ not configured.
    ```ts
    import { buildCharacterManifestEntries, mergeManifests } from 'gameable/aam';
 
-   let manifest = await loadManifest('/assets/assets.json');
+   let manifest = await loadManifest('assets/assets.json');
    if (client !== null) {
      const built = await buildCharacterManifestEntries(client, 'myra');
      manifest = mergeManifests(manifest, built.entries);
@@ -75,7 +75,7 @@ not configured.
 
 Run `npm run dev`. The character renders, and the network panel shows the
 requests to `/api/characters/myra/ogs` carrying an `X-API-Key` header while the
-requests to your own `/assets/` directory carry none.
+requests to your own `assets/` directory carry none.
 
 Asserting it in a test: the merged manifest gains the character id, and the key
 is attached only to the Asset Manager's own origin.

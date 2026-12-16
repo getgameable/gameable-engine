@@ -23,6 +23,8 @@ import type { EntityRecord, EntitySnapshot, WarnSink, WorldSnapshot } from './ty
 export interface WorldRecordOptions {
   /** Body ids the body table holds before it first grows. Defaults to 4096. */
   maxBodies?: number;
+  /** Resolve ownership of physics parts outside the root body table. */
+  entityOfPart?: (body: BodyId) => Entity;
   /** Where the one-time warnings go. Defaults to `console.warn`. */
   warn?: WarnSink;
 }
@@ -43,10 +45,12 @@ export interface WorldRecordOptions {
 export class EntityTable {
   protected readonly records = new Map<Entity, EntityRecord>();
   private readonly bodies: BodyTable;
+  private readonly entityOfPart: WorldRecordOptions['entityOfPart'];
   private readonly log = new TickLog();
   protected tick = 0;
   /** `playerEntities[player]`: the entity each player controls, or 0. */
   private readonly playerEntities: number[] = [];
+  private readonly playerSpawns: number[] = [];
 
   /** @param options Body table size and warning sink. */
   constructor(options: WorldRecordOptions = {}) {
@@ -56,6 +60,7 @@ export class EntityTable {
         console.warn(message);
       });
     this.bodies = new BodyTable(options.maxBodies ?? 4096, warn);
+    this.entityOfPart = options.entityOfPart;
   }
 
   /** @returns Every live entity, keyed by id, in spawn order. */
@@ -223,6 +228,20 @@ export class EntityTable {
   }
 
   /**
+   * Record a shape for an entity that has no body, so a client draws its
+   * placeholder (a `collision: 'none'` box, say).
+   *
+   * @param entity Entity id.
+   * @param shape The guest's draw-only `add-body` shape.
+   */
+  drawShape(entity: Entity, shape: Shape): void {
+    const record = this.records.get(entity);
+    if (record === undefined) return;
+    const half = shape.halfExtents;
+    record.bodyShape = { kind: shape.kind, halfExtents: { x: half.x, y: half.y, z: half.z } };
+  }
+
+  /**
    * Forget a body, and clear it (and its shape) from the entity it drove.
    *
    * @param body Body id.
@@ -242,12 +261,14 @@ export class EntityTable {
    *
    * @param player The player id.
    * @param entity The entity, or 0 for none.
+   * @param spawn The camera reset generation, when supplied.
    */
-  setPlayerEntity(player: number, entity: Entity): void {
+  setPlayerEntity(player: number, entity: Entity, spawn?: number): void {
     if (player < 0 || player > MAX_PLAYER_ID) return;
     const players = this.playerEntities;
     while (players.length <= player) players.push(0);
     players[player] = entity;
+    if (spawn !== undefined) this.playerSpawns[player] = spawn;
   }
 
   /**
@@ -259,13 +280,21 @@ export class EntityTable {
   }
 
   /**
+   * @param player A seat id.
+   * @returns Its latest camera reset generation.
+   */
+  spawnOfPlayer(player: number): number | undefined {
+    return this.playerSpawns[player];
+  }
+
+  /**
    * The entity a body drives.
    *
    * @param body Body id.
    * @returns The entity, or 0 for an unknown body.
    */
   entityOfBody(body: BodyId): Entity {
-    return this.bodies.entityOf(body);
+    return this.bodies.entityOf(body) || this.entityOfPart?.(body) || 0;
   }
 
   /**
@@ -282,6 +311,7 @@ export class EntityTable {
   /** Forget every entity, body and this tick's log. */
   dispose(): void {
     this.playerEntities.length = 0;
+    this.playerSpawns.length = 0;
     this.records.clear();
     this.bodies.clear();
     this.log.rewind();

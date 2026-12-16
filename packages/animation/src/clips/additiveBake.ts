@@ -1,8 +1,7 @@
-// Ported from aos-threejs-poc/src/lib/additiveBake.js @ cdd63b10
 /**
- * additiveBake — Unreal-parity additive baking.
+ * additiveBake — additive animation baking.
  *
- * Unreal exposes three additive controls on an animation asset:
+ * Three controls determine how an animation clip becomes additive:
  *
  *  - Additive Anim Type  (`none` | `local` | `mesh`)  — how the delta is computed
  *  - Base Pose Type      (`none` | `ref_pose` | `anim_scaled` | `anim_frame` |
@@ -10,15 +9,15 @@
  *  - Ref Frame Index     (int) — which frame of the base
  *
  * Those settings are stripped during FBX -> GLB export, so they are re-declared
- * alongside the clip and reproduced here at load time. This mirrors Unreal,
- * where the additive delta is baked at asset-build time and not at the
- * ApplyAdditive graph node, so NOTHING here runs per frame.
+ * alongside the clip and applied here at load time. The additive delta is
+ * baked once instead of being computed by the additive graph node, so
+ * NOTHING here runs per frame.
  *
  * `local`/`local_frame`, `local`/`anim_frame` and `local`/`ref_pose` reduce to
  * native `AnimationUtils.makeClipAdditive` calls. `mesh` and `anim_scaled` have
  * no three equivalent and are baked manually below.
  *
- * The POC's `window.__ADDITIVE_BAKE__` test hook is gone; the functions are
+ * The old `window.__ADDITIVE_BAKE__` test hook is gone; the functions are
  * exported and the tests import them.
  */
 import {
@@ -47,13 +46,13 @@ export type BasePoseType = 'none' | 'ref_pose' | 'anim_scaled' | 'anim_frame' | 
 
 /** The additive settings as authored, all optional. */
 export interface AdditiveSettings {
-  /** Unreal's Additive Anim Type. */
+  /** How to compute the additive delta. */
   additiveType?: AdditiveType;
-  /** Unreal's Base Pose Type. */
+  /** Which pose to subtract as the reference. */
   basePoseType?: BasePoseType;
   /** Clip name the base pose is taken from, for `anim_frame` and `anim_scaled`. */
   basePoseClipName?: string | null;
-  /** Unreal's Ref Frame Index. */
+  /** Frame index to sample from the reference clip. */
   refFrameIndex?: number;
 }
 
@@ -98,7 +97,7 @@ export interface AdditiveBakeContext {
  * Read the rig's rest (bind) pose straight off the loaded rig root.
  *
  * At load time — before the mixer plays anything — every bone sits at its rest
- * local transform, which is exactly Unreal's "Skeleton Reference Pose".
+ * local transform, giving the unanimated skeleton reference pose.
  *
  * @param root The rig root, freshly loaded and not yet posed.
  *
@@ -270,7 +269,7 @@ function sampleTrack(track: KeyframeTrack, time: number): ArrayLike<number> {
 }
 
 /**
- * `anim_scaled` (Unreal `ABPT_AnimScaled`): the base pose is the WHOLE base
+ * `anim_scaled`: the base pose is the WHOLE base
  * clip, time-normalised to the target clip's duration, subtracted per frame.
  * `makeClipAdditive` only subtracts a single reference frame, so the
  * per-keyframe subtraction is done here.
@@ -428,10 +427,10 @@ function bakeLocalTranslationScaleOnly(
 }
 
 /**
- * `mesh` (Unreal `AAT_RotationOffsetMeshSpace`): rotation deltas are computed
+ * `mesh`: rotation deltas are computed
  * in MESH (component) space rather than each bone's local parent space, then
  * stored back as a local-space delta clip the mixer can play. Translation stays
- * local. Mirrors Unreal's `GetBonePose_AdditiveMeshRotationOnly`.
+ * local.
  *
  * For each rotation track at time t:
  *

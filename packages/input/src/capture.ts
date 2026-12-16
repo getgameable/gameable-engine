@@ -41,6 +41,7 @@ import {
   setBit,
   type InputState,
 } from './state';
+import { createTouchLayer, type TouchArea, type TouchLayer, type TouchOptions } from './touch';
 
 /**
  * Options for {@link createInputCapture}.
@@ -87,6 +88,13 @@ export interface InputCaptureOptions {
    * the same answer for code that would rather poll than subscribe.
    */
   onLockDenied?: () => void;
+  /**
+   * Fingers on the screen (`touch.ts`): on by default with no thumb sticks
+   * (every finger is the pointer, a tap is a click, two fingers pinch). Pass
+   * the sticks and the thresholds, or `false` for a page that handles touch
+   * itself. The last gamepad slot is the touch pad's while it is on.
+   */
+  touch?: TouchOptions | false;
 }
 
 /**
@@ -107,6 +115,8 @@ export interface InputCaptureOptions {
  * ```
  */
 export interface InputCapture {
+  /** Set a virtual touch button, preserving edges until the next fixed step. */
+  setTouchButton(index: number, down: boolean): void;
   /** The packed state, mutated in place every frame. */
   readonly state: InputState;
   /**
@@ -136,10 +146,40 @@ export interface InputCapture {
    * is still waiting for the next {@link InputCapture.consume}.
    */
   endFrame(): void;
+  /**
+   * A look turn from something that is not a mouse (a headset's thumb stick), in the mouse's own pixels: added to
+   * this step's mouse deltas, and the step reads the mouse as locked, so a game that looks with the locked mouse
+   * turns. Nothing else changes: the real lock state is back on the next frame.
+   *
+   * @param dx Pixels to the right.
+   * @param dy Pixels down.
+   */
+  look(dx: number, dy: number): void;
+  /**
+   * A key from something that is not a keyboard (a button drawn on the page, held by a finger): pressed into the
+   * same live mirror a keydown reaches, with its edge, so a game reads it as that key. Ignored while suspended, and
+   * when the key is already in that state.
+   *
+   * @param index The key's index ({@link keyIndex}); a negative index is ignored.
+   * @param down True while held, false when let go.
+   */
+  press(index: number, down: boolean): void;
   /** Ask the browser for pointer lock. Needs a user gesture to succeed. */
   requestPointerLock(): void;
   /** Release pointer lock if it is held. */
   exitPointerLock(): void;
+  /**
+   * Stop taking input: every held key and button is dropped, pointer lock is
+   * released and not requested again, and the DOM events pass by untouched
+   * (the browser's context menu opens, a wheel scrolls) until
+   * {@link InputCapture.resume}. An editor over the game does this while a
+   * person edits the scene.
+   */
+  suspend(): void;
+  /** Take input again after {@link InputCapture.suspend}. */
+  resume(): void;
+  /** True between {@link InputCapture.suspend} and {@link InputCapture.resume}. */
+  readonly suspended: boolean;
   /** Remove every listener and return the state to neutral. */
   dispose(): void;
 }
@@ -266,6 +306,7 @@ export function createInputCapture(
     gamepads = true,
     gamepadSlots,
     onLockDenied,
+    touch: touchOptions = {},
   } = options;
 
   const isWindow = 'document' in target;
@@ -275,6 +316,9 @@ export function createInputCapture(
   const mouseTarget: EventTarget = target;
 
   const state = createInputState(gamepadSlots);
+  const touchOn = touchOptions !== false;
+  /** Real pads scan the slots before the touch pad's (the last one) while touch is on. */
+  const padSlots = touchOn ? state.gamepads.length - 1 : state.gamepads.length;
 
   // Live mirrors, folded into the pending sets by beginFrame.
   const liveKeys = new Uint32Array(KEY_WORDS);
@@ -296,6 +340,10 @@ export function createInputCapture(
   let pendingMouseReleased = 0;
   let liveMods = 0;
   let accDx = 0;
+  /** A look turn arrived through {@link InputCapture.look}: the next step's mouse reads as locked. */
+  let lookTurned = false;
+  /** The last step showed the look turn's lock; the next publishes the real one again. */
+  let lookLockShown = false;
   let accDy = 0;
   let accWheel = 0;
   let lastX = 0;
@@ -306,6 +354,8 @@ export function createInputCapture(
   let focused = options.focused ?? hasFocus(doc) ?? true;
   let locked = false;
   let lockDenied = false;
+  /** Between `suspend()` and `resume()`: the handlers return at once and no lock is requested. */
+  let suspended = false;
   let connectedPads = 0;
   // One past the highest gamepad slot that has ever held a connected pad.
   // Polling stops there, so four preallocated slots do not cost four scans.
@@ -329,6 +379,95 @@ export function createInputCapture(
    * @returns True when the bit is set.
    */
   const held = (index: number): boolean => (liveKeys[index >> 5] & (1 << (index & 31))) !== 0;
+
+  /**
+   * The touch layer writes into the same live mirrors the mouse and the keys
+   * do, so a finger's press folds into the packed state exactly as a click.
+   */
+  const touch: TouchLayer | null = touchOn
+    ? createTouchLayer(
+        {
+          setKey: (index, down) => {
+            if (index < 0 || held(index) === down) return;
+            setBit(liveKeys, index, down);
+            setBit(down ? pressedKeys : releasedKeys, index, true);
+          },
+          pulseKey: (index) => {
+            if (index < 0) return;
+            setBit(pressedKeys, index, true);
+            setBit(releasedKeys, index, true);
+          },
+          pointerDown: (x, y) => {
+            const bit = 1;
+            if ((liveButtons & bit) === 0) {
+              liveButtons |= bit;
+              pressedButtons |= bit;
+              const index = pointerKeyIndex(0);
+              setBit(liveKeys, index, true);
+              setBit(pressedKeys, index, true);
+            }
+            lastX = x;
+            lastY = y;
+            haveMousePosition = true;
+          },
+          pointerMove: (x, y) => {
+            if (haveMousePosition) {
+              accDx += x - lastX;
+              accDy += y - lastY;
+            }
+            haveMousePosition = true;
+            lastX = x;
+            lastY = y;
+          },
+          pointerUp: () => {
+            const bit = 1;
+            if ((liveButtons & bit) === 0) return;
+            liveButtons &= ~bit;
+            releasedButtons |= bit;
+            const index = pointerKeyIndex(0);
+            setBit(liveKeys, index, false);
+            setBit(releasedKeys, index, true);
+          },
+          wheel: (lines) => {
+            accWheel += lines;
+          },
+        },
+        state.gamepads[state.gamepads.length - 1],
+        state.touch,
+        touchOptions,
+      )
+    : null;
+
+  /**
+   * Milliseconds for the touch layer's holds and taps.
+   *
+   * @returns The page's clock, or the wall clock where there is none.
+   */
+  const clock = (): number => (typeof performance === 'undefined' ? Date.now() : performance.now());
+
+  /** Where the target is on the page, for the sticks' halves. */
+  const area: TouchArea = { left: 0, top: 0, width: 0, height: 0 };
+
+  /**
+   * Measure the target, into the one `area` record.
+   *
+   * @returns The record, refreshed.
+   */
+  const measureArea = (): TouchArea => {
+    if (isWindow) {
+      area.left = 0;
+      area.top = 0;
+      area.width = target.innerWidth;
+      area.height = target.innerHeight;
+    } else {
+      const rect = target.getBoundingClientRect();
+      area.left = rect.left;
+      area.top = rect.top;
+      area.width = rect.width;
+      area.height = rect.height;
+    }
+    return area;
+  };
 
   /**
    * Update the modifier mirror from any event that carries modifier state.
@@ -368,7 +507,7 @@ export function createInputCapture(
    * @param event The keydown event.
    */
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (ownsKeyboard(event.target)) return;
+    if (suspended || ownsKeyboard(event.target)) return;
     dirty = true;
     readMods(event);
     const index = KEY_INDEX[event.code] as number | undefined;
@@ -386,6 +525,7 @@ export function createInputCapture(
    * @param event The keyup event.
    */
   const onKeyUp = (event: KeyboardEvent): void => {
+    if (suspended) return;
     const index = KEY_INDEX[event.code] as number | undefined;
     if (ownsKeyboard(event.target) && (index === undefined || !held(index))) return;
     dirty = true;
@@ -403,6 +543,7 @@ export function createInputCapture(
    * @param event The mousemove event.
    */
   const onMouseMove = (event: MouseEvent): void => {
+    if (suspended) return;
     dirty = true;
     if (locked) {
       accDx += (event.movementX as number | undefined) ?? 0;
@@ -416,6 +557,7 @@ export function createInputCapture(
     }
     lastX = event.clientX;
     lastY = event.clientY;
+    touch?.mouseMove(event.clientX, event.clientY);
   };
 
   /**
@@ -425,6 +567,7 @@ export function createInputCapture(
    * @param event The mousedown event.
    */
   const onMouseDown = (event: MouseEvent): void => {
+    if (suspended) return;
     dirty = true;
     readMods(event);
     const bit = 1 << event.button;
@@ -435,6 +578,8 @@ export function createInputCapture(
       setBit(liveKeys, index, true);
       setBit(pressedKeys, index, true);
     }
+    // A click, a hold and a drag are named gestures too, as a finger's are.
+    if (event.button === 0) touch?.mouseDown(event.clientX, event.clientY, clock());
     if (pointerLock && !locked) requestPointerLock();
   };
 
@@ -444,6 +589,7 @@ export function createInputCapture(
    * @param event The mouseup event.
    */
   const onMouseUp = (event: MouseEvent): void => {
+    if (suspended) return;
     dirty = true;
     readMods(event);
     const bit = 1 << event.button;
@@ -452,6 +598,7 @@ export function createInputCapture(
     const index = pointerKeyIndex(event.button);
     setBit(liveKeys, index, false);
     setBit(releasedKeys, index, true);
+    if (event.button === 0) touch?.mouseUp(event.clientX, event.clientY, clock());
   };
 
   /**
@@ -460,6 +607,7 @@ export function createInputCapture(
    * @param event The wheel event.
    */
   const onWheel = (event: WheelEvent): void => {
+    if (suspended) return;
     dirty = true;
     accWheel += toLines(event);
     if (preventDefault && locked) event.preventDefault();
@@ -471,7 +619,52 @@ export function createInputCapture(
    * @param event The contextmenu event.
    */
   const onContextMenu = (event: Event): void => {
-    if (preventDefault) event.preventDefault();
+    if (preventDefault && !suspended) event.preventDefault();
+  };
+
+  /**
+   * A finger (or a pen) landed: the touch layer takes it, and the browser's
+   * own mouse mapping and page gestures are told not to.
+   *
+   * @param event The pointerdown event.
+   */
+  const onPointerDown = (event: PointerEvent): void => {
+    if (suspended || touch === null || !touch.down(event, measureArea(), clock())) return;
+    dirty = true;
+    event.preventDefault();
+    const captor = event.currentTarget as Partial<Element> | null;
+    try {
+      captor?.setPointerCapture?.(event.pointerId);
+    } catch {
+      // A pointer already gone: the finger is followed through the events anyway.
+    }
+  };
+
+  /**
+   * A finger moved.
+   *
+   * @param event The pointermove event.
+   */
+  const onPointerMove = (event: PointerEvent): void => {
+    if (!suspended && touch !== null && touch.move(event)) dirty = true;
+  };
+
+  /**
+   * A finger lifted.
+   *
+   * @param event The pointerup event.
+   */
+  const onPointerUp = (event: PointerEvent): void => {
+    if (!suspended && touch !== null && touch.up(event, clock(), false)) dirty = true;
+  };
+
+  /**
+   * The browser took a finger away (a system gesture, a lost capture).
+   *
+   * @param event The pointercancel event.
+   */
+  const onPointerCancel = (event: PointerEvent): void => {
+    if (!suspended && touch !== null && touch.up(event, clock(), true)) dirty = true;
   };
 
   /**
@@ -487,6 +680,7 @@ export function createInputCapture(
     accDy = 0;
     accWheel = 0;
     haveMousePosition = false;
+    touch?.releaseAll();
   };
 
   /**
@@ -563,7 +757,7 @@ export function createInputCapture(
     // Scan only as far as the browser reports pads, plus any slot that has held
     // one before and may still owe a release. Slots past that are already
     // neutral and re-clearing them every frame is pure cost.
-    const scan = Math.min(state.gamepads.length, Math.max(pads.length, padHighWater));
+    const scan = Math.min(padSlots, Math.max(pads.length, padHighWater));
     for (let i = 0; i < scan; i += 1) {
       const slot = state.gamepads[i];
       const src = i < pads.length ? pads[i] : null;
@@ -604,6 +798,8 @@ export function createInputCapture(
    * Ask the browser for pointer lock.
    */
   function requestPointerLock(): void {
+    // An editor has the mouse: the game's own click-to-lock (and a guest's ask) waits for resume.
+    if (suspended) return;
     lockDenied = false;
     const result: unknown = lockElement.requestPointerLock?.();
     // Chrome rejects when the call is not inside a user gesture; that is not
@@ -645,6 +841,15 @@ export function createInputCapture(
   doc.addEventListener('pointerlockchange', onPointerLockChange);
   doc.addEventListener('pointerlockerror', onPointerLockError);
   doc.addEventListener('focusin', onFieldFocus);
+  const touchActionBefore = isWindow ? '' : target.style.touchAction;
+  if (touch !== null) {
+    mouseTarget.addEventListener('pointerdown', onPointerDown as EventListener);
+    mouseTarget.addEventListener('pointermove', onPointerMove as EventListener);
+    mouseTarget.addEventListener('pointerup', onPointerUp as EventListener);
+    mouseTarget.addEventListener('pointercancel', onPointerCancel as EventListener);
+    // The page never scrolls or zooms under a finger on the target.
+    if (!isWindow) target.style.touchAction = 'none';
+  }
 
   /**
    * Fold everything the DOM handlers have seen since the last call into the
@@ -685,13 +890,33 @@ export function createInputCapture(
   };
 
   return {
+    setTouchButton(index, down): void {
+      if (suspended || index < 135 || index >= 167 || held(index) === down) return;
+      setBit(liveKeys, index, down);
+      setBit(down ? pressedKeys : releasedKeys, index, true);
+      dirty = true;
+    },
     state,
 
+    look(dx, dy) {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      dirty = true;
+      accDx += dx;
+      accDy += dy;
+      lookTurned = true;
+    },
+    press(index, down) {
+      if (suspended || index < 0 || held(index) === down) return;
+      dirty = true;
+      setBit(liveKeys, index, down);
+      setBit(down ? pressedKeys : releasedKeys, index, true);
+    },
     get lockDenied(): boolean {
       return lockDenied;
     },
 
     beginFrame(): void {
+      if (touch?.tick(clock()) === true) dirty = true;
       fold();
       pollGamepads();
     },
@@ -699,7 +924,9 @@ export function createInputCapture(
     consume(): void {
       // Fold first: a host may drive `consume` without a `beginFrame`, and an
       // event that arrived a microsecond ago still belongs to this step.
+      if (touch?.tick(clock()) === true) dirty = true;
       fold();
+      touch?.consume();
       for (let i = 0; i < KEY_WORDS; i += 1) {
         state.keysPressed[i] = pendingPressedKeys[i];
         state.keysReleased[i] = pendingReleasedKeys[i];
@@ -720,6 +947,15 @@ export function createInputCapture(
       accDx = 0;
       accDy = 0;
       accWheel = 0;
+      // A look turn from a headset reads as locked for this one step; the real state is back on the next.
+      if (lookTurned) {
+        mouse.locked = true;
+        lookTurned = false;
+        lookLockShown = true;
+      } else if (lookLockShown) {
+        mouse.locked = locked;
+        lookLockShown = false;
+      }
 
       for (let i = 0; i < state.gamepads.length; i += 1) {
         const slot = state.gamepads[i];
@@ -733,10 +969,29 @@ export function createInputCapture(
     endFrame(): void {
       // Only the published edges; the pending ones are still owed to a step.
       clearEdges(state);
+      touch?.endFrame();
     },
 
     requestPointerLock,
     exitPointerLock,
+
+    suspend(): void {
+      if (suspended) return;
+      suspended = true;
+      onBlur(); // nothing stays held under the editor
+      exitPointerLock();
+    },
+
+    resume(): void {
+      if (!suspended) return;
+      suspended = false;
+      dirty = true;
+      focused = hasFocus(doc) ?? true;
+    },
+
+    get suspended(): boolean {
+      return suspended;
+    },
 
     dispose(): void {
       win.removeEventListener('keydown', onKeyDown);
@@ -753,6 +1008,15 @@ export function createInputCapture(
       doc.removeEventListener('pointerlockchange', onPointerLockChange);
       doc.removeEventListener('pointerlockerror', onPointerLockError);
       doc.removeEventListener('focusin', onFieldFocus);
+      if (touch !== null) {
+        mouseTarget.removeEventListener('pointerdown', onPointerDown as EventListener);
+        mouseTarget.removeEventListener('pointermove', onPointerMove as EventListener);
+        mouseTarget.removeEventListener('pointerup', onPointerUp as EventListener);
+        mouseTarget.removeEventListener('pointercancel', onPointerCancel as EventListener);
+        touch.releaseAll();
+        // The target scrolls and zooms under a finger again, as before the capture.
+        if (!isWindow) target.style.touchAction = touchActionBefore;
+      }
       exitPointerLock();
       resetInputState(state);
       liveKeys.fill(0);

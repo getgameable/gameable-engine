@@ -1,6 +1,6 @@
 {
   "name": "@gameable/sdk",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The only package game code imports: defineGame, ECS, built-in systems and host facades.",
@@ -10,6 +10,16 @@
       "gameable-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./check": {
+      "gameable-source": "./src/check/index.ts",
+      "types": "./dist/check/index.d.ts",
+      "import": "./dist/check/index.js"
+    },
+    "./check/node": {
+      "gameable-source": "./src/check/node.ts",
+      "types": "./dist/check/node.d.ts",
+      "import": "./dist/check/node.js"
     },
     "./prelude": {
       "gameable-source": "./src/prelude.ts",
@@ -36,12 +46,16 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsdown && node scripts/copy-wit.mjs",
     "gen:wit": "node scripts/gen-wit-types.mjs",
-    "check:wit": "node scripts/gen-wit-types.mjs --check"
+    "check:wit": "node scripts/gen-wit-types.mjs --check",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "dependencies": {
     "bitecs": "0.4.0"

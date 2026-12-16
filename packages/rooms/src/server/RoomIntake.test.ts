@@ -1,4 +1,9 @@
-import { encodeInput, INPUT_FRAME_BYTES, type MutableInputSnapshot } from '@gameable/net';
+import {
+  encodeInput,
+  INPUT_FRAME_BYTES,
+  PROTOCOL_VERSION,
+  type MutableInputSnapshot,
+} from '@gameable/net';
 import { KEY_WORDS } from '@gameable/sdk/keycodes';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +19,7 @@ function input(seq: number, dx: number): Uint8Array {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: true,
   };
   const out = new DataView(new ArrayBuffer(INPUT_FRAME_BYTES));
@@ -31,6 +37,36 @@ describe('RoomIntake', () => {
     expect(intake.counts.input).toBe(2);
   });
 
+  it('accepts ten seconds of 60 Hz input delivered within 500 ms', () => {
+    const seat = createSeatMap().add('s', 'Ana', 0);
+    const intake = createRoomIntake();
+    for (let i = 0; i < 600; i += 1) {
+      expect(intake.input(seat, input(i + 1, 0), (i * 500) / 600)).toBe('ok');
+    }
+    // Normal input continues immediately after the backlog has drained.
+    for (let i = 0; i < 60; i += 1) {
+      expect(intake.input(seat, input(601 + i, 0), 500 + ((i + 1) * 1000) / 60)).toBe('ok');
+    }
+    expect(intake.counts).toMatchObject({ input: 660, budget: 0 });
+    expect(seat.player.pendingSeq).toBe(660);
+    expect(seat.dropped).toBeNull();
+  });
+
+  it('refuses a sustained 600 Hz flood within five seconds', () => {
+    const seat = createSeatMap().add('s', 'Ana', 0);
+    const intake = createRoomIntake();
+    let refusedAt = -1;
+    for (let i = 0; i < 3000; i += 1) {
+      if (intake.input(seat, input(i + 1, 0), (i * 1000) / 600) === 'budget') {
+        refusedAt = i;
+        break;
+      }
+    }
+    expect(refusedAt).toBeGreaterThanOrEqual(0);
+    expect(refusedAt).toBeLessThan(3000);
+    expect(intake.counts.budget).toBe(1);
+  });
+
   it('refuses text on the input channel and input on the text channel', () => {
     const seat = createSeatMap().add('s', 'Ana', 0);
     const intake = createRoomIntake();
@@ -44,7 +80,13 @@ describe('RoomIntake', () => {
     const seat = createSeatMap().add('s', 'Ana', 0);
     const intake = createRoomIntake();
     expect(intake.text(seat, utf8('{"t":"nope"}'), 0)).toEqual({ kind: 'bad', reason: 'type' });
-    expect(intake.text(seat, utf8('{"t":"hello","v":1,"room":"r","name":"x"}'), 0)).toEqual({
+    expect(
+      intake.text(
+        seat,
+        utf8(`{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"r","name":"x"}`),
+        0,
+      ),
+    ).toEqual({
       kind: 'bad',
       reason: 'hello',
     });

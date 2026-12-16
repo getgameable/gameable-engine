@@ -25,7 +25,7 @@ import type {
   RoomConnectionEvents,
 } from '@gameable/net/client';
 import { PROTOCOL_VERSION } from '@gameable/net';
-import { Client, CloseCode, type Room } from '@colyseus/sdk';
+import { Client, CloseCode, type Room, type SeatReservation } from '@colyseus/sdk';
 
 import { IDENTITY_TYPE, INPUT_TYPE, TEXT_TYPE } from '../channels.js';
 import { GameableClientSerializer, type GameableFrameSink } from './GameableClientSerializer.js';
@@ -49,6 +49,8 @@ export interface ColyseusConnectionOptions {
   readonly url: string;
   /** The game's name in the server's catalog. */
   readonly game: string;
+  /** Exact stored game version. Omit to create from the live pointer. */
+  readonly version?: string;
   /** Make a fresh room instead of joining one ("new room"). */
   readonly create?: boolean;
   /** With `create`: leave the room out of public listings; it is joined by its code only. */
@@ -71,6 +73,14 @@ export interface ColyseusConnectionOptions {
   readonly headers?: Readonly<Record<string, string>>;
 }
 
+/** Only the built-in matchmaking transport, without the SDK's custom-route type inference. */
+interface ReconnectHttp {
+  post(
+    path: string,
+    options: { headers: Record<string, string>; body: object },
+  ): Promise<{ data: unknown }>;
+}
+
 /** The code at the head of our welcome: `{"t":"welcome","room":"KQTX",...`. */
 const WELCOME_ROOM = /^\{"t":"welcome","room":"([^"]*)"/;
 /** The code of an `error` frame, as `GameableWire.error` writes it: `{"t":"error","code":"budget"...`. */
@@ -90,7 +100,12 @@ export class ColyseusConnection implements RoomConnection {
 
   /** @param options The server, the game, and how to join. */
   constructor(private readonly options: ColyseusConnectionOptions) {
-    this.claim = new SeatClaim(options.url, options.game, options.storage, options.locks);
+    this.claim = new SeatClaim(
+      options.url,
+      options.version === undefined ? options.game : `${options.game}@${options.version}`,
+      options.storage,
+      options.locks,
+    );
     this.device = new DeviceTokens(options.url, options.deviceStorage);
   }
 
@@ -150,7 +165,8 @@ export class ColyseusConnection implements RoomConnection {
     let room: Room;
     try {
       room =
-        (code === '' ? null : await this.resume(code)) ?? (await this.enter(code, request.name));
+        (code === '' ? null : await this.resume(code)) ??
+        (await this.enter(code, request.name, request.look));
     } catch (error) {
       this.move('closed', refusalReason(error));
       return;
@@ -173,10 +189,25 @@ export class ColyseusConnection implements RoomConnection {
     const saved = await this.claim.resumable(code);
     if (saved === null) return null;
     try {
-      return await this.client().reconnect(saved.token);
-    } catch {
+      const client = this.client();
+      const [roomId, reconnectionToken] = saved.token.split(':');
+      const http = client.http as unknown as ReconnectHttp;
+      const response = await http.post(`/matchmake/reconnect/${roomId}`, {
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        body: {
+          reconnectionToken,
+          game: this.options.game,
+          v: PROTOCOL_VERSION,
+          ...(this.options.version === undefined ? {} : { version: this.options.version }),
+        },
+      });
+      const reservation = response.data as SeatReservation;
+      reservation.reconnectionToken = reconnectionToken;
+      return await client.consumeSeatReservation(reservation);
+    } catch (error) {
       this.claim.forget(code); // expired, gone, or refused (a live seat's token): join as a new player
       this.claim.unlock();
+      if (refusalReason(error) === 'version') throw error;
       return null;
     }
   }
@@ -184,14 +215,22 @@ export class ColyseusConnection implements RoomConnection {
   /**
    * @param code A room code, or '' for a quick match.
    * @param name The display name.
+   * @param look The player's public character URL.
    * @returns The joined room.
    */
-  private enter(code: string, name: string): Promise<Room> {
+  private enter(code: string, name: string, look?: string): Promise<Room> {
     const client = this.client();
     const { game, create } = this.options;
     // Every join names its game and our protocol version: the room refuses a
     // code from another game, and a page older than the server (GameableColyseusRoom.onAuth).
-    const options = { name, game, v: PROTOCOL_VERSION, ...this.identity() };
+    const options = {
+      name,
+      game,
+      v: PROTOCOL_VERSION,
+      ...(this.options.version === undefined ? {} : { version: this.options.version }),
+      ...this.identity(),
+      ...(look !== undefined ? { look } : {}),
+    };
     if (create === true)
       return client.create(game, { ...options, private: this.options.private === true });
     return code === '' ? client.joinOrCreate(game, options) : client.joinById(code, options);
@@ -207,10 +246,9 @@ export class ColyseusConnection implements RoomConnection {
   /** @returns A fresh SDK client for one matchmaking call. */
   private client(): Client {
     const headers = this.options.headers;
-    return new Client(
-      this.options.url,
-      headers === undefined ? undefined : { headers: { ...headers } },
-    );
+    const url = new URL(this.options.url);
+    url.searchParams.set('v', String(PROTOCOL_VERSION));
+    return new Client(url.href, headers === undefined ? undefined : { headers: { ...headers } });
   }
 
   /** @param room A room just joined (or resumed by token): wire it to our events. */
@@ -225,6 +263,30 @@ export class ColyseusConnection implements RoomConnection {
     this.code = room.roomId;
     room.reconnection.maxEnqueuedMessages = 0; // never replay a queue before the welcome
     room.reconnection.minUptime = this.options.minUptimeMs ?? 0;
+    // The SDK resumes directly over the socket. Check admission over HTTP first,
+    // where a protocol refusal has a stable code even in browsers.
+    const reconnect = room.connection.reconnect.bind(room.connection);
+    room.connection.reconnect = (query) => {
+      const client = this.client();
+      const http = client.http as unknown as ReconnectHttp;
+      void http
+        .post(`/matchmake/reconnect/${room.roomId}`, {
+          headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+          body: { reconnectionToken: query.reconnectionToken, v: PROTOCOL_VERSION },
+        })
+        .then(
+          () => {
+            if (this.current !== 'closed') reconnect(query);
+          },
+          (error: unknown) => {
+            if (refusalReason(error) === 'version') this.versionRefused(room);
+            else if (this.current !== 'closed') reconnect(query);
+          },
+        );
+    };
+    room.onError((code) => {
+      if (refusalReason({ code }) === 'version') this.versionRefused(room);
+    });
     room.onDrop(() => {
       this.move('reconnecting', 'lost');
     });
@@ -241,6 +303,14 @@ export class ColyseusConnection implements RoomConnection {
     serializer.attach(this.sink);
   }
 
+  /** @param room The SDK room whose version refusal ends every resume attempt. */
+  private versionRefused(room: Room): void {
+    room.reconnection.enabled = false;
+    this.claim.unlock();
+    this.move('closed', 'version');
+    room.connection.close(CloseCode.CONSENTED);
+  }
+
   /** Our frames from the serializer, bound once. */
   private readonly sink: GameableFrameSink = {
     welcome: (text) => {
@@ -255,6 +325,7 @@ export class ColyseusConnection implements RoomConnection {
     text: (text) => {
       if (text.startsWith('{"t":"error"')) this.said = ERROR_CODE.exec(text)?.[1] ?? this.said;
       this.events?.onText(text);
+      if (this.said === 'version' && this.sdkRoom !== null) this.versionRefused(this.sdkRoom);
     },
     rows: (bytes) => this.events?.onRows(bytes),
   };

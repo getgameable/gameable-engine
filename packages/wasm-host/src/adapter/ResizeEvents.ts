@@ -21,7 +21,7 @@ function devicePixelRatioOf(engine: Engine): number {
 
 /** Queues the engine's resizes for the guest, rewriting one pooled event. */
 export class ResizeEvents {
-  /** The one pooled `resized` event, built on the first resize. */
+  /** The one pooled `resized` event, built on subscription. */
   private event: Resized | null = null;
 
   /**
@@ -32,7 +32,7 @@ export class ResizeEvents {
    * @returns Unsubscribes the listener.
    */
   subscribe(engine: Engine, queue: GameEvent[]): () => void {
-    return engine.events.on('engine:resize', (size) => {
+    const resize = (size: { width: number; height: number }): void => {
       let event = this.event;
       if (event === null) {
         event = { tag: 'resized', val: { width: 0, height: 0, devicePixelRatio: 1 } };
@@ -47,6 +47,15 @@ export class ResizeEvents {
         if (queue[i] === event) return;
       }
       queue.push(event);
+    };
+    const canvas = engine.renderer.domElement;
+    const dpr = devicePixelRatioOf(engine);
+    // The observer may already have fired before the guest subscribed. Seed
+    // the first tick in CSS pixels; DOM-free hosts use backing size / DPR.
+    resize({
+      width: canvas.clientWidth || canvas.width / dpr,
+      height: canvas.clientHeight || canvas.height / dpr,
     });
+    return engine.events.on('engine:resize', resize);
   }
 }

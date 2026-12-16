@@ -78,6 +78,55 @@ describe('fork edit 16: a splat that receives shadows', () => {
     splat.dispose();
   });
 
+  it("names its contact points' list the same on every splat, so every splat's draw is one program", () => {
+    const a = createShadowReceiver({ ...base, contacts: [new Vector4(0, 0, 0, 1)] });
+    const b = createShadowReceiver({ ...base, contacts: [new Vector4(1, 0, 0, 1)] });
+    const name = (r: typeof a): unknown =>
+      (r as unknown as { contacts: { name: string } }).contacts.name;
+    // unnamed, three names it by the node's id and every splat's text differs
+    expect(name(a)).toBe('aosSplatContacts');
+    expect(name(b)).toBe(name(a));
+  });
+
+  it('reads only its span of the shadow sources\' live tiles, held inside them (edit 43)', () => {
+    const live = { count: 5, grid: 3 };
+    const span = { first: 3, count: 4 };
+    const sixteen = <T>(make: () => T): T[] => Array.from({ length: 16 }, make);
+    const sources = {
+      map: new DepthTexture(8, 8),
+      size: 8,
+      taps: [0, 0, 1],
+      tiles: sixteen(() => new Matrix4()),
+      params: sixteen(() => new Vector4()),
+      at: sixteen(() => new Vector4()),
+      cones: sixteen(() => new Vector4()),
+      live,
+    };
+    const receiver = createShadowReceiver({ map: null, params, sources: { ...sources, span } });
+    type Uniform = { value: number; update: (frame: unknown) => void };
+    const read = (name: 'first' | 'count'): number => {
+      const node = (receiver as unknown as { sources: Record<string, Uniform> }).sources[name];
+      node.update({});
+      return node.value;
+    };
+    // Four asked for from the fourth, but only five are live: the fourth and fifth.
+    expect([read('first'), read('count')]).toEqual([3, 2]);
+    span.first = 0;
+    span.count = 1;
+    expect([read('first'), read('count')]).toEqual([0, 1]);
+    live.count = 0;
+    expect([read('first'), read('count')]).toEqual([0, 0]);
+    // No span reads every live tile; a span that is not an object is refused.
+    live.count = 5;
+    const whole = createShadowReceiver({ map: null, params, sources });
+    const count = (whole as unknown as { sources: { count: Uniform } }).sources.count;
+    count.update({});
+    expect(count.value).toBe(5);
+    expect(() =>
+      createShadowReceiver({ map: null, params, sources: { ...sources, span: 3 as never } }),
+    ).toThrow(TypeError);
+  });
+
   it('shares its uniforms with a mesh: the same factor node builds from a world position', () => {
     const receiver = createShadowReceiver({ ...base, contacts: [new Vector4(0, 0, 0, 1)] });
     expect(receiver.map).toBe(base.map);

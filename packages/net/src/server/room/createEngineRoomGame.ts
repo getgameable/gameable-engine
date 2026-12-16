@@ -3,7 +3,13 @@
  */
 import { createHeadlessEngine, type HeadlessEngine } from '@gameable/core/headless';
 import { physics, type PhysicsOptions, type PhysicsService } from '@gameable/physics-jolt';
-import { DEFAULT_ROOM_SEATS, roomSeats, type GameDefinition, type GameEvent } from '@gameable/sdk';
+import {
+  DEFAULT_ROOM_SEATS,
+  roomSeats,
+  type FrameOutput,
+  type GameDefinition,
+  type GameEvent,
+} from '@gameable/sdk';
 import {
   createDirectSandbox,
   createGameSlot,
@@ -11,7 +17,15 @@ import {
   createServerAdapter,
   createServerHost,
   createServerLoop,
+  type RiderDoor,
+  type ThingDoor,
 } from '@gameable/wasm-host/server';
+
+import {
+  readHeadlessWorld,
+  addHeadlessWorld,
+  type HeadlessWorldOptions,
+} from '@gameable/world/headless';
 
 import { RoomData, type RoomDataOptions } from './data/index.js';
 import { EngineRoomGame } from './EngineRoomGame.js';
@@ -35,12 +49,15 @@ type GameSlot = ReturnType<typeof createGameSlot>;
  * const guest: WasmGuest = {
  *   guestModuleUrl: new URL('./guest/game.js', import.meta.url),
  *   getCoreModule: (path) => fetch(new URL(path, base)).then((r) => WebAssembly.compileStreaming(r)),
+ *   getCoreBytes: (path) => fetch(new URL(path, base)).then(async (r) => new Uint8Array(await r.arrayBuffer())),
  * };
  * ```
  */
 export interface WasmGuest {
   /** URL of the `jco transpile`d `game.js`. */
   guestModuleUrl: string | URL;
+  /** Raw core bytes, required unless guestMemoryLimitBytes is explicitly null for a trusted built-in game. */
+  getCoreBytes?: (path: string) => Promise<Uint8Array<ArrayBuffer>>;
   /** Compile one of its core wasm files by relative path. */
   getCoreModule: (path: string) => Promise<WebAssembly.Module>;
 }
@@ -59,6 +76,10 @@ export interface WasmGuest {
 export interface EngineRoomGameOptions {
   /** The game's `defineGame` result, run in direct mode. */
   definition?: GameDefinition;
+  /** Inspect a single-player game in the page's solo role. Default false. */
+  singlePlayer?: boolean;
+  /** Observe each guest output before it is applied; includes init commands on the first tick. */
+  onOutput?: (output: FrameOutput) => void;
   /** The game built to wasm. Exactly one of `definition` and `guest`. */
   guest?: WasmGuest;
   /**
@@ -66,6 +87,8 @@ export interface EngineRoomGameOptions {
    * it declares is built into the room's world before the guest's `init`.
    */
   manifest?: string | object;
+  /** Made-world folder, loaded before guest init alongside manifest collision. */
+  world?: HeadlessWorldOptions;
   /**
    * Reads a collider's `src`, resolved against the manifest's `baseUrl`.
    * Default `fetch`; a Node server passes a file reader.
@@ -88,8 +111,12 @@ export interface EngineRoomGameOptions {
    * declared seats throws.
    */
   maxPlayers?: number;
+  /** True only for Play Solo’s in-page authority. Default false. */
+  soloRoom?: boolean;
   /** The run seed. */
   seed?: number;
+  /** Guest linear-memory limit in bytes. Default 256 MiB; null disables it for trusted built-in guests. */
+  guestMemoryLimitBytes?: number | null;
   /** Replication cull distance in metres; default none. */
   cullDistance?: number;
   /** `game-config.dev-mode`. Default false. */
@@ -100,6 +127,21 @@ export interface EngineRoomGameOptions {
    * cannot declare. A throw disposes the engine and rejects the build.
    */
   prepareWorld?: (physics: PhysicsService) => void | Promise<void>;
+  /**
+   * Called before every simulation step with the room's physics world and the room's clock: for a world whose
+   * ground comes by piece round what moves (`openHeadlessWorld` of `gameable/world/server`). A throw fails the tick.
+   */
+  stepWorld?: (physics: PhysicsService, nowMs: number) => void;
+  /**
+   * Where the guest's `thing` command goes: a made world on the authority (`openHeadlessWorld` of
+   * `gameable/world/server`). Without it the server warns once and ignores the command.
+   */
+  things?: ThingDoor;
+  /**
+   * Where the riders' commands go: the thrown bodies and the moves from the seat on the authority
+   * (`createRiderDoor` of `gameable/characters/server`). Without it the server warns once and ignores them.
+   */
+  riders?: RiderDoor;
   /**
    * The player store and the game's name in it: joins load each player's
    * document, and the guest's `ctx.data` saves and trades through it. Leave
@@ -147,12 +189,23 @@ export async function createEngineRoomGame(
   const seats = seatsFor(definition, options.maxPlayers);
   const manifest = await resolveRoomManifest(options.manifest);
   const level = staticColliders(manifest);
+  const madeWorld = options.world
+    ? await readHeadlessWorld({
+        ...options.world,
+        readFile: options.world.readFile ?? options.readAsset,
+      })
+    : null;
+  const worldBodies =
+    madeWorld === null ? 0 : madeWorld.meshes.length + (madeWorld.slab === null ? 0 : 1);
   const guestBodies = options.physicsOptions?.maxBodies ?? GUEST_BODIES;
   const slot = createGameSlot();
   const engine = await createHeadlessEngine({
     manifest,
     // The level's bodies count toward Jolt's limit, so the guest keeps all of its ids.
-    modules: [physics({ ...options.physicsOptions, maxBodies: guestBodies + level.length }), slot.module],
+    modules: [
+      physics({ ...options.physicsOptions, maxBodies: guestBodies + level.length + worldBodies }),
+      slot.module,
+    ],
   });
   // Everything after the engine exists can throw (a guest that fails to load
   // or to start); the engine and its Jolt world go with the failed build, or
@@ -162,7 +215,19 @@ export async function createEngineRoomGame(
       readAsset: options.readAsset,
       physics: options.physicsOptions,
     });
-    return await boot(engine, slot, options, seats, guestBodies);
+    if (madeWorld !== null)
+      await addHeadlessWorld(
+        engine.modules.get('physics'),
+        madeWorld,
+        guestBodies + level.length + 1,
+        options.physicsOptions,
+      );
+    const game = await boot(engine, slot, options, seats, guestBodies);
+    game.floorSources = [
+      ...level.map(({ id }) => `manifest collider ${id}`),
+      ...(madeWorld === null ? [] : [`made world ${madeWorld.id}`]),
+    ];
+    return game;
   } catch (error) {
     await engine.dispose().catch((cause: unknown) => {
       console.error('createEngineRoomGame: disposing the engine of a failed build threw', cause);
@@ -203,6 +268,8 @@ async function boot(
   const adapter = createServerAdapter(world, {
     maxBodies: guestBodies,
     ...(data === null ? {} : { dataSink: data }),
+    ...(options.things === undefined ? {} : { things: options.things }),
+    ...(options.riders === undefined ? {} : { riders: options.riders }),
   });
   target = adapter.events;
   await data?.start();
@@ -210,17 +277,39 @@ async function boot(
   const sandbox =
     definition !== undefined
       ? createDirectSandbox({ mode: 'direct', game: definition, host })
-      : await createSandbox({ mode: 'wasm', ...(guest as WasmGuest), host });
+      : await createSandbox({
+          mode: 'wasm',
+          ...(guest as WasmGuest),
+          host,
+          memoryLimitBytes:
+            options.guestMemoryLimitBytes === undefined
+              ? 256 * 1024 * 1024
+              : options.guestMemoryLimitBytes,
+        });
+  if (options.onOutput) {
+    const tick = sandbox.tick.bind(sandbox);
+    sandbox.tick = (input) => {
+      const output = tick(input);
+      options.onOutput?.(output);
+      return output;
+    };
+  }
   const inputs = new RoomInputs();
+  if (options.singlePlayer) inputs.add(0);
   let game: EngineRoomGame | null = null;
   const loop = createServerLoop(engine, sandbox, adapter, inputs, {
     seed: options.seed,
+    singlePlayer: options.singlePlayer,
     devMode: options.devMode,
     onDead: (error) => {
       game?.guestDied(error);
     },
     // net.maxPlayers is the highest seat id the guest makes a slot for.
-    options: JSON.stringify({ net: { role: 'authority', maxPlayers: seats - 1 } }),
+    options: options.singlePlayer
+      ? undefined
+      : JSON.stringify({
+          net: { role: 'authority', maxPlayers: seats - 1, soloRoom: options.soloRoom === true },
+        }),
   });
   await slot.attach(loop, engine.ctx);
   // The warm-up step: the guest's init output (the level's spawns) is applied
@@ -244,6 +333,7 @@ async function boot(
     stepMs,
     seats,
     data,
+    options.stepWorld ?? null,
   );
   return game;
 }
@@ -268,4 +358,28 @@ function seatsFor(definition: GameDefinition | undefined, maxPlayers: number | u
     );
   }
   return declared ?? maxPlayers ?? DEFAULT_ROOM_SEATS;
+}
+
+/**
+ * Boot a single-player guest without a renderer, using the page's solo role.
+ * Start play by queueing `{ tag: 'start', val: { reason: 'playtest' } }` on
+ * `game.adapter.events`, then advance `game.tick(nowMs)` by fixed steps.
+ * Dispose after inspection; no player join or network connection is needed.
+ *
+ * @param options Guest or direct definition, manifest and output observer.
+ * @returns A booted game with Jolt and manifest colliders.
+ * @example
+ * ```ts
+ * const game = await bootHeadlessGame({ definition, manifest });
+ * game.adapter.events.push({ tag: 'start', val: { reason: 'playtest' } });
+ * game.tick(0);
+ * game.tick(1000 / 60);
+ * game.dispose();
+ * await game.disposed;
+ * ```
+ */
+export function bootHeadlessGame(
+  options: Omit<EngineRoomGameOptions, 'singlePlayer' | 'maxPlayers'>,
+): Promise<EngineRoomGame> {
+  return createEngineRoomGame({ ...options, singlePlayer: true, maxPlayers: 1 });
 }

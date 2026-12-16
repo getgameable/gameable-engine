@@ -44,6 +44,7 @@ export interface CapturedLightOptions {
 }
 
 const SH_C0 = 0.28209479177387814;
+/** The grid's cell unless one is asked for, metres. */
 const CELL = 0.025;
 
 /**
@@ -76,8 +77,10 @@ function colourClass(r: number, g: number, b: number): number {
   return 1 + Math.min(5, Math.floor(hue));
 }
 
-/** A dense grid of 2.5 cm cells over the rig's box, each cell's vertices stored together. */
-interface VertexGrid {
+/** A dense grid of cells (2.5 cm unless asked) over the rig's box, each cell's vertices stored together. */
+export interface VertexGrid {
+  /** A cell's side, metres. */
+  readonly cell: number;
   readonly min: readonly [number, number, number];
   readonly dims: readonly [number, number, number];
   /** Index into `order` where each cell's vertices start; one extra entry at the end. */
@@ -92,9 +95,10 @@ interface VertexGrid {
  * Bucket the rig's vertices by 2.5 cm cell (a counting sort into a dense grid).
  *
  * @param rig The rig mesh at rest.
+ * @param size A cell's side, metres; 2.5 cm when omitted.
  * @returns The grid.
  */
-function buildGrid(rig: RigSurface): VertexGrid {
+export function buildGrid(rig: RigSurface, size = CELL): VertexGrid {
   const count = Math.floor(rig.positions.length / 3);
   const min: [number, number, number] = [Infinity, Infinity, Infinity];
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
@@ -106,6 +110,7 @@ function buildGrid(rig: RigSurface): VertexGrid {
     }
   if (count === 0) {
     return {
+      cell: size,
       min: [0, 0, 0],
       dims: [1, 1, 1],
       starts: new Int32Array(2),
@@ -115,13 +120,13 @@ function buildGrid(rig: RigSurface): VertexGrid {
   }
   const dims: [number, number, number] = [0, 0, 0];
   for (let k = 0; k < 3; k += 1)
-    dims[k] = Math.max(1, Math.min(512, Math.floor((max[k] - min[k]) / CELL) + 1));
+    dims[k] = Math.max(1, Math.min(512, Math.floor((max[k] - min[k]) / size) + 1));
   const cellOf = new Int32Array(count);
   const starts = new Int32Array(dims[0] * dims[1] * dims[2] + 1);
   for (let v = 0; v < count; v += 1) {
-    const ix = Math.min(dims[0] - 1, Math.floor((rig.positions[v * 3] - min[0]) / CELL));
-    const iy = Math.min(dims[1] - 1, Math.floor((rig.positions[v * 3 + 1] - min[1]) / CELL));
-    const iz = Math.min(dims[2] - 1, Math.floor((rig.positions[v * 3 + 2] - min[2]) / CELL));
+    const ix = Math.min(dims[0] - 1, Math.floor((rig.positions[v * 3] - min[0]) / size));
+    const iy = Math.min(dims[1] - 1, Math.floor((rig.positions[v * 3 + 1] - min[1]) / size));
+    const iz = Math.min(dims[2] - 1, Math.floor((rig.positions[v * 3 + 2] - min[2]) / size));
     const cell = (iz * dims[1] + iy) * dims[0] + ix;
     cellOf[v] = cell;
     starts[cell + 1] += 1;
@@ -137,7 +142,7 @@ function buildGrid(rig: RigSurface): VertexGrid {
     sorted[at * 3 + 1] = rig.positions[v * 3 + 1];
     sorted[at * 3 + 2] = rig.positions[v * 3 + 2];
   }
-  return { min, dims, starts, order, sorted };
+  return { cell: size, min, dims, starts, order, sorted };
 }
 
 /**
@@ -150,7 +155,7 @@ function buildGrid(rig: RigSurface): VertexGrid {
  * @param maxGap Largest distance searched, metres.
  * @returns `[vertex, distance]`, or `[-1, Infinity]` when none is near enough.
  */
-function nearestVertex(
+export function nearestVertex(
   grid: VertexGrid,
   x: number,
   y: number,
@@ -158,7 +163,7 @@ function nearestVertex(
   maxGap: number,
 ): [number, number] {
   const [nx, ny, nz] = grid.dims;
-  const { starts, sorted } = grid;
+  const { starts, sorted, cell: CELL } = grid;
   const cx = Math.floor((x - grid.min[0]) / CELL),
     cy = Math.floor((y - grid.min[1]) / CELL),
     cz = Math.floor((z - grid.min[2]) / CELL);

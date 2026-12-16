@@ -1,11 +1,13 @@
 {
   "name": "@gameable/rooms",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Multiplayer rooms for Gameable Engine on Colyseus: the authoritative room server and its client.",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
     ".": {
@@ -27,23 +29,34 @@
       "gameable-source": "./src/server/testing/index.ts",
       "types": "./dist/server/testing/index.d.ts",
       "import": "./dist/server/testing/index.js"
+    },
+    "./features": {
+      "gameable-source": "./src/features.ts",
+      "types": "./dist/features.d.ts",
+      "import": "./dist/features.js"
     }
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "dependencies": {
-    "@gameable/core": "0.0.0",
-    "@gameable/net": "0.0.0",
-    "@gameable/sdk": "0.0.0",
+    "@gameable/net": "0.2.0",
     "@colyseus/core": "0.18.18",
     "@colyseus/sdk": "0.18.4",
     "@colyseus/ws-transport": "0.18.4",
     "express": "5.2.1"
   },
   "devDependencies": {
-    "rolldown": "1.2.8"
+    "rolldown": "1.2.8",
+    "@gameable/core": "0.2.0",
+    "@gameable/sdk": "0.2.0"
   },
-  "private": true
+  "private": true,
+  "peerDependencies": {
+    "@gameable/core": "^0.2.0",
+    "@gameable/sdk": "^0.2.0"
+  }
 }

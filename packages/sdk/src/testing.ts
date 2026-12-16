@@ -49,6 +49,9 @@ export function createStubHost(seed = 12345): StubHost {
       host.rayCount += rays.length;
       return rays.map(() => host.hit);
     },
+    shapeCast: () => null,
+    overlapShape: () => [],
+    jointValue: () => null,
     overlapSphere: () => [],
     resolveId: (name) => {
       let id = ids.get(name);

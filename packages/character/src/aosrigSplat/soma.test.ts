@@ -5,8 +5,10 @@ import {
   createSomaPoser,
   createSomaRig,
   parseSomaClips,
+  parseSomaClipsSliced,
   parseSomaSkeleton,
   somaAnimationClip,
+  somaClipFeet,
   type SomaSkeleton,
 } from './soma.js';
 
@@ -27,7 +29,7 @@ const json = (sub: string, name: string): unknown =>
 /**
  * Pose a fixture's skeleton at its expected frame through three's mixer and the poser.
  *
- * @param sub The fixture's folder under aosrig-splat-soma/ ('' for Tala's, 'steph/').
+ * @param sub The fixture's folder under aosrig-splat-soma/ ('' for the first, 'second/').
  * @returns The worst joint and axis errors against the reference, metres.
  */
 function poseFixture(sub: string): { joint: number; axis: number; expected: Expected } {
@@ -61,9 +63,9 @@ function poseFixture(sub: string): { joint: number; axis: number; expected: Expe
 
 describe('the aosrig-v2 body (SOMA skeleton), held to the studio player', () => {
   it.each([
-    ['Tala', ''],
-    ['Steph', 'steph/'],
-  ])("poses %s's skeleton at a clip frame as soma_body.Rig.pose does", (_who, sub) => {
+    ['the first package', ''],
+    ['the second package', 'second/'],
+  ])('poses the skeleton of %s at a clip frame as soma_body.Rig.pose does', (_who, sub) => {
     const { joint, axis, expected } = poseFixture(sub);
     // the fixture is a frame with a large twist, so helpers left at rest would fail
     expect(expected.maxTwistDeg).toBeGreaterThan(45);
@@ -139,6 +141,39 @@ describe('reading skeleton.json and clips.json', () => {
     expect(s.floorY).toBe(0);
   });
 
+  it('reads a clip file a clip at a time to the same clips, and takes tracks made typed off the page as they are', async () => {
+    const s = skeleton();
+    const file = json('', 'clips.json') as { clips: Record<string, unknown>[] };
+    const whole = parseSomaClips(file, s);
+    let pauses = 0;
+    const sliced = await parseSomaClipsSliced(json('', 'clips.json'), s, () => {
+      pauses++;
+      return Promise.resolve();
+    });
+    expect(sliced).toEqual(whole);
+    expect(pauses).toBe(file.clips.length);
+    // the worker's form: every number list a Float32Array
+    const typed = json('', 'clips.json') as {
+      clips: { bones: Record<string, unknown>; root: unknown }[];
+    };
+    for (const c of typed.clips) {
+      for (const j of Object.keys(c.bones)) c.bones[j] = Float32Array.from(c.bones[j] as number[]);
+      c.root = Float32Array.from(c.root as number[]);
+    }
+    const fromTyped = await parseSomaClipsSliced(typed, s, () => Promise.resolve());
+    expect(fromTyped.refused).toEqual([]);
+    expect(fromTyped.clips.map((c) => c.name)).toEqual(whole.clips.map((c) => c.name));
+    for (const [k, c] of fromTyped.clips.entries()) {
+      expect(c.root).toEqual(whole.clips[k].root);
+      for (const [joint, q] of c.bones) expect(q).toEqual(whole.clips[k].bones.get(joint));
+    }
+    // a typed track with a number that is not finite is refused as a listed one is
+    (typed.clips[0].root as Float32Array)[0] = Number.NaN;
+    expect(
+      (await parseSomaClipsSliced(typed, s, () => Promise.resolve())).refused[0].reason,
+    ).toMatch(/root track/);
+  });
+
   it('leaves out a clip that breaks a rule, says why, and keeps the rest', () => {
     const s = skeleton();
     const file = json('', 'clips.json') as { clips: Record<string, unknown>[] };
@@ -170,6 +205,44 @@ describe('reading skeleton.json and clips.json', () => {
     expect(refused[0].reason).toContain('Tail');
     expect(refused[7].reason).toContain('earlier clip');
     expect(() => parseSomaClips({ clips }, s)).toThrow(/soma-clips/);
+  });
+
+  it("carries a clip's contacts through, and reads them off the feet when the file has none", () => {
+    const s = skeleton();
+    const file = json('', 'clips.json') as { clips: Record<string, unknown>[] };
+    const walk = file.clips.find((c) => c.name === 'walk') ?? file.clips[0];
+    const frames = walk.frames as number;
+    const left = Array.from({ length: frames }, (_, f) => (f < frames / 2 ? 1 : 0));
+    const right = left.map((v) => 1 - v);
+    const { clips, refused } = parseSomaClips(
+      {
+        ...file,
+        clips: [
+          { ...walk, name: 'stated', contacts: { left, right } },
+          { ...walk, name: 'silent' },
+          { ...walk, name: 'short', contacts: { left: left.slice(1), right } },
+          { ...walk, name: 'not a flag', contacts: { left: left.map(() => 0.5), right } },
+        ],
+      },
+      s,
+    );
+    expect(refused.map((r) => r.name)).toEqual(['short', 'not a flag']);
+    expect(refused[0].reason).toContain('left contacts');
+    const [stated, silent] = clips;
+    expect(Array.from(stated.contacts?.left ?? [])).toEqual(left);
+    expect(silent.contacts).toBeNull();
+    // On the mixer's clip: the file's own, said to be so; else the feet's reading by height.
+    const statedAos = (somaAnimationClip(stated, s).userData as { aos: { contacts: unknown } }).aos;
+    expect(statedAos.contacts).toMatchObject({ fps: walk.fps, authored: true });
+    const read = (
+      somaAnimationClip(silent, s).userData as {
+        aos: { contacts: { left: Uint8Array; right: Uint8Array; authored: boolean } };
+      }
+    ).aos.contacts;
+    expect(read.authored).toBe(false);
+    expect(read.left.length).toBe(frames);
+    expect(read.left).toEqual(somaClipFeet(silent, s).planted.left);
+    expect(read.right.length).toBe(frames);
   });
 
   it("turns a clip into three's tracks: one per joint it names, and the Hips' place", () => {

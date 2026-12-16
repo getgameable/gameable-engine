@@ -22,7 +22,26 @@ interface env {
 /// guest may make during `tick`; everything else is a deferred command.
 /// Keep them rare - each one is a full canonical-ABI round trip.
 interface physics-query {
-  use types.{vec3, query-filter, ray-query, ray-hit, overlap-hit};
+  use types.{vec3, quat, query-shape, joint-id, query-filter, ray-query, ray-hit, overlap-hit};
+
+  /// Closest hit while sweeping the primitive from its world-space position
+  /// and unit-quaternion rotation, or none. Direction need not be normalised;
+  /// max-distance and hit.distance are travel in metres. Unsupported kinds
+  /// return none with one warning. solid-only filtering is deferred.
+  shape-cast: func(shape: query-shape, position: vec3, rotation: quat, direction: vec3,
+                   max-distance: f32, filter: query-filter) -> option<ray-hit>;
+  /// Bodies overlapping the oriented primitive, nearest first, capped at
+  /// max-results. Position/dimensions are metres; rotation is a unit quaternion.
+  /// Unsupported kinds return an empty list with one warning. solid-only
+  /// filtering is deferred.
+  overlap-shape: func(shape: query-shape, position: vec3, rotation: quat,
+                     filter: query-filter, max-results: u32) -> list<overlap-hit>;
+  /// Joint coordinate, or none when unavailable. Axis is 0 for one-axis joints
+  /// or 0..5 (tx, ty, tz, rx, ry, rz) for six-dof. Rotation is radians;
+  /// translation and distance length are metres. Values measure body A relative
+  /// to body B or the world: slider positive along +axis, hinge positive by the
+  /// right-hand rule about +axis. Distance returns the current unsigned length.
+  joint-value: func(joint: joint-id, axis: u8) -> option<f32>;
 
   /// Closest hit along the ray, or none.
   raycast: func(

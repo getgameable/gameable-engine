@@ -1,6 +1,6 @@
 {
   "name": "@gameable/assets-aosrig",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "The aosrig_v0 sample character: one 114-joint skinned GLB with idle, walk, run and wave.",
@@ -15,13 +15,17 @@
   },
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@gameable/assets": "0.0.0"
+    "@gameable/assets": "0.2.0"
   },
   "files": [
     "dist",
-    "assets"
+    "assets",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   }
 }

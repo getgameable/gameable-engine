@@ -16,6 +16,51 @@ interface types {
   type entity = u32;
   /// Rigid body / character controller handle.
   type body-id = u32;
+  /// Guest-minted joint handle.
+  type joint-id = u32;
+  /// Constraint family. Coordinates measure body A relative to body B or the world.
+  /// Slider positive is along +axis; hinge positive follows the right-hand rule
+  /// about +axis. Translation/length is metres; rotation is radians.
+  /// A distance joint without limits keeps its initial length (a rigid rod).
+  enum joint-kind { fixed, point, hinge, slider, distance, six-dof }
+  /// Per-axis freedom: free, locked, or limited by min/max. Coordinates are A
+  /// relative to B/world: positive along +axis or right-hand rotation about it.
+  /// Translation limits are metres; rotation limits are radians.
+  enum joint-axis-mode { free, locked, limited }
+  /// Off, velocity, or position control. Targets measure A relative to B/world:
+  /// positive along +axis or right-hand rotation about +axis. Position targets
+  /// are metres/radians; velocity targets are metres/second or radians/second.
+  enum motor-mode { off, velocity, position }
+  /// Limit spring: frequency in Hz (0 = rigid), damping as a dimensionless ratio.
+  /// Acts on A relative to B/world, with positive translation along +axis and
+  /// right-hand rotation about +axis; coordinates are metres or radians.
+  record joint-spring {
+    /// Frequency in Hz; 0 means rigid.
+    frequency: f32,
+    /// Dimensionless damping ratio.
+    damping: f32,
+  }
+  /// Six-dof axis limits: tx, ty, tz use metres; rx, ry, rz use radians.
+  /// Values measure A relative to B/world; positive translation follows +axis,
+  /// positive rotation follows the right-hand rule about +axis.
+  record joint-axis {
+    /// Free, locked, or limited by min/max.
+    mode: joint-axis-mode,
+    /// Lower coordinate limit, metres or radians.
+    min: f32,
+    /// Upper coordinate limit, metres or radians.
+    max: f32,
+  }
+  /// Query primitive dimensions in metres. Box: xyz half extents; sphere:
+  /// x = radius; capsule and cylinder: x = radius, y = half height (capsule's
+  /// straight segment only). Unused components are ignored. Other kinds are
+  /// refused with one warning: shape-cast misses and overlap-shape returns empty.
+  record query-shape {
+    /// Only box, sphere, capsule and cylinder are supported.
+    kind: shape-kind,
+    /// Box half extents; sphere x radius; capsule/cylinder x radius, y half height.
+    half-extents: vec3,
+  }
   /// Manifest asset handle, resolved from a string id via `assets.resolve`.
   type asset-id = u32;
   /// Playing-sound handle.
@@ -85,6 +130,8 @@ interface types {
     audio,
     collider,
     data,
+    /// A cutscene's clip, played by the page over the stage.
+    video,
   }
 
   enum camera-mode {
@@ -179,6 +226,10 @@ interface types {
     ccd,
     /// Draw a wireframe for this body when physics debug is on.
     debug-draw,
+    /// Queries without simulation response.
+    query-only,
+    /// Simulation without query visibility.
+    physics-only,
   }
 
   /// Meaning of the `flags` lane (index 1) of a `frame-output.transforms` row.
@@ -296,7 +347,18 @@ interface types {
     axes: list<f32>,
   }
 
+  /// Page-decided absolute camera direction and final movement, bound to the input seq.
+  record input-control {
+    yaw: f32,
+    pitch: f32,
+    move-x: f32,
+    move-y: f32,
+    spawn: u16,
+  }
+
   record input-state {
+    /// Missing for local callers: keep key/stick movement and pointer look integration.
+    control: option<input-control>,
     keys: key-state,
     mods: input-mods,
     mouse: mouse-state,
@@ -318,6 +380,8 @@ interface types {
   // ---------------------------------------------------------------------
 
   record contact {
+    /// True for a mixed-profile companion overlap.
+    overlap: option<bool>,
     a: body-id,
     b: body-id,
     entity-a: entity,
@@ -355,6 +419,32 @@ interface types {
     completed: bool,
   }
 
+  /// When something starts relative to the music's beat grid.
+  enum beat-quantize { now, beat, bar }
+  /// Bus effect presets; see `set-bus-fx-cmd`.
+  enum fx-preset { dry, room, hall, cave, underwater, radio, muffled, arena }
+
+  /// A beat of the current music, as heard (output latency included). It arrives in the first
+  /// tick after the beat; `late-ms` says how long ago it was heard.
+  record beat-event {
+    /// Beat number since the music started, from 0.
+    beat: u32,
+    /// Bar number from zero.
+    bar: u32,
+    /// Beat within the bar.
+    beat-in-bar: u32,
+    /// Milliseconds since the beat was heard.
+    late-ms: f32,
+  }
+
+  /// A track of the current music started playing.
+  record music-track-event {
+    /// Index in the `tracks` (or `stems`) of the last `play-music`.
+    index: u32,
+    /// Manifest asset handle.
+    asset: asset-id,
+  }
+
   record anim-event-data {
     entity: entity,
     clip: string,
@@ -376,6 +466,114 @@ interface types {
     kind: conversation-event-kind,
     /// Versioned story snapshot JSON for story events; plain text otherwise.
     text: string,
+  }
+
+  /// How a cutscene ended: the clip reached its end, the person skipped it, or it could not play.
+  enum cutscene-event-kind { ended, skipped, failed }
+  record cutscene-event {
+    /// The `video` asset that was played.
+    asset: asset-id,
+    kind: cutscene-event-kind,
+    /// Seconds from the call to the end, fades included.
+    seconds: f32,
+  }
+
+  /// What a made world (a world package the host loaded) tells the game.
+  enum world-event-kind {
+    /// The world is in: `text` is its list of things as JSON (format 1).
+    loaded,
+    /// A loose thing took a real knock: `position` where, `strength` how hard (0..1).
+    hit,
+    /// A loose thing is somewhere new: `position` the middle of its base, `rotation` its turn.
+    moved,
+    /// The world was taken out.
+    unloaded,
+    /// A joint of a thing with moving parts stands somewhere new: `position.x` is the
+    /// joint's place in the thing's list of joints, `strength` its value (degrees for a
+    /// hinge, metres for a slide). Told for joints with limits, not for a wheel on its axle.
+    joint,
+    /// A thing in pieces broke: `text` is the places in the list of the pieces that came
+    /// off, with commas; `strength` 1 when nothing of the thing holds together any more.
+    broken,
+    /// A broken thing is whole again, where the package had it.
+    mended,
+  }
+  record world-event {
+    kind: world-event-kind,
+    /// The thing's place in the world's list; 0 for `loaded` and `unloaded`.
+    thing: u32,
+    /// `loaded`: the list. Empty otherwise.
+    text: string,
+    position: vec3,
+    rotation: quat,
+    strength: f32,
+  }
+
+  /// What the movement system says of a character: its set is ready and has the body
+  /// (`ready`), a walk to a spot arrived, an action's moments, or why one of them failed.
+  /// `limited`: the speed asked is one the character's set does not cover; it moves at the
+  /// nearest it does (`amount`), never a faster gait played slowly.
+  enum motion-event-kind { ready, arrived, started, contact, release, landed, done, failed, limited }
+  record motion-event {
+    entity: entity,
+    kind: motion-event-kind,
+    /// The action's name; the set's name for `ready`; "walk" for a walk to a spot, "face"
+    /// for a turn on the spot; the gait ("walk", "run") for `limited`.
+    name: string,
+    /// Why, for `failed` ("not-available", "unknown-action", "needs-object", "too-high",
+    /// "too-low", "too-close", "not-lined-up", "wrong-foot", "busy", "hit", "clipped",
+    /// "no-floor", "cancelled", and "seated": the character sits on or rides something, and
+    /// is its seat's until it gets off); empty otherwise.
+    reason: string,
+    /// The limb, for a contact or a release (0 left hand, 1 right hand, 2 left foot,
+    /// 3 right foot), or -1.
+    limb: s32,
+    /// The object's id as the game gave it, or -1.
+    object: s32,
+    /// Where, world space: the contact, the hand at a release, where the walk arrived.
+    point: vec3,
+    /// How fast that point moves, world metres a second: a release gives the object this.
+    velocity: vec3,
+    /// The way the character faces there, radians about +Y (0 faces +Z): where a walk to a
+    /// spot left it.
+    facing: f32,
+    /// For `arrived`: how far from the spot asked it stands, metres (for "face": how far
+    /// from the facing asked, radians). For `limited`: the speed it is given, metres a second.
+    amount: f32,
+  }
+
+  /// The fight pack the page's bridge loaded (the fight kit's script door), handed to the game
+  /// once it is read: the pack's name, and its fight block as the pack carries it, JSON text
+  /// (`strikes`: every strike's frames, level, limb, radius, push, hitstop, strength, launch,
+  /// travel, aim, its power version, its styles). A fighting game's rules read it with
+  /// JSON.parse and keep no table of their own. Said once, on the first tick after the set is in.
+  record fight-set-event {
+    name: string,
+    json: string,
+  }
+
+  /// A fighter's strike met the other body this step (the fight kit's script door): the
+  /// striker, the body it met (the strike's `target`), the part struck (0 the head, 1 the
+  /// body, 2 the legs), where (world), and which of the struck body's legs is the nearer to
+  /// the striker (+1 its left, -1 its right). Said every step the striking part is in the other
+  /// body while the strike can hit; the game's rules take the first and decide what the blow does.
+  record fight-contact-event {
+    entity: entity,
+    target: entity,
+    zone: s32,
+    point: vec3,
+    leg: f32,
+  }
+
+  /// A fighter's body the host leads this step (thrown, lying, or rising): where it is (the
+  /// pelvis, world), whether it is in the air, whether it lies face up, and the yaw it faces.
+  /// Said every step the body is the host's, so the game's rules keep its place.
+  record fight-body-event {
+    entity: entity,
+    point: vec3,
+    airborne: bool,
+    face-up: bool,
+    facing: f32,
   }
 
   // --- net (0.2.0) -----------------------------------------------------
@@ -421,6 +619,21 @@ interface types {
     data: string,
   }
 
+  /// Interaction with a retained UI node.
+  enum ui-event-kind { click, drag-start, drop, drag-cancel, focus, blur, change, submit }
+  record ui-event {
+    kind: ui-event-kind,
+    id: string,
+    target: string,
+    value: string,
+    x: f32,
+    y: f32,
+  }
+
+  /// Why the page begins play. No pointer lock is needed for capture.
+  enum start-reason { player, capture, playtest }
+  record start-event { reason: start-reason }
+
   variant event {
     asset-loaded(asset-loaded-event),
     character-ready(character-ready-event),
@@ -428,11 +641,29 @@ interface types {
     anim-event(anim-event-data),
     resized(resized-event),
     conversation-event(conversation-event),
+    cutscene-event(cutscene-event),
+    world-event(world-event),
+    motion-event(motion-event),
     player-joined(player-joined-event),
     player-left(player-left-event),
     message(message-event),
     exchange-result(exchange-result-event),
     game-data(game-data-event),
+    /// Heard beat on the music clock.
+    beat(beat-event),
+    /// A music track started.
+    music-track(music-track-event),
+    ui(ui-event),
+    /// The fight pack, once read (the fight kit's script door).
+    fight-set(fight-set-event),
+    /// A strike met the other body this step.
+    fight-contact(fight-contact-event),
+    /// A thrown, lying or rising body's place this step.
+    fight-body(fight-body-event),
+    /// The page started play, once per run.
+    start(start-event),
+    /// The pause reasons now held (ctx.pause), when they change.
+    pause-reasons(list<string>),
   }
 
   // ---------------------------------------------------------------------
@@ -457,6 +688,35 @@ interface types {
     arm-length: f32,
     /// Rig-local offset applied after `follow`.
     offset: vec3,
+    ortho-width: option<f32>,
+    auto-calculate-ortho-planes: option<bool>,
+    auto-plane-shift: option<f32>,
+    update-ortho-planes: option<bool>,
+    use-camera-height-as-view-target: option<bool>,
+    view-target-position: option<vec3>,
+    aspect-ratio: option<f32>,
+    constrain-aspect-ratio: option<bool>,
+    aspect-ratio-axis-constraint: option<aspect-axis>,
+    desired-f-o-v: option<f32>,
+    off-center-projection-offset: option<vec2>,
+    overscan: option<f32>,
+    asymmetric-overscan: option<camera-margins>,
+    override-aspect-ratio-axis-constraint: option<bool>,
+    camera-cut: option<bool>,
+    post-process-blend-weight: option<f32>,
+    post-process-settings: option<camera-post-process>,
+    previous-transform: option<camera-pose>,
+  }
+
+  record vec2 { x: f32, y: f32 }
+  enum aspect-axis { maintain-x, maintain-y, major-axis }
+  record camera-pose { position: vec3, rotation: quat }
+  record camera-margins { x: f32, y: f32, z: f32, w: f32 }
+  record camera-dof { focus: f32, f-stop: option<f32>, strength: option<f32>, max-radius: option<f32> }
+  record camera-post-process {
+    depth-of-field: option<camera-dof>,
+    exposure: option<f32>, vignette: option<f32>, contrast: option<f32>,
+    saturation: option<f32>, tint: option<vec3>,
   }
 
   // ---------------------------------------------------------------------

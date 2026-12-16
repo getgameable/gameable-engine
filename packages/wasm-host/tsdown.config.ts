@@ -5,11 +5,12 @@ const outExtensions = (): { js: string; dts: string } => ({ js: '.js', dts: '.d.
 
 export default defineConfig([
   {
-    // `characters.ts` is its own entry, not a re-export from `index.ts`: it is
-    // the only file in the package that imports the character, animation and
-    // splat runtimes, and a game that never spawns a character must not pay for
-    // them. See the module header for the whole argument.
-    entry: ['src/index.ts', 'src/characters.ts', 'src/features.ts'],
+    entry: {
+      index: 'src/index.ts',
+      guestWorker: 'src/worker/guestWorker.ts',
+      // Share the Play singleton with the host entry.
+      'testing/index': 'src/testing/index.ts',
+    },
     format: ['esm'],
     dts: true,
     platform: 'browser',

@@ -1,7 +1,10 @@
 /**
  * The words a page shows for its room's state and for why it closed.
  */
+import { VERSION_REFUSAL_MESSAGE } from '../protocol/constants.js';
 import type { NetState } from '../client/NetService.js';
+
+const IDLE_REASON = 'You were away too long and left the race.';
 
 /** Why a room closed, in words. Keys are `net.closeReason` values. */
 const REASONS: Readonly<Partial<Record<string, string>>> = {
@@ -10,7 +13,7 @@ const REASONS: Readonly<Partial<Record<string, string>>> = {
   capacity: 'the room server is at capacity; try again soon',
   'no-room': 'no room has that code',
   'no-server': 'no room server answers at this address',
-  busy: 'too many tries from this address; wait a moment',
+  busy: 'too many joins from your network just now; wait about 30 seconds and try again',
   expired: 'the held seat expired',
   refused: 'the room server refused the join',
   lost: 'the connection was lost',
@@ -19,8 +22,8 @@ const REASONS: Readonly<Partial<Record<string, string>>> = {
   ended: 'the room ended',
   crashed: 'the room crashed',
   flood: 'this page sent too much, too fast',
-  version: 'this page and the room server are different versions; reload the page',
-  idle: 'the room heard nothing from this page for too long; reload to take your seat back',
+  version: VERSION_REFUSAL_MESSAGE,
+  idle: IDLE_REASON,
 };
 
 /**
@@ -47,7 +50,7 @@ export function closeReasonText(reason: string): string {
  * @param state `net.state`.
  * @param reason `net.closeReason`.
  * @param solo True when the authority runs in this page.
- * @returns `Connecting…`, `Joined`, `Playing solo`, `Reconnecting…` or `Lost: <why>`.
+ * @returns The connection status, the idle departure sentence, or `Lost: <why>`.
  *
  * @example
  * ```ts
@@ -64,6 +67,8 @@ export function netStatusText(state: NetState, reason: string, solo: boolean): s
     case 'reconnecting':
       return 'Reconnecting…';
     case 'closed':
+      if (reason === 'idle') return IDLE_REASON;
+      if (reason === 'version') return VERSION_REFUSAL_MESSAGE;
       return `Lost: ${closeReasonText(reason === '' ? 'lost' : reason)}`;
   }
 }

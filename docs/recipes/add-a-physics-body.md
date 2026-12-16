@@ -2,6 +2,9 @@
 
 ## Goal
 
+For new games, put the body and mesh on an actor so lifecycle and contacts
+travel with it; see [make your own actor](./make-your-own-actor.md).
+
 A crate that falls, lands on the level geometry, and can be shoved by shooting
 it. When you are done, `npm run dev` shows a box that obeys gravity and reports
 its collisions to your game code.

@@ -17,6 +17,8 @@ import type {
   HostApi,
   OverlapHit,
   QueryFilter,
+  QueryShape,
+  Quat,
   RayHit,
   RayQuery,
   Vec3,
@@ -30,6 +32,22 @@ export interface HostBindings {
     nowMs: () => number;
   };
   'gameable:engine/physics-query': {
+    shapeCast: (
+      shape: QueryShape,
+      position: Vec3,
+      rotation: Quat,
+      direction: Vec3,
+      maxDistance: number,
+      filter: QueryFilter,
+    ) => RayHit | undefined;
+    overlapShape: (
+      shape: QueryShape,
+      position: Vec3,
+      rotation: Quat,
+      filter: QueryFilter,
+      maxResults: number,
+    ) => OverlapHit[];
+    jointValue: (joint: number, axis: number) => number | undefined;
     raycast: (
       origin: Vec3,
       direction: Vec3,
@@ -77,6 +95,12 @@ export function hostBindings(host: HostApi): HostBindings {
       nowMs: () => host.nowMs(),
     },
     'gameable:engine/physics-query': {
+      shapeCast: (shape, position, rotation, direction, maxDistance, filter) =>
+        host.shapeCast(shape, position, rotation, direction, maxDistance, filter) ?? undefined,
+      overlapShape: (shape, position, rotation, filter, maxResults) => [
+        ...host.overlapShape(shape, position, rotation, filter, maxResults),
+      ],
+      jointValue: (joint, axis) => host.jointValue(joint, axis) ?? undefined,
       // `option<ray-hit>` is `undefined` on the host; `HostApi` is allowed to
       // say `null`, so normalise here rather than in every implementation.
       raycast: (origin, direction, maxDistance, filter) =>

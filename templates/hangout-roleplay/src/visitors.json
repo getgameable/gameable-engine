@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "Visited",
+      "name": "visited",
+      "position": [-2, 0, 0],
+      "props": {
+        "character": "char.visitor1"
+      }
+    },
+    {
+      "class": "CharacterActor",
+      "name": "visitor2",
+      "position": [3, 0.85, 1],
+      "props": {
+        "character": "char.visitor2"
+      }
+    },
+    {
+      "class": "AIController",
+      "name": "visitorAi1",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "visited",
+        "moveSpeed": 1.5
+      }
+    },
+    {
+      "class": "AIController",
+      "name": "visitorAi2",
+      "position": [0, 0, 0],
+      "props": {
+        "possessOnSpawn": "visitor2",
+        "moveSpeed": 1.3
+      }
+    }
+  ]
+}

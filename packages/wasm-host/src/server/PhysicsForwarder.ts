@@ -1,3 +1,4 @@
+import type { AddVehicleCmd, SetVehicleInputCmd, ResetVehicleCmd } from '@gameable/sdk';
 /**
  * `PhysicsForwarder` — the guest's body commands, handed to the Jolt world.
  *
@@ -7,8 +8,9 @@
  * (placeholder meshes, interpolation snaps) has no meaning here and is left
  * out. The forwards reuse scratch arrays and allocate nothing.
  */
-import type { PhysicsService } from '@gameable/physics-jolt';
-import type { AddBodyCmd, BodyId, Quat, Vec3 } from '@gameable/sdk';
+import { vehicleBridge } from '../adapter/VehicleBridge';
+import type { JointArgs, PhysicsService } from '@gameable/physics-jolt';
+import type { AddBodyCmd, AddJointCmd, SetJointMotorCmd, BodyId, Quat, Vec3 } from '@gameable/sdk';
 
 import {
   addBodySkip,
@@ -32,9 +34,34 @@ import type { WorldRecord } from './WorldRecord';
  * ```
  */
 export class PhysicsForwarder {
+  addVehicle(c: AddVehicleCmd): void {
+    vehicleBridge(this.physics).add(c);
+  }
+  setVehicleInput(c: SetVehicleInputCmd): void {
+    vehicleBridge(this.physics).input(c);
+  }
+  resetVehicle(c: ResetVehicleCmd): void {
+    vehicleBridge(this.physics).reset(c);
+    this.world.teleport(this.world.entityOfBody(c.body));
+  }
+  removeVehicle(body: number): void {
+    vehicleBridge(this.physics).remove(body);
+  }
+
   private readonly physics: PhysicsService;
   private readonly world: WorldRecord;
   private readonly warnings: WarnOnce;
+  private readonly jointArgs: JointArgs = {
+    id: 0,
+    kind: 'fixed',
+    bodyA: 0,
+    bodyB: null,
+    anchor: [0, 0, 0],
+    axis: [0, 1, 0],
+  };
+  private readonly jointAnchor: [number, number, number] = [0, 0, 0];
+  private readonly jointAnchorB: [number, number, number] = [0, 0, 0];
+  private readonly jointAxis: [number, number, number] = [0, 1, 0];
   private readonly scratch3a: [number, number, number] = [0, 0, 0];
   private readonly scratch3b: [number, number, number] = [0, 0, 0];
   private readonly scratch4: [number, number, number, number] = [0, 0, 0, 0];
@@ -59,8 +86,77 @@ export class PhysicsForwarder {
     this.warnings = warnings;
   }
 
+  /**
+   * Create a joint using the same body table as add-body.
+   *
+   * @param args The args.
+   */
+  addJoint(args: AddJointCmd): void {
+    if (
+      this.world.entityOfBody(args.bodyA) === 0 ||
+      (args.bodyB !== undefined && this.world.entityOfBody(args.bodyB) === 0)
+    ) {
+      this.warnings.warn('joint:unknown-body', () => 'gameable: add-joint dropped: unknown body');
+      return;
+    }
+    const c = this.jointArgs;
+    c.id = args.joint;
+    c.kind = args.kind;
+    c.bodyA = args.bodyA;
+    c.bodyB = args.bodyB ?? null;
+    const a = this.jointAnchor;
+    a[0] = args.anchor.x;
+    a[1] = args.anchor.y;
+    a[2] = args.anchor.z;
+    c.anchor = a;
+    const axis = this.jointAxis;
+    axis[0] = args.axis.x;
+    axis[1] = args.axis.y;
+    axis[2] = args.axis.z;
+    c.axis = axis;
+    c.anchorB = undefined;
+    if (args.anchorB !== undefined) {
+      const b = this.jointAnchorB;
+      b[0] = args.anchorB.x;
+      b[1] = args.anchorB.y;
+      b[2] = args.anchorB.z;
+      c.anchorB = b;
+    }
+    c.min = args.limitMin;
+    c.max = args.limitMax;
+    c.spring = args.spring;
+    c.maxFriction = args.maxFriction;
+    c.axes = args.axes;
+    this.physics.addJoint(c);
+  }
+  /**
+   * Remove a joint, warning once if unknown.
+   *
+   * @param id The id.
+   */
+  removeJoint(id: number): void {
+    if (!this.physics.removeJoint(id))
+      this.warnings.warn(
+        'joint:unknown-remove',
+        () => 'gameable: remove-joint ignored: unknown joint',
+      );
+  }
+  /**
+   * Forward a motor command unchanged.
+   *
+   * @param args The args.
+   */
+  setJointMotor(args: SetJointMotorCmd): void {
+    this.physics.setJointMotor(args.joint, args.axis, args.mode, args.target, args.maxForce);
+  }
+
   /** @param args The guest's `add-body`. */
   addBody(args: AddBodyCmd): void {
+    // Body 0 is no body: only the shape, so clients draw the same placeholder.
+    if (args.body === 0) {
+      this.world.drawShape(args.entity, args.shape);
+      return;
+    }
     // Recorded even for a shape the guest shape check below will reject: a
     // client still needs the box, capsule or sphere to stand in for it.
     if (!this.world.attachBody(args.body, args.entity, args.shape)) return; // past maxBodies: dropped, warned
@@ -82,6 +178,7 @@ export class PhysicsForwarder {
 
   /** @param body The body to destroy. */
   removeBody(body: BodyId): void {
+    this.removeVehicle(body);
     this.world.detachBody(body);
     this.physics.removeBody(body);
   }

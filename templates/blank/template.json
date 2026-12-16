@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "blank",
+  "title": "Blank script",
+  "description": "Start an empty script-only prototype with a fixed camera.",
+  "genres": ["sandbox", "custom"],
+  "camera": ["fixed"],
+  "input": ["pointer"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": [],
+  "settings": {
+    "file": "settings.json",
+    "keys": {
+      "name": {
+        "type": "string",
+        "maxLength": 80
+      },
+      "world.maxEntities": {
+        "type": "number",
+        "min": 16,
+        "max": 4096,
+        "integer": true
+      }
+    }
+  },
+  "keywords": ["blank", "empty", "minimal", "script", "custom", "prototype"],
+  "examplePrompts": ["Start an empty script-only prototype with a fixed camera."],
+  "limits": ["No authored scene or player; add gameplay in src/game.ts."],
+  "notSupported": ["Built-in combat or racing rules", "Multiplayer"]
+}

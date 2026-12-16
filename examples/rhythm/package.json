@@ -1,0 +1,21 @@
+{
+  "name": "@gameable/example-rhythm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "make:audio": "node scripts/make-audio.mjs"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "vite": "8.3.0",
+    "vitest": "5.0.0"
+  }
+}

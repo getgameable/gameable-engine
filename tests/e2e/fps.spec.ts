@@ -25,6 +25,7 @@
  * page exposes `window.__AOS_TEST__` under `?test=1` and the hooks dispatch
  * the very same DOM events the input module listens for.
  */
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 import { FPS_BASE_URL, FPS_MODE } from './playwright.config';
@@ -64,6 +65,7 @@ interface TestHooks {
   hud(): HudModel | null;
   camera(): { x: number; y: number; z: number };
   characters(): CharacterReport[];
+  vfxStats(): { alive: number; emitters: number; births: number; total: number } | undefined;
 }
 
 /**
@@ -134,6 +136,14 @@ async function hud(page: Page): Promise<HudModel | null> {
 
 test.describe('fps template', () => {
   test('boots on WebGPU in the expected sandbox mode', async ({ page }) => {
+    expect(
+      JSON.parse(
+        readFileSync(
+          new URL('../../templates/fps/.gameable/root-paths.json', import.meta.url),
+          'utf8',
+        ),
+      ),
+    ).toEqual({ version: 1, findings: [] });
     const ready = await boot(page);
     expect(
       ready.backend,
@@ -254,6 +264,29 @@ test.describe('fps template', () => {
     const enemiesAfter = Number(result.after?.text?.enemies ?? '0');
     console.log(`fps fire: enemies ${String(enemiesBefore)} -> ${String(enemiesAfter)}`);
     expect(enemiesAfter).toBeLessThanOrEqual(enemiesBefore);
+    await assertNoPageError(page);
+  });
+
+  test('shooting a wall emits sparks', async ({ page }) => {
+    await boot(page);
+    // Strafe away from the enemy on the centre line to aim at the far wall.
+    const before = await page.evaluate(async () => {
+      const hooks = (window as unknown as W).__AOS_TEST__;
+      if (!hooks) throw new Error('no test hooks');
+      hooks.press('KeyA');
+      await hooks.tick(60);
+      hooks.release('KeyA');
+      await hooks.tick(2);
+      const births = hooks.vfxStats()?.total ?? 0;
+      hooks.mouseDown(0);
+      return births;
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as W).__AOS_TEST__?.vfxStats()?.total ?? 0),
+      )
+      .toBeGreaterThan(before);
+    await page.evaluate(() => (window as unknown as W).__AOS_TEST__?.mouseUp(0));
     await assertNoPageError(page);
   });
 

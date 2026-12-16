@@ -57,5 +57,96 @@ export interface MutableTime extends Time {
  * ```
  */
 export function createTime(fixedDt: number): MutableTime {
-  return { now: 0, elapsed: 0, fixedDt, renderFrame: 0, timeScale: 1 };
+  let scale = 1;
+  const reasons: string[] = [];
+  let revision = 0;
+  const time = {
+    now: 0,
+    elapsed: 0,
+    fixedDt,
+    renderFrame: 0,
+    get timeScale() {
+      return reasons.length ? 0 : scale;
+    },
+    set timeScale(value: number) {
+      scale = value;
+    },
+  };
+  owners.set(time, {
+    push(reason) {
+      if (!reasons.includes(reason)) {
+        reasons.push(reason);
+        revision++;
+      }
+    },
+    pop(reason) {
+      const i = reasons.indexOf(reason);
+      if (i >= 0) {
+        reasons.splice(i, 1);
+        revision++;
+      }
+    },
+    get revision() {
+      return revision;
+    },
+    reasons() {
+      return reasons;
+    },
+  });
+  return time;
+}
+
+/**
+ * Named, idempotent pause owners.
+ *
+ * @example const owners = pauseFor(engine.ctx.time); owners.push('menu'); owners.pop('menu');
+ */
+export interface PauseOwners {
+  /** Changes whenever a reason is acquired or released. */
+  readonly revision: number;
+  /** Hold a reason until popped. */
+  push(reason: string): void;
+  /** Release only this reason. */
+  pop(reason: string): void;
+  /** Borrow the current reasons; do not mutate. */
+  reasons(): readonly string[];
+}
+const owners = new WeakMap<object, PauseOwners>();
+/**
+ * Shared pause ownership for a clock, usable without a simulation tick.
+ *
+ * @param time Engine clock.
+ * @returns Its pause controller.
+ * @example pauseFor(engine.ctx.time).push('menu');
+ */
+export function pauseFor(time: { timeScale: number }): PauseOwners {
+  let pause = owners.get(time);
+  if (pause) return pause;
+  const reasons: string[] = [];
+  let revision = 0;
+  let saved = 1;
+  pause = {
+    push(reason) {
+      if (reasons.includes(reason)) return;
+      if (!reasons.length) saved = time.timeScale;
+      reasons.push(reason);
+      revision++;
+      time.timeScale = 0;
+    },
+    pop(reason) {
+      const index = reasons.indexOf(reason);
+      if (index < 0) return;
+      reasons.splice(index, 1);
+      revision++;
+      if (!reasons.length) time.timeScale = saved;
+    },
+    get revision() {
+      return revision;
+    },
+    reasons() {
+      return reasons;
+    },
+  };
+  owners.set(time, pause);
+  return pause;
 }

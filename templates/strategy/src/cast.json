@@ -1,0 +1,39 @@
+{
+  "about": "THE ONE PLACE the game's heroes are named. A hero's folder is under public/characters/ (the studio's export as it came: the full copy, and the phone copy under phone/); a hero whose folder is not there plays the engine's sample character so the template runs with nothing copied in. Change a folder here and nothing else.",
+  "title": "The Crossing",
+  "subtitle": "Keep the party together",
+  "heroes": [
+    {
+      "id": "elara",
+      "name": "Elara",
+      "line": "The Royal Huntress",
+      "full": "Vesper_claude",
+      "light": "phone/Vesper"
+    },
+    {
+      "id": "mara",
+      "name": "Mara",
+      "line": "The Sellsword",
+      "full": "Ari_claude",
+      "light": "phone/Ari"
+    },
+    {
+      "id": "alistair",
+      "name": "Alistair",
+      "line": "The Exiled Heir",
+      "full": "Bastian_claude",
+      "light": "phone/Bastian"
+    },
+    {
+      "id": "rowan",
+      "name": "Rowan",
+      "line": "The Last Squire",
+      "full": "Jomo_claude",
+      "light": "phone/Jomo"
+    }
+  ],
+  "enemy": {
+    "name": "sentinel",
+    "plural": "sentinels"
+  }
+}

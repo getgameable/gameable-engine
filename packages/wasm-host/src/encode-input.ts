@@ -43,6 +43,7 @@ export interface InputSnapshot {
   mods: InputMods;
   mouse: MouseState;
   gamepads?: readonly GamepadState[];
+  control?: InputState['control'];
   focused: boolean;
 }
 
@@ -66,6 +67,8 @@ export interface EncodeArgs {
   bodies: Float32Array;
   /** Live body count; `bodies` may be longer. */
   bodyCount: number;
+  /** Post-step versioned vehicle readback, captured with bodies. */
+  vehicles?: Float32Array;
   /** Reported contacts. */
   contacts?: readonly Contact[];
   /** Host-side events since the previous tick. */
@@ -80,6 +83,7 @@ export interface InputEncoder {
   encode(args: EncodeArgs): HostFrameInput;
 }
 
+const EMPTY_VEHICLES = new Float32Array(0);
 const EMPTY_CONTACTS: readonly Contact[] = [];
 const EMPTY_EVENTS: readonly GameEvent[] = [];
 const EMPTY_PLAYERS: readonly PlayerInput[] = [];
@@ -87,8 +91,11 @@ const EMPTY_PADS: readonly GamepadState[] = [];
 /** Floats per packed body row: id, position, rotation, linear, angular, flags. */
 const BODY_STRIDE = 15;
 
+/** Encoder-owned inputs always have reusable control storage. */
+type ControlledInputState = InputState & { controlStorage: NonNullable<InputState['control']> };
+
 /** @returns A neutral `input-state` the encoder owns, keys aliased later. */
-function makeInputState(): InputState {
+function makeInputState(): ControlledInputState {
   const empty = new Uint32Array(KEY_WORDS);
   return {
     keys: { down: empty, pressed: empty, released: empty },
@@ -105,6 +112,7 @@ function makeInputState(): InputState {
       locked: false,
     },
     gamepads: EMPTY_PADS,
+    controlStorage: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: true,
   };
 }
@@ -115,7 +123,7 @@ function makeInputState(): InputState {
  * @param to The encoder's record.
  * @param src The caller's input.
  */
-function fillInputState(to: InputState, src: InputSnapshot | InputState): void {
+function fillInputState(to: ControlledInputState, src: InputSnapshot | InputState): void {
   const keys = to.keys;
   const from = 'keys' in src ? src.keys : src;
   keys.down = from.down;
@@ -139,6 +147,12 @@ function fillInputState(to: InputState, src: InputSnapshot | InputState): void {
   mouse.released = src.mouse.released;
   mouse.locked = src.mouse.locked;
   to.gamepads = src.gamepads ?? EMPTY_PADS;
+  to.controlStorage.yaw = src.control?.yaw ?? 0;
+  to.controlStorage.pitch = src.control?.pitch ?? 0;
+  to.controlStorage.moveX = src.control?.moveX ?? 0;
+  to.controlStorage.moveY = src.control?.moveY ?? 0;
+  to.controlStorage.spawn = src.control?.spawn ?? 0;
+  to.control = src.control == null ? undefined : to.controlStorage;
   to.focused = src.focused;
 }
 
@@ -162,7 +176,7 @@ function fillInputState(to: InputState, src: InputSnapshot | InputState): void {
 export function createInputEncoder(maxBodies = 4096): InputEncoder {
   const input = makeInputState();
   /** One record per player ever seen in a step; only appended to. */
-  const playerPool: PlayerInput[] = [];
+  const playerPool: (PlayerInput & { input: ControlledInputState })[] = [];
   /** `playerPool.slice(0, n)`, memoised by `n`, so a steady room allocates no list. */
   const playerLists: (readonly PlayerInput[] | undefined)[] = [EMPTY_PLAYERS];
 
@@ -185,6 +199,7 @@ export function createInputEncoder(maxBodies = 4096): InputEncoder {
     elapsed: 0,
     input,
     bodies: new Float32Array(0),
+    vehicles: new Float32Array(0),
     contacts: EMPTY_CONTACTS,
     events: EMPTY_EVENTS,
     players: EMPTY_PLAYERS,
@@ -235,6 +250,7 @@ export function createInputEncoder(maxBodies = 4096): InputEncoder {
         bodyViews[count] = view;
       }
       frameInput.bodies = view;
+      frameInput.vehicles = args.vehicles ?? EMPTY_VEHICLES;
 
       frameInput.contacts = args.contacts ?? EMPTY_CONTACTS;
       frameInput.events = args.events ?? EMPTY_EVENTS;

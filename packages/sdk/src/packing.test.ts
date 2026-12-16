@@ -17,6 +17,22 @@ import { createGuest } from './runtime';
 import { createStubHost, stubConfig, stubFrame, stubInput } from './testing';
 
 describe('TransformPacker', () => {
+  it('packs hidden, shown and unchanged visibility while preserving VISIBLE-only rows', () => {
+    const packer = new TransformPacker(16);
+    packer.hidden[1] = 1;
+    packer.mark(1, TRANSFORM_FLAGS.VISIBLE);
+    expect(packer.pack()[1]).toBe(8 | 64);
+    expect(packer.pack()[1]).toBe(0);
+    packer.hidden[1] = 0;
+    packer.mark(1, TRANSFORM_FLAGS.VISIBLE);
+    expect(packer.pack()[1]).toBe(8);
+    packer.mark(2, TRANSFORM_FLAGS.VISIBLE);
+    expect(packer.pack()[1]).toBe(8);
+    packer.hidden[1] = 1;
+    packer.mark(1, TRANSFORM_FLAGS.POSITION);
+    expect(packer.pack()[1]).toBe(1);
+  });
+
   it('writes stride-12 rows in ascending entity order', () => {
     const packer = new TransformPacker(16);
     Transform.x[3] = 1;

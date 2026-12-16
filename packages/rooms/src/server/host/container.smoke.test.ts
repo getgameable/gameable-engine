@@ -1,13 +1,12 @@
 /**
  * The room server container's smoke test, run against a server that is
- * already up (the image `deploy/rooms/Dockerfile` builds, or `gameable
- * serve`); skipped unless `GAMEABLE_ROOMS_URL` names one:
+ * already up (the room server image, or `gameable serve`); skipped unless `GAMEABLE_ROOMS_URL` names one:
  *
  *     GAMEABLE_ROOMS_URL=http://127.0.0.1:8790 npx vitest run packages/rooms/src/server/host/container.smoke.test.ts
  *
  * `/health` answers, and two `@colyseus/sdk` players join the same game by
  * code and each sees the other's spawn. `GAMEABLE_ROOMS_GAME` names the game
- * (default `example-mystery`, the image's baked game) and `GAMEABLE_ROOMS_ORIGIN`
+ * (default `template-race`, the image's baked game) and `GAMEABLE_ROOMS_ORIGIN`
  * the page origin sent (default `http://localhost:5192`).
  */
 import { describe, expect, it } from 'vitest';
@@ -15,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { TestPlayer } from '../testing/TestPlayer.js';
 
 const URL_ = process.env.GAMEABLE_ROOMS_URL ?? '';
-const GAME = process.env.GAMEABLE_ROOMS_GAME ?? 'example-mystery';
+const GAME = process.env.GAMEABLE_ROOMS_GAME ?? 'template-race';
 const HEADERS = { origin: process.env.GAMEABLE_ROOMS_ORIGIN ?? 'http://localhost:5192' };
 
 /**

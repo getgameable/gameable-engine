@@ -1,0 +1,18 @@
+{
+  "player": {
+    "asset": "char.visit",
+    "character": null
+  },
+  "visitor1": {
+    "asset": "char.visitor1",
+    "character": null
+  },
+  "visitor2": {
+    "asset": "char.visitor2",
+    "character": null
+  },
+  "pet": {
+    "asset": "char.pet",
+    "character": null
+  }
+}

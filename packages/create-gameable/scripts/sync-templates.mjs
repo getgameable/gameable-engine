@@ -45,6 +45,8 @@ const SOURCE = `${ROOT}/templates`;
 const TARGET = `${PKG}/dist/templates`;
 /** Templates extend this shared base two directories above their root. */
 const BASE_SOURCE = `${ROOT}/tsconfig.base.json`;
+const VERSIONS_SOURCE = `${ROOT}/tools/release/versions.json`;
+const VERSIONS_TARGET = `${PKG}/dist/versions.json`;
 const BASE_TARGET = `${PKG}/dist/tsconfig.base.json`;
 
 /** Directories never copied. */
@@ -130,6 +132,7 @@ const clean = process.argv.includes('--clean');
 const names = templateNames();
 
 if (clean) {
+  rmSync(VERSIONS_TARGET, { force: true });
   rmSync(BASE_TARGET, { force: true });
   rmSync(TARGET, { recursive: true, force: true });
   console.log('sync-templates: removed packages/create-gameable/dist/templates');
@@ -149,6 +152,11 @@ if (names.length === 0) {
 if (check) {
   /** @type {string[]} */
   const stale = [];
+  if (
+    !existsSync(VERSIONS_TARGET) ||
+    readFileSync(VERSIONS_TARGET).compare(readFileSync(VERSIONS_SOURCE)) !== 0
+  )
+    stale.push('../versions.json');
   if (
     !existsSync(BASE_TARGET) ||
     readFileSync(BASE_TARGET).compare(readFileSync(BASE_SOURCE)) !== 0
@@ -176,6 +184,7 @@ if (check) {
   rmSync(TARGET, { recursive: true, force: true });
   mkdirSync(`${PKG}/dist`, { recursive: true });
   copyFileSync(BASE_SOURCE, BASE_TARGET);
+  copyFileSync(VERSIONS_SOURCE, VERSIONS_TARGET);
   let copied = 0;
   for (const name of names) {
     for (const { from, to } of collect(`${SOURCE}/${name}`)) {

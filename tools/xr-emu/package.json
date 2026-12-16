@@ -1,0 +1,18 @@
+{
+  "name": "xr-emu",
+  "private": true,
+  "type": "module",
+  "description": "The headset and phone emulator rig: prove a page's VR and AR views on the desk before a device (Meta's emulation runtime inside a headless Edge or Chrome through playwright-core). Not a workspace member: `npm install` here once.",
+  "scripts": {
+    "vr": "node run-vr.mjs",
+    "ar": "node run-ar.mjs",
+    "talk": "node run-talk.mjs",
+    "walkthrough": "node walkthrough.mjs",
+    "serve": "node serve.mjs"
+  },
+  "dependencies": {
+    "@iwer/sem": "2.5.0",
+    "iwer": "2.5.0",
+    "playwright-core": "^1.63.0"
+  }
+}

@@ -36,7 +36,7 @@ import {
 } from './constants.js';
 import { FrameCodec } from './FrameCodec.js';
 import { PlayerTrailer } from './PlayerTrailer.js';
-import { Quantizer } from './Quantizer.js';
+import { packQuatWord, Quantizer } from './Quantizer.js';
 import type { RowSink, RowSource, RowsHeader } from './types.js';
 
 /**
@@ -135,7 +135,7 @@ export class RowsCodec extends FrameCodec {
       }
       if (flags & RowFlag.ROTATION) {
         const r = rows.rotation(i);
-        out.setUint32(at, q.packQuat(r[0], r[1], r[2], r[3]), true);
+        out.setUint32(at, packQuatWord(r[0], r[1], r[2], r[3]), true);
         at += 4;
       }
       if (flags & RowFlag.SCALE) {

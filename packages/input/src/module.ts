@@ -1,3 +1,4 @@
+import { createActionButtons } from './actionButtons';
 /**
  * The `input` engine module: DOM capture plus an action map, wired into the
  * engine loop's `beginFrame`, `fixedUpdate` and `endFrame`.
@@ -7,7 +8,9 @@
  * hands the accumulated edges to game logic. See `capture.ts` for why.
  */
 import { createActionMap, type ActionBindings, type ActionMap } from './actions';
+import { keyIndex } from './keycodes';
 import { createInputCapture, type InputCapture, type InputCaptureOptions } from './capture';
+import { createStickOverlay, type StickOverlay, type StickOverlayOptions } from './stickOverlay';
 import type { EngineContext, EngineModule, HostContext } from '@gameable/core';
 import type { InputState } from './state';
 
@@ -26,14 +29,39 @@ import type { InputState } from './state';
  * ```
  */
 export interface InputService {
+  /** Apply guest-declared touch buttons received through the UI metadata lane. */
+  bindTouchActions(buttons: readonly { label: string; key: string }[]): void;
   /** The packed state for the current frame. */
   readonly state: InputState;
   /** The action map built from `options.actions`. */
   readonly actions: ActionMap;
   /** Ask the browser for pointer lock; needs a user gesture. */
   requestPointerLock(): void;
+  /**
+   * A look turn from something that is not a mouse (a headset's thumb stick), in the mouse's pixels: the next step
+   * reads it as locked mouse movement, so a game that looks with the locked mouse turns.
+   */
+  look(dx: number, dy: number): void;
+  /**
+   * A key from something that is not a keyboard (a button drawn on the page, held by a finger): the game reads it
+   * as that key, edges and all. `bindTouchButtons` wires a page's buttons to this.
+   *
+   * @param nameOrCode The key's code or alias, as {@link keyIndex} accepts.
+   * @param down True while held, false when let go.
+   */
+  press(nameOrCode: string, down: boolean): void;
   /** Release pointer lock if it is held. */
   exitPointerLock(): void;
+  /**
+   * Stop taking input until {@link InputService.resume}: held keys drop,
+   * pointer lock is released and not requested again, and the DOM events pass
+   * by (the browser's context menu opens). An editor over the game does this.
+   */
+  suspend(): void;
+  /** Take input again. */
+  resume(): void;
+  /** True between {@link InputService.suspend} and {@link InputService.resume}. */
+  readonly suspended: boolean;
   /**
    * True when the browser refused the last pointer-lock request. Show a
    * "click to play" prompt rather than assuming the mouse is captured.
@@ -68,6 +96,12 @@ export interface InputOptions extends InputCaptureOptions {
   target?: HTMLElement | Window;
   /** Action bindings, compiled once during `init`. */
   actions?: ActionBindings;
+  /**
+   * Draw the thumb sticks on the page (`stickOverlay.ts`) while a thumb is on
+   * one: `true` for the defaults, or the overlay's options. Off by default; a
+   * page without sticks (`touch.sticks` unset) has nothing to draw.
+   */
+  overlay?: boolean | StickOverlayOptions;
 }
 
 /**
@@ -156,9 +190,11 @@ const INPUT_ID = 'input';
  * ```
  */
 export function input(options: InputOptions = {}): InputModule {
-  const { target, actions: bindings = {}, ...captureOptions } = options;
+  const { target, actions: bindings = {}, overlay: overlayWanted, ...captureOptions } = options;
   let capture: InputCapture | null = null;
   let service: InputService | null = null;
+  let overlay: StickOverlay | null = null;
+  let buttons: ReturnType<typeof createActionButtons> | null = null;
 
   return {
     id: INPUT_ID,
@@ -173,13 +209,41 @@ export function input(options: InputOptions = {}): InputModule {
       const live = createInputCapture(element, captureOptions);
       capture = live;
       service = {
+        bindTouchActions(bindings): void {
+          buttons?.dispose();
+          buttons =
+            captureOptions.touch === false
+              ? null
+              : createActionButtons(
+                  bindings,
+                  (index, down) => {
+                    live.setTouchButton(index, down);
+                  },
+                  element instanceof HTMLElement ? (element.parentElement ?? undefined) : undefined,
+                );
+        },
         state: live.state,
         actions: createActionMap(bindings, live.state),
         requestPointerLock: () => {
           live.requestPointerLock();
         },
+        look: (dx, dy) => {
+          live.look(dx, dy);
+        },
+        press: (nameOrCode, down) => {
+          live.press(keyIndex(nameOrCode), down);
+        },
         exitPointerLock: () => {
           live.exitPointerLock();
+        },
+        suspend: () => {
+          live.suspend();
+        },
+        resume: () => {
+          live.resume();
+        },
+        get suspended(): boolean {
+          return live.suspended;
         },
         get lockDenied(): boolean {
           return live.lockDenied;
@@ -188,6 +252,17 @@ export function input(options: InputOptions = {}): InputModule {
           live.consume();
         },
       };
+      const touchOptions = captureOptions.touch;
+      if (overlayWanted !== undefined && overlayWanted !== false && touchOptions !== false) {
+        const overlayOptions = overlayWanted === true ? {} : overlayWanted;
+        const reach = touchOptions?.reach;
+        const parent = element instanceof HTMLElement ? element.parentElement : null;
+        overlay = createStickOverlay({
+          ...(reach !== undefined ? { reach } : {}),
+          ...(parent !== null ? { parent } : {}),
+          ...overlayOptions,
+        });
+      }
       // Returning the service publishes it under `id`, so it is reachable as
       // `engine.get('input')`.
       return service;
@@ -195,6 +270,7 @@ export function input(options: InputOptions = {}): InputModule {
 
     beginFrame(): void {
       capture?.beginFrame();
+      if (overlay !== null && capture !== null) overlay.update(capture.state.touch);
     },
 
     fixedUpdate(): void {
@@ -210,6 +286,10 @@ export function input(options: InputOptions = {}): InputModule {
     },
 
     dispose(): void {
+      buttons?.dispose();
+      buttons = null;
+      overlay?.dispose();
+      overlay = null;
       capture?.dispose();
       capture = null;
       service = null;

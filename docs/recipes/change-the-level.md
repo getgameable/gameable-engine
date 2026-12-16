@@ -9,7 +9,7 @@ want them.
 ## Files you will edit
 
 - `src/assets.json`
-- `src/arena.ts`
+- `src/level.json`
 
 ## Steps
 
@@ -21,54 +21,63 @@ want them.
    // src/assets.json
     {
       "version": 1,
-      "baseUrl": "/",
+      "baseUrl": "",
       "assets": [
         {
           "id": "env.arena",
           "type": "splat",
    -      "src": "@placeholder/arena.spz",
-   +      "src": "/levels/foundry.spz",
+   +      "src": "levels/foundry.spz",
           "tags": ["world"],
    -      "collider": { "shape": "mesh", "src": "@placeholder/arena.collider.bin", "layer": "static" }
-   +      "collider": { "shape": "mesh", "src": "/levels/foundry.collider.bin", "layer": "static" }
+   +      "collider": { "shape": "mesh", "src": "levels/foundry.collider.bin", "layer": "static" }
         },
    ```
 
    `@placeholder/...` is a template convention: `src/main.ts` maps those onto
    the files inside `gameable/placeholder`. Anything else is resolved
-   against `baseUrl`, so `/levels/foundry.spz` means `public/levels/foundry.spz`.
+   against `baseUrl`, so `levels/foundry.spz` (the file `public/levels/foundry.spz`) loads there.
+
+   A world baked in `examples/splat-bake` has a `.light.bin`: add
+   `"bakedLighting": "levels/foundry.light.bin"` to the entry. Then drop the
+   arena's `environmentLighting` in `src/main.ts`, or it is lit twice.
 
    SPZ loads about four times faster than PLY; prefer it. The collider is a
    separate baked triangle mesh, because a splat has no geometry a solver can
    use — `parseCollider` in `gameable/placeholder` documents the
    format, and `src/main.ts` is where it is turned into a static body.
 
-2. Move the spawn points. Every `position` is on the floor, in metres, Y-up,
-   with `yaw` in radians about `+Y` (`0` looks down `-Z`); the prefab's own
-   half-height is added when it spawns.
+2. Say which place the level plays in, and move the placements. `place` is the
+   manifest id of the world; every `position` is in metres, Y-up, with `yaw`
+   in degrees about `+Y` (`0` faces `+Z`). A level actor's name is how the
+   sandbox's edit mode finds it, so name what people will move.
 
    ```diff
-   // src/arena.ts
-    export const arenaSpawns: ArenaSpawns = {
-   -  bounds: { min: [-12, 0, -12], max: [12, 3, 12] },
-   -  player: { position: [0, 0, 9], yaw: 0 },
-   +  bounds: { min: [-20, 0, -14], max: [20, 6, 14] },
-   +  player: { position: [-17, 0, 0], yaw: 1.5708 },
-      enemies: [
-   -    { position: [-9.5, 0, -9.5], yaw: -2.3562 },
-   +    { position: [12, 0, -6], yaw: 3.1416 },
-   +    { position: [12, 0, 6], yaw: 3.1416 },
-   +    { position: [0, 0, 0], yaw: 3.1416 },
-      ],
-      pickups: [
-   -    { position: [0, 1, 0], yaw: 0 },
-   +    { position: [-4, 1, 8], yaw: 0 },
-      ],
-    };
+   // src/level.json
+    {
+      "format": 1,
+   +  "place": "env.arena",
+      "actors": [
+        {
+          "name": "playerStart",
+   -      "position": [0, 1.15, 9],
+   +      "position": [-17, 1.15, 0],
+   +      "yaw": 90,
+          "class": "PlayerStart",
+          "tags": ["arena"]
+        },
+        {
+          "name": "guide",
+   -      "position": [2.5, 1.05, 4],
+   +      "position": [12, 1.05, -6],
+          "yaw": -26.562,
+          "class": "Npc",
    ```
 
-   The loops in `src/game.ts`'s `init` walk these lists, so adding or removing
-   an entry changes how many things exist. Nothing else needs to know.
+   The level is loaded before `init`, so adding or removing an entry changes
+   how many things exist. Nothing else needs to know. A game with several
+   places keeps one level file per place: [switch levels at
+   runtime](./switch-levels-at-runtime.md).
 
 ## Verify
 
@@ -76,10 +85,8 @@ want them.
 npm test
 ```
 
-The template ships one test asserting that `src/arena.ts` matches the
-placeholder pack's own spawn table; delete it once the level is yours, and
-replace it with one that matters — that every spawn point is inside `bounds`,
-for example. Then:
+The template's tests read placements from `src/level.json` through
+`tests/level.ts`, so a moved start moves the test with it. Then:
 
 ```sh
 npm run dev

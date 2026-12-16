@@ -3,7 +3,7 @@
 ## What
 
 The scaffolder behind `npm create gameable`. It copies `templates/fps`,
-`templates/third-person` or `templates/mystery`, substitutes `{{name}}`, `{{title}}` and
+`templates/third-person` or `templates/race`, substitutes `{{name}}`, `{{title}}` and
 `{{aosVersion}}`, rewrites the template's workspace dependencies into something
 a standalone game can install, writes `.env.example`, a `.gitignore` and a
 game-scoped `AGENTS.md`, then runs `git init` and `npm install`.

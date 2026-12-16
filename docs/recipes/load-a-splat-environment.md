@@ -20,7 +20,7 @@ manifest, appears when the game starts, and draws behind everything else in the 
    ```json
    {
      "version": 1,
-     "baseUrl": "/assets/",
+     "baseUrl": "assets/",
      "assets": [
        { "id": "arena", "type": "splat", "src": "worlds/arena.spz", "tags": ["world"] },
        {
@@ -90,7 +90,7 @@ npm test
 ```
 
 ```ts
-const asset = await loadSplat('/assets/worlds/arena.spz');
+const asset = await loadSplat('assets/worlds/arena.spz');
 expect(asset.count).toBeGreaterThan(0);
 expect(asset.format).toBe('spz');
 ```

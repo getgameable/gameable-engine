@@ -3,6 +3,9 @@
   "compilerOptions": {
     "rootDir": "..",
     "outDir": "dist",
+    // `node` on top of the base's `@webgpu/types`: the ragdoll and sliding tests read
+    // the character package's skeleton and standard locomotion fixtures off disk (`node:fs`).
+    "types": ["@webgpu/types", "node"],
     // See packages/test-harness/tsconfig.json: the root typecheck is
     // `tsc -b --noEmit`, which cannot build a referenced project (TS6310), so
     // the SDK is mapped onto its sources instead of referenced.
@@ -13,5 +16,34 @@
       "@gameable/sdk/wire": ["../sdk/src/wire.ts"]
     }
   },
-  "include": ["src", "../sdk/src/*.ts", "../sdk/src/net/*.ts", "../sdk/src/guest/*.ts", "../sdk/src/data/*.ts"]
+  "include": [
+    "src",
+    "../sdk/src/*.ts",
+    "../sdk/src/camera/*.ts",
+    "../sdk/src/cameraManager/*.ts",
+    "../sdk/src/sceneCapture/*.ts",
+    "../sdk/src/net/*.ts",
+    "../sdk/src/collision/*.ts",
+    "../sdk/src/movement/*.ts",
+    "../sdk/src/guest/*.ts",
+    "../sdk/src/data/*.ts",
+    "../sdk/src/gameplay/*.ts",
+    "../sdk/src/gameplay/circuit/*.ts",
+    "../sdk/src/gameplay/command/*.ts",
+    "../sdk/src/actors/*.ts",
+    "../sdk/src/actors/premade/world/*.ts",
+    "../sdk/src/actors/premade/gameplay/*.ts",
+    "../sdk/src/actors/premade/gameplay/movement/*.ts",
+    "../sdk/src/actors/premade/gameplay/doors/*.ts",
+    "../sdk/src/actors/premade/gameplay/switches/*.ts",
+    "../sdk/src/actors/premade/scene/*.ts",
+    "../sdk/src/actors/framework/*.ts",
+    "../sdk/src/actors/premade/framework/*.ts",
+    "../sdk/src/actors/premade/components/*.ts",
+    "../sdk/src/actors/premade/components/cameraArm/*.ts",
+    "../sdk/src/nav/*.ts",
+    "../sdk/src/ai/*.ts",
+    "../sdk/src/ui/*.ts",
+    "../sdk/src/view/**/*.ts"
+  ]
 }

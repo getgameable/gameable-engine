@@ -112,6 +112,8 @@ describe.skipIf(!BOUNDARY_ENABLED || !toolchain.ok)('rust guest at the wasm boun
       mode: 'wasm',
       guestModuleUrl: pathToFileURL(guestEntry).href,
       getCoreModule,
+      getCoreBytes: (path: string) =>
+        readFile(`${guestDir}/${path}`).then((bytes) => new Uint8Array(bytes)),
       host,
       wasi: {
         stderr: (bytes: Uint8Array) => {

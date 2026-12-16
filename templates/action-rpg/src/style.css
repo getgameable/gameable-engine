@@ -1,0 +1,278 @@
+/* Gameable tokens (STYLE.md), the page's words and controls, the loading screen. */
+:root {
+  --canvas: #141519;
+  --s2: #24252b;
+  --s1: #1c1d22;
+  --border: #2e2f36;
+  --text: #f2f2f4;
+  --muted: #9a9ba3;
+  --mint: #74ecc6;
+  --pink: #ff7ab8;
+  --glass: rgba(28, 29, 34, 0.6);
+  --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--text);
+  font: 500 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  touch-action: none;
+}
+#canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#status {
+  position: fixed;
+  left: 28px;
+  right: 28px;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--pink);
+  font: 500 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  z-index: 40;
+}
+.hidden {
+  display: none !important;
+}
+.ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+.ui button {
+  pointer-events: auto;
+  font: 700 15px var(--font);
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 12px 22px;
+  min-width: 56px;
+  min-height: 48px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.ui button.choose {
+  background: var(--mint);
+  color: #0e1f1a;
+  border-color: var(--mint);
+}
+/* The selector's panel: the hero's name and line at the right, the arrows, Choose. */
+.select {
+  position: absolute;
+  right: max(24px, env(safe-area-inset-right, 0px));
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: auto auto auto;
+  grid-template-areas: 'prev who next' 'choose choose choose';
+  gap: 12px 10px;
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+}
+.select .prev {
+  grid-area: prev;
+}
+.select .next {
+  grid-area: next;
+}
+.select .who {
+  grid-area: who;
+  min-width: 160px;
+}
+.select .choose {
+  grid-area: choose;
+  width: 100%;
+}
+.select .name {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+.select .line {
+  color: var(--muted);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+/* The play HUD: the objective at the top, the health bar and the enemies left. */
+.play {
+  position: absolute;
+  left: max(20px, env(safe-area-inset-left, 0px));
+  top: max(18px, env(safe-area-inset-top, 0px));
+  display: grid;
+  gap: 8px;
+}
+.objective {
+  font-weight: 700;
+  font-size: 15px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+.bar {
+  width: 220px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.bar .fill {
+  height: 100%;
+  width: 100%;
+  background: var(--mint);
+  transition: width 0.25s;
+}
+.enemies {
+  color: var(--muted);
+  font-size: 12px;
+}
+/* The message card (fell / won) and the moment's card (the cutscene slot). */
+.card,
+.moment {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+}
+.card-text {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.9);
+}
+.moment-text {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--mint);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px 24px;
+  max-width: 70vw;
+  animation: moment-in 2.6s ease both;
+}
+@keyframes moment-in {
+  0% {
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+.error {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 80px;
+  padding: 14px 16px;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--pink);
+  font: 500 12px/1.45 var(--mono);
+}
+/* The loading screen: the game's own picture (or the dark gradient), the title, a bar of real bytes. */
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(120% 90% at 50% 20%, #1d2436 0%, #0b0d13 70%);
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: end center;
+  transition: opacity 0.7s;
+}
+.loading-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 13, 19, 0) 40%, rgba(11, 13, 19, 0.9) 100%);
+}
+.loading-card {
+  position: relative;
+  text-align: center;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(520px, 86vw);
+}
+.loading-title {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.loading-subtitle {
+  color: var(--mint);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.loading-heroes {
+  color: var(--muted);
+  font-size: 13px;
+}
+.loading-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.loading-fill {
+  height: 100%;
+  width: 0;
+  background: var(--mint);
+  transition: width 0.3s;
+}
+.loading-words {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.loading-out {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-failed .loading-words {
+  color: var(--pink);
+}

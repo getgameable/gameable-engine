@@ -1,0 +1,19 @@
+{
+  "name": "@gameable/example-creature-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Creature lab: a creature package (its own skeleton, its skin, its own moves, no head) through the character bridge as a game draws it: standing, playing a move by name, walking to a spot, looking at a point, falling as a ragdoll, on WebGPU or the WebGL fallback, with its frame time.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*",
+    "jolt-physics": "1.1.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

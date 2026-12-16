@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { KEY_WORDS, defineGame, keyIndex, prefab, writeKeyBit } from '@gameable/sdk';
 import type { HostApi, InputMods, MouseState, RayHit } from '@gameable/sdk';
@@ -37,6 +37,9 @@ function makeHost(): { host: HostApi; lines: string[] } {
       nowMs: () => 0,
       raycast: () => HIT,
       raycastBatch: (rays) => rays.map(() => HIT),
+      shapeCast: () => null,
+      overlapShape: () => [],
+      jointValue: () => null,
       overlapSphere: () => [],
       resolveId: (name) => {
         let id = ids.get(name);
@@ -201,6 +204,7 @@ describe('createSandbox', () => {
     await expect(
       createSandbox({
         mode: 'wasm',
+        getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
         getCoreModule: () => Promise.reject(new Error('unused')),
         host,
       }),
@@ -212,6 +216,7 @@ describe('createSandbox', () => {
     let seenImports: Record<string, unknown> = {};
     const sandbox = await createSandbox({
       mode: 'wasm',
+      getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
       getCoreModule: () => Promise.reject(new Error('unused')),
       host,
       instantiate: (_getCore, imports) => {
@@ -312,4 +317,216 @@ describe('minimalWasi', () => {
     const exit = wasi['wasi:cli/exit'] as { exit: () => never };
     expect(() => exit.exit()).toThrow(/not expected to need it/);
   });
+});
+
+it('maps both compiled guard logs and the dying sandbox error after a lazy fetch', async () => {
+  const { host, lines } = makeHost();
+  const fetch = vi.fn().mockResolvedValue({
+    ok: true,
+    json: () => ({ version: 3, sources: ['../src/game.ts'], mappings: 'AAAA;;WAMI' }),
+  });
+  vi.stubGlobal('fetch', fetch);
+  try {
+    const sandbox = await createSandbox({
+      mode: 'wasm',
+      guestModuleUrl: 'https://example.test/guest/game.js',
+      host,
+      getCoreModule: () => Promise.reject(new Error('unused')),
+      instantiate: (_getCore, imports) =>
+        Promise.resolve({
+          'gameable:engine/game@0.2.0': {
+            init() {
+              const env = imports['gameable:engine/env'] as {
+                log(level: string, message: string): void;
+              };
+              env.log('error', 'update threw: Error: probe\n    at update (/entry.ts:3:12)');
+              const error = new Error('probe');
+              error.stack = 'Error: probe\n    at init (/entry.ts:3:12)';
+              throw error;
+            },
+          },
+        }),
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(() => {
+      sandbox.init({
+        seed: 1n,
+        fixedHz: 60,
+        viewportWidth: 800,
+        viewportHeight: 600,
+        devMode: true,
+        options: undefined,
+      });
+    }).toThrow('probe');
+    expect(sandbox.dead).toBe(true);
+    await vi.waitFor(() => {
+      expect(sandbox.error?.stack).toContain('src/game.ts:7:5');
+    });
+    expect(
+      lines.some((line) => line.includes('update threw:') && line.includes('src/game.ts:7:5')),
+    ).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+// These tests assert the documented contract, not the current implementation.
+describe('sandbox public promises', () => {
+  it.each(['init', 'snapshot', 'restore'] as const)(
+    'does not re-enter a poisoned guest through %s',
+    async (method) => {
+      const { host } = makeHost();
+      const guest = {
+        init: vi.fn(),
+        tick: vi.fn(() => {
+          throw new Error('guest trap');
+        }),
+        snapshot: vi.fn(() => new Uint8Array()),
+        restore: vi.fn(),
+        shutdown: vi.fn(),
+      };
+      const sandbox = await createSandbox({
+        mode: 'wasm',
+        host,
+        memoryLimitBytes: null,
+        getCoreModule: () => Promise.reject(new Error('unused')),
+        instantiate: () => Promise.resolve({ 'gameable:engine/game@0.2.0': guest }),
+      });
+      const config = { seed: 1n, fixedHz: 60, viewportWidth: 1, viewportHeight: 1, devMode: true };
+      sandbox.init(config);
+      const saved = sandbox.snapshot();
+      const input = createInputEncoder(1).encode({
+        frame: 0,
+        dt: 1 / 60,
+        elapsed: 0,
+        inputState: snapshot(),
+        bodies: new Float32Array(),
+        bodyCount: 0,
+      });
+      sandbox.tick(input);
+      expect(sandbox.dead).toBe(true);
+      const before = guest[method].mock.calls.length;
+      try {
+        if (method === 'init') sandbox.init(config);
+        else if (method === 'snapshot') sandbox.snapshot();
+        else sandbox.restore(saved);
+      } catch {
+        /* Refusing the call is allowed; entering the guest is not. */
+      }
+      expect(guest[method].mock.calls).toHaveLength(before);
+    },
+  );
+
+  it.fails('requires raw core bytes while the default memory cap applies', async () => {
+    const { host } = makeHost();
+    // engine promise broken: the default 512 MiB cap accepts a compiled-only loader.
+    await expect(
+      createSandbox({
+        mode: 'wasm',
+        host,
+        getCoreModule: () => Promise.reject(new Error('unused')),
+        instantiate: () =>
+          Promise.resolve({
+            'gameable:engine/game@0.2.0': {
+              init() {},
+              tick() {
+                throw new Error('unused');
+              },
+              shutdown() {},
+              snapshot: () => new Uint8Array(),
+              restore() {},
+            },
+          }),
+      }),
+    ).rejects.toThrow(/getCoreBytes/);
+  });
+});
+
+it('loads a guestModuleUrl dynamically and asks for relative core paths', async () => {
+  const { host } = makeHost();
+  const module = await WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]));
+  const core = vi.fn(() => Promise.resolve(module));
+  const source = `export async function instantiate(getCore) {
+    await getCore('game.core.wasm');
+    return { 'gameable:engine/game@0.2.0': {
+      init() {}, tick() {}, shutdown() {},
+      snapshot() { return new Uint8Array([7]); }, restore() {}
+    } };
+  }`;
+  const url = new URL(`data:text/javascript,${encodeURIComponent(source)}`);
+  const sandbox = await createSandbox({
+    mode: 'wasm',
+    host,
+    guestModuleUrl: url,
+    getCoreModule: core,
+    memoryLimitBytes: null,
+  });
+  expect(sandbox.mode).toBe('wasm');
+  expect(core).toHaveBeenCalledExactlyOnceWith('game.core.wasm');
+  expect(sandbox.snapshot()).toEqual(new Uint8Array([7]));
+  sandbox.shutdown();
+});
+
+it('snapshots and restores a direct guest state from the same build', () => {
+  const { host } = makeHost();
+  const sandbox = createDirectSandbox({ mode: 'direct', host, game });
+  const config = { seed: 1n, fixedHz: 60, viewportWidth: 1, viewportHeight: 1, devMode: true };
+  sandbox.init(config);
+  const encode = createInputEncoder(1);
+  const args = {
+    frame: 0,
+    dt: 1 / 60,
+    elapsed: 0,
+    inputState: snapshot(),
+    bodies: new Float32Array(),
+    bodyCount: 0,
+  };
+  sandbox.tick(encode.encode(args));
+  const saved = sandbox.snapshot();
+  sandbox.tick(encode.encode({ ...args, frame: 30, elapsed: 0.5 }));
+  sandbox.restore(saved);
+  expect(sandbox.snapshot()).toEqual(saved);
+  expect(sandbox.dead).toBe(false);
+  sandbox.shutdown();
+});
+
+it('automatically rounds direct tick input to the f32 ABI', () => {
+  const { host } = makeHost();
+  const sandbox = createDirectSandbox({
+    mode: 'direct',
+    host,
+    game: defineGame({ systems: [(ctx) => ctx.hud.set({ dt: ctx.dt })] }),
+  });
+  sandbox.init({ seed: 1n, fixedHz: 60, viewportWidth: 1, viewportHeight: 1, devMode: true });
+  const input = createInputEncoder(1).encode({
+    frame: 0,
+    dt: 0.1,
+    elapsed: 0.2,
+    inputState: snapshot(),
+    bodies: new Float32Array(),
+    bodyCount: 0,
+  });
+  expect(sandbox.tick(input).hud).toBe(JSON.stringify({ dt: Math.fround(0.1) }));
+  sandbox.shutdown();
+});
+
+it('defaults WASI clocks and decodes default stderr as UTF-8', () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const now = vi.spyOn(performance, 'now').mockReturnValue(2.5);
+  try {
+    const wasi = minimalWasi();
+    const monotonic = wasi['wasi:clocks/monotonic-clock'] as { now(): bigint };
+    expect(monotonic.now()).toBe(2500000n);
+    const factory = wasi['wasi:cli/stderr'] as { getStderr(): { write(bytes: Uint8Array): void } };
+    factory.getStderr().write(new TextEncoder().encode('échec\n'));
+    expect(error).toHaveBeenCalledExactlyOnceWith('[guest stderr] échec');
+    const wall = wasi['wasi:clocks/wall-clock'] as {
+      now(): { seconds: bigint; nanoseconds: number };
+    };
+    expect(wall.now().seconds).toBeGreaterThan(0n);
+  } finally {
+    error.mockRestore();
+    now.mockRestore();
+  }
 });

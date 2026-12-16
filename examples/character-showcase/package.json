@@ -15,7 +15,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "gameable": "*"
+    "gameable": "*",
+    "jolt-physics": "1.1.0"
   },
   "devDependencies": {
     "vite": "8.3.0"

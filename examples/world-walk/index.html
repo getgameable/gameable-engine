@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gameable Engine — Walk in a made world</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Gameable tokens — see STYLE.md. */
+      :root {
+        --canvas: #141519;
+        --s1: #1c1d22;
+        --s2: #24252b;
+        --border: #2e2f36;
+        --text: #f2f2f4;
+        --muted: #9a9ba3;
+        --dim: #5f6069;
+        --mint: #74ecc6;
+        --onmint: #0e1f1a;
+        --pink: #ff7ab8;
+        --mint-tint: rgba(116, 236, 198, 0.12);
+        --glass: rgba(28, 29, 34, 0.6);
+        --float: 0 30px 80px rgba(0, 0, 0, 0.55);
+        --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--canvas);
+        color: var(--text);
+        font: 500 14px/1.5 var(--font);
+        -webkit-font-smoothing: antialiased;
+        touch-action: none;
+      }
+      #canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 3px;
+      }
+      /* Overlays let a drag through to the view; each control takes its own touches. */
+      .overlay {
+        position: fixed;
+        z-index: 20;
+        pointer-events: none;
+      }
+      .overlay > * {
+        pointer-events: auto;
+      }
+      .gm-card {
+        background: var(--s1);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .gm-card.glass {
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+      .gm-chip {
+        background: transparent;
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        padding: 7px 12px;
+        font-weight: 700;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .gm-chip:hover {
+        border-color: #3a3b44;
+      }
+      .gm-chip.on {
+        background: var(--mint);
+        border-color: var(--mint);
+        color: var(--onmint);
+      }
+      .gm-input {
+        background: rgba(20, 21, 25, 0.6);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 9px 12px;
+        font-weight: 600;
+        font-size: 13px;
+        max-width: 100%;
+      }
+      .gm-input:focus {
+        border-color: #3a3b44;
+        outline: none;
+      }
+      .gm-bar {
+        height: 4px;
+        border-radius: 2px;
+        background: var(--border);
+        overflow: hidden;
+      }
+      .gm-bar > i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--mint);
+        box-shadow: 0 0 12px rgba(116, 236, 198, 0.6);
+        transition: width 0.4s linear;
+      }
+      .gm-error {
+        color: var(--pink);
+        font-size: 12px;
+        line-height: 1.45;
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+      .caps {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      #about {
+        left: 28px;
+        top: 28px;
+        width: min(330px, calc(100vw - 56px));
+      }
+      #about h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.035em;
+        line-height: 1.2;
+      }
+      #about .rows {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      #about .rows span:nth-child(odd) {
+        color: var(--muted);
+      }
+      #controls {
+        right: 28px;
+        top: 28px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 10px;
+      }
+      #controls .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      #controls .gm-chip {
+        white-space: nowrap;
+      }
+      /* The control's short name is for a phone's row. */
+      #points .short {
+        display: none;
+      }
+      #legend {
+        display: flex;
+        gap: 8px;
+      }
+      #legend span {
+        white-space: nowrap;
+        border-radius: 999px;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        border: 1.5px solid var(--border);
+        background: var(--glass);
+        color: var(--muted);
+      }
+      #legend span.loose {
+        background: var(--mint);
+        border-color: var(--mint);
+        color: var(--onmint);
+      }
+      #loading {
+        left: 50%;
+        bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        width: min(360px, calc(100vw - 56px));
+      }
+      #hint {
+        left: 0;
+        right: 0;
+        bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+        text-align: center;
+        font-weight: 600;
+        font-size: 12px;
+        color: var(--muted);
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      /* A world with no place is white all round: the controls and the card take a solid
+         ground, and the hint is written dark. */
+      .plain-world #names,
+      .plain-world #ride,
+      .plain-world #back,
+      .plain-world #worlds,
+      .plain-world .gm-card.glass {
+        background: var(--s1);
+      }
+      .plain-world #names.on,
+      .plain-world #ride.on {
+        background: var(--mint);
+      }
+      /* Nothing to ride within reach: the control is there, quieter. */
+      #ride:disabled {
+        opacity: 0.55;
+      }
+      .plain-world #hint {
+        color: var(--dim);
+        text-shadow: none;
+      }
+      /* A phone: the controls in one row across the top, the card under them. */
+      @media (max-width: 760px) {
+        #controls {
+          right: 12px;
+          left: 12px;
+          top: 12px;
+          align-items: stretch;
+          gap: 8px;
+        }
+        #controls .row {
+          justify-content: space-between;
+        }
+        #worlds {
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+        #names,
+        #points,
+        #back {
+          flex: 0 0 auto;
+          background: var(--glass);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+        }
+        #names.on,
+        #points.on {
+          background: var(--mint);
+        }
+        #points .long {
+          display: none;
+        }
+        #points .short {
+          display: inline;
+        }
+        #legend {
+          justify-content: flex-end;
+        }
+        #about {
+          left: 12px;
+          top: 100px;
+          width: min(240px, calc(100vw - 24px));
+          padding: 10px 12px;
+          gap: 4px;
+        }
+        #about h1 {
+          font-size: 16px;
+        }
+        #about .note,
+        #about .caps {
+          display: none;
+        }
+        #about .rows {
+          font-size: 12px;
+        }
+        #hint {
+          bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+          padding: 0 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+
+    <div id="about" class="overlay gm-card glass" hidden>
+      <div id="kind" class="caps">A made world</div>
+      <h1 id="name"></h1>
+      <div id="blurb" class="note"></div>
+      <div class="rows">
+        <span>Things</span><span id="count"></span> <span>Near you</span><span id="near"></span>
+        <span>Knocked</span><span id="knocked"></span>
+      </div>
+    </div>
+
+    <div id="controls" class="overlay">
+      <div class="row">
+        <select id="worlds" class="gm-input" aria-label="World" hidden></select>
+        <button id="names" class="gm-chip" type="button" aria-pressed="false">Names</button>
+        <button
+          id="points"
+          class="gm-chip"
+          type="button"
+          aria-pressed="false"
+          aria-label="Things as points"
+          hidden
+        >
+          <span class="long">Things as points</span><span class="short">Points</span>
+        </button>
+        <button id="ride" class="gm-chip" type="button" aria-pressed="false" hidden>Ride</button>
+        <button id="back" class="gm-chip" type="button">Put things back</button>
+      </div>
+      <div id="legend" hidden><span class="loose">Loose</span><span>Part of the place</span></div>
+    </div>
+
+    <div id="loading" class="overlay gm-card">
+      <div id="loading-words" class="note">Opening the world</div>
+      <div class="gm-bar"><i id="loading-bar"></i></div>
+      <div id="error" class="gm-error" hidden></div>
+    </div>
+
+    <div id="hint" class="overlay" hidden></div>
+    <!-- The "Made with Gameable" badge is the engine's own (createBadge, in src/main.ts). -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

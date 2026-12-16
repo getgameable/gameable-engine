@@ -1,0 +1,396 @@
+{
+ "character": "Saskia",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.saskia.shit",
+   "text": "Shit.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.samples",
+   "text": "I've been in since nine. I just nipped out to the car for samples.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.admit",
+   "text": "Fine. I'm late. Want me to bring your sample box in from your car?",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.front",
+   "text": "Late? I came in the front ages ago. I'm only out here for the air.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.front_admit",
+   "text": "Traffic. I'm sorry. It won't happen again.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.front_lie",
+   "text": "I was in earlier. I just popped out to the car.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.suit",
+   "text": "Meg. Is that a new suit? It's very... navy.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.grey",
+   "text": "Jimmy, Nigel says your black looks a bit grey.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.check_samples",
+   "text": "Getting samples from the car. For the counter.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.check_betsy",
+   "text": "Helping Betsy. Her sample box.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.check_front",
+   "text": "I came in the front. Ages ago.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.saskia.check_admit",
+   "text": "Okay. I was late. Traffic.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.saskia.hello",
+   "text": "Spectrum Graphic Supply, Saskia speaking.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.banners",
+   "text": "The banners. Right. They're late. Yes, I can hear that you're upset.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.number",
+   "text": "And the proof has the wrong phone number on it. Corrected proof by three. Got it.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.deal",
+   "text": "Granny. Could you tell him I'm in a meeting? I'll sort your message slips.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.meeting",
+   "text": "Meeting. Please say meeting.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.nigel",
+   "text": "Put him through to Nigel. Nigel loves phones.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.brief",
+   "text": "Nigel. The banners man. Late order, wrong number on the proof. Check dispatch, call him back. Promise nothing.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.confirm",
+   "text": "Corrected proof by three, and I'll ring you back with the delivery date. Promise.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.today",
+   "text": "Today. They'll be with you today. Bye now.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.dispatch",
+   "text": "Banners. Spectrum order four four one. Ships Friday. Of course it does.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.callback",
+   "text": "It's Saskia from Spectrum. Your banners ship Friday, first thing.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.sorry",
+   "text": "And I'm sorry about 'today'. That was a mistake. Ours.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.proof_soon",
+   "text": "And the corrected proof comes to you this afternoon.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.jimmy",
+   "text": "Jimmy. The banners proof. Wrong phone number. The customer wants a fix by three.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.binders",
+   "text": "Nigel. Sorry about the binders. Let me help.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.box",
+   "text": "One sample box. Heavier than my whole career.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.log_admit",
+   "text": "Fine. I came in the back. Late.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.log_blame",
+   "text": "Granny's pen runs fast.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.saskia.out",
+   "text": "I can get out. I will get out. Watch me.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s3.saskia.boundary",
+   "text": "Nigel. You're sweet. But I'm not looking. Not with you, not with anyone here.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.friends",
+   "text": "Lunch friends. Yes.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.mm",
+   "text": "Mm.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.pilot",
+   "text": "I have a boyfriend. He's a pilot. Flies a lot. Very tall.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.gav",
+   "text": "Gav.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.loud",
+   "text": "Nigel, the whole kitchen can hear you asking me out. Including the microwave.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.no_van",
+   "text": "There is no man with a van. Go on about 1998.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.work",
+   "text": "Speaking of disputes. Anything happening this afternoon? With Meg?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.fake",
+   "text": "Oh, that's my phone. Work. Sorry. Very urgent.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.engage",
+   "text": "Okay. Show me. Why does the leg matter?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.agree",
+   "text": "Yeah. Totally. Awful R.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.left",
+   "text": "The... left?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.boss_font",
+   "text": "You know Boss Man picked that font. Personally.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.ask_betsy",
+   "text": "Betsy. If anyone asks, I'm with a customer.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.ask_nigel",
+   "text": "Nigel. If Meg asks, I'm at the post office with the banner tubes.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.saskia.work_call",
+   "text": "Work call. A customer.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s4.saskia.yay",
+   "text": "Envelopes. Wow. Love that for us.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.meg",
+   "text": "Meg's been dying to talk about envelopes.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.sharp",
+   "text": "They're envelopes. Nobody is excited. Not even the envelopes.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.need",
+   "text": "I need five minutes. Bathroom. Now.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.smoke",
+   "text": "Just a little one. Window open. Totally invisible.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.breathe",
+   "text": "In. Out. Don't think about envelopes.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.work",
+   "text": "No. Proof. Then freedom.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.wave",
+   "text": "Out you go. Fly free.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.spray",
+   "text": "Ocean Breeze. No ocean has ever smelled like this.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.saskia.well",
+   "text": "Jimmy. That black is so deep. It's like a well. A friendly well.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s5.saskia.mediate",
+   "text": "Let's look at what he actually asked for. On paper.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.saskia.favor",
+   "text": "Jimmy. Lunch. The R. You said ten minutes.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.saskia.gold",
+   "text": "Gold logo. Bigger. Boss Man's call.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.saskia.callback",
+   "text": "It's Saskia from Spectrum. Proof's approved, and your banners ship Friday. Sorry for the muddle.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s6.saskia.bag",
+   "text": "Bag. Keys. Dignity. Two out of three.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.ask_nigel",
+   "text": "Nigel. At four, could you ask Meg a real supply question? A long one.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.ask_betsy",
+   "text": "Betsy. Your favour. Could Boss Man have a customer emergency at four?",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.ask_meg",
+   "text": "Meg. The proof's approved. The callback's done. Can I go at four? I'll do the envelopes tomorrow.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.count",
+   "text": "One. Two. Feelings. Three.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.tomorrow",
+   "text": "First thing tomorrow. With twice the feeling.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.paper",
+   "text": "Stockroom. Paper. For the printer.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.leaving",
+   "text": "Leaving. Early. I'm sorry.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.gate_proof",
+   "text": "The proof. If I walk out without it, I won't have a job to skip.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.gate_callback",
+   "text": "The callback. He'll ring Meg. Meg will ring me. At the concert.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.saskia.gate_both",
+   "text": "No proof, no callback. Walking out now is just being fired slowly.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "c.saskia.proof",
+   "text": "The proof's approved. The customer's happy. Read his message.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.saskia.betsy",
+   "text": "Ask Betsy. She'll tell you where I was.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.saskia.granny",
+   "text": "Granny. Read them the afternoon.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "c.saskia.sorry",
+   "text": "I'm sorry. Really.",
+   "scene": "Warning or confrontation (any time)"
+  },
+  {
+   "id": "end.saskia.drive",
+   "text": "Drive. Drive, drive, drive.",
+   "scene": "Endings"
+  },
+  {
+   "id": "end.saskia.this",
+   "text": "Okay. This. This is the job.",
+   "scene": "Endings"
+  }
+ ]
+}

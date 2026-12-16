@@ -28,6 +28,7 @@ function namespace(marker: number): GuestNamespace {
 function load(root: Record<string, unknown>): ReturnType<typeof createSandbox> {
   return createSandbox({
     mode: 'wasm',
+    getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
     getCoreModule: () => Promise.reject(new Error('unused')),
     host: createMockHost(),
     instantiate: (() => Promise.resolve(root)) as unknown as Instantiate,
@@ -50,7 +51,9 @@ describe('the guest WIT version check', () => {
   });
 
   it('refuses a module with only the bare `game` (no version to check), or with neither', async () => {
-    await expect(load({ game: namespace(3) })).rejects.toThrow(/exports no gameable:engine\/game@0\.2\.0/);
+    await expect(load({ game: namespace(3) })).rejects.toThrow(
+      /exports no gameable:engine\/game@0\.2\.0/,
+    );
     await expect(load({})).rejects.toThrow(/exports no gameable:engine\/game@0\.2\.0/);
   });
 });

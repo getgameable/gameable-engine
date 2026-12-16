@@ -1,0 +1,37 @@
+{
+  "name": "@gameable/bundle",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Portable immutable game bundle contract and integrity validation.",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "gameable-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./node": {
+      "gameable-source": "./src/node.ts",
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "peerDependencies": {
+    "@gameable/core": "^0.2.0"
+  },
+  "devDependencies": {
+    "@gameable/core": "0.2.0"
+  }
+}

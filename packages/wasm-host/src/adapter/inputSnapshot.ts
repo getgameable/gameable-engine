@@ -87,6 +87,7 @@ export function aliasInputState(state: PlayerInput, snapshot: InputSnapshot): vo
   snapshot.down = state.keys.down;
   snapshot.pressed = state.keys.pressed;
   snapshot.released = state.keys.released;
+  snapshot.control = state.control;
   snapshot.mods = state.mods;
   snapshot.mouse = state.mouse;
   snapshot.gamepads = state.gamepads;

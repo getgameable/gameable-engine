@@ -52,4 +52,3 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   out[5u * stride + idx] = dir.z;
 }
 
-// Ported from aos-threejs-poc/src/ogs/inference/wgsl/plucker.wgsl @ cdd63b10

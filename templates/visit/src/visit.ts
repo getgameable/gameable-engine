@@ -15,7 +15,7 @@
  * | `character` | `character`             | The character package's `character.json` (or a folder name) |
  * | `level`     | `level`                 | A lighter package's `character.json`: phones load it alone, |
  * |             |                         | computers first, the full one taking over once it is drawn |
- * | —           | `packages.full.bytes`   | Each package's size, for the progress bar (files that come  |
+ * | —           | `packages.full.bytes`   | Each package's size, for the wait's ring (files that come   |
  * |             | `packages.level.bytes`  | compressed carry no usable length of their own)             |
  * | `talk`      | `talk`                  | The conversation relay's base address                       |
  * | `id`        | `id`                    | The name the relay knows the character by                   |
@@ -30,16 +30,24 @@
  * | `placeBase` | `setting.base`          | `scale,floor,flip`: file units to metres, as the place came |
  * | `placeAt`   | `setting.placement`     | `scale,height,turn,x,z`: where the owner put the place      |
  * | `placeColorSpace` | `setting.colorSpace` | `srgb` (default: the studio's places) or `linear`     |
+ * | `world`     | `world`                 | A made world instead of a place: its `world.json` or folder |
  * | `lite`      | —                       | `1` forces the phone load, `0` refuses it                   |
  * | `thing`     | `thing.splat`           | A thing to show instead of a character (see VisitThing)     |
  * | `thingSize` | `thing.sizeM`           | Its longest side, metres (`thing.heightM`: its height)      |
  * | —           | `badge`                 | The page's credit: `{show, href, text}` (see VisitBadge)    |
+ * | —           | `inputs.camera`, `figure`, `pose` | Camera choices, figure, saved view (`camera.ts`) |
+ * | —           | `life`                  | The studio's Life setting (`companion/life_setting.py`):    |
+ * |             |                         | how alive, how it looks at the visitor; the engine reads it |
  * | `visit`     | —                       | The address of the JSON document itself                     |
  *
  * Every address must be on this page's own origin; anything else is ignored.
  * With no `character` the page shows the engine's sample character; with no
  * `place` it shows the white world. Pure: tested in node.
  */
+
+import { readPageCamera, type PageCamera } from './camera';
+import { readGround, type VisitGround } from './ground';
+import { lookupAnswer } from './lookup';
 
 /** What visitors get. */
 export type VisitMode = 'chat' | 'hangout' | 'show';
@@ -109,27 +117,57 @@ export interface VisitBadge {
 }
 
 /** Everything the page needs, resolved to absolute same-origin addresses. */
-export interface VisitConfig {
+export interface VisitConfig extends PageCamera {
   /** The character package, or null for the engine's sample character. */
   character: string | null;
   /** The phone package, or null. */
   level: string | null;
+  /** The lighter levels by name (`"512"`, `"256"`, `"128"`), each its `character.json`; `{}` when none (`levels.ts`). */
+  levels: Record<string, string>;
+  /** The lookup's address (`?visit=`), read again when a view is entered (the levels arrive later); or null. */
+  lookup: string | null;
   talk: string;
   id: string;
   name: string;
   greeting: string;
   mode: VisitMode;
   view: StartView;
-  /** The place, or null for the white world. */
+  /** The place, or null for the studio's plain stage (`ground`). */
   setting: VisitSetting | null;
+  /**
+   * The studio's stage when there is no place, as the publish hands it: the canvas colour or a single-colour Setting,
+   * and its floor grid; null when the lookup names none.
+   */
+  ground: VisitGround | null;
+  /**
+   * A made world (a world package, `docs/concepts/worlds.md`) instead of a bare place: the
+   * address of its `world.json` or of its folder, or null. It wins over `setting`.
+   */
+  world: string | null;
   /** `?lite=`: true forces the phone load, false refuses it, null decides by the device. */
   lite: boolean | null;
+  /**
+   * `?chat=0`: the page offers no talk: no talk button, no keyboard button, no greeting line, and no conversation is
+   * ever opened (a card on another site whose owner turned talking off). True for every other address.
+   */
+  chat: boolean;
   /** Each package's size in bytes as the lookup gives it, or null when it does not. */
   sizes: { character: number | null; level: number | null };
+  /**
+   * The first part of each package's points (the lookup's `packages.<full|level>.first`: every point without its
+   * highlights, in a file of their own: drawn still the moment it is in, the character's first copy), by the package's `character.json`
+   * address; `{}` when the lookup names none.
+   */
+  firstPoints: Record<string, { src: string; sha256: string; count: number }>;
   /** A thing to show instead of a character, or null. */
   thing: VisitThing | null;
   /** The page's credit from the lookup, or null (a lookup without one: the page's own chip stays). */
   badge: VisitBadge | null;
+  /**
+   * The studio's Life setting for the character, as the lookup carries it (`life`: on, level, variation, follow,
+   * lookUp, blink...; the engine's `readLifeSetting` reads it), or null: the package's own, else the defaults.
+   */
+  life: Record<string, unknown> | null;
 }
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -162,11 +200,66 @@ function sameOrigin(value: unknown, page: URL): string | null {
   }
 }
 
+/**
+ * The first part of each package's points, by its `character.json` address: same-origin, a SHA-256 and a count, or
+ * left out.
+ *
+ * @param packages The lookup's `packages`.
+ * @param page The page's address.
+ * @param base Vite's BASE_URL.
+ * @returns The first parts named.
+ */
+function readFirstPoints(
+  packages: Record<string, unknown>,
+  page: URL,
+  base: string,
+): Record<string, { src: string; sha256: string; count: number }> {
+  const out: Record<string, { src: string; sha256: string; count: number }> = {};
+  for (const key of ['full', 'level']) {
+    const entry = packages[key];
+    if (entry === null || typeof entry !== 'object') continue;
+    const { character, first } = entry as { character?: unknown; first?: unknown };
+    const at = packageAddress(character, page, base);
+    if (at === null || first === null || typeof first !== 'object') continue;
+    const f = first as { src?: unknown; sha256?: unknown; count?: unknown };
+    const src = sameOrigin(f.src, page);
+    if (
+      src !== null &&
+      typeof f.sha256 === 'string' &&
+      /^[0-9a-f]{64}$/.test(f.sha256) &&
+      typeof f.count === 'number' &&
+      Number.isSafeInteger(f.count) &&
+      f.count > 0
+    )
+      out[at] = { src, sha256: f.sha256, count: f.count };
+  }
+  return out;
+}
+
 /** A package address: a folder name under public/characters/, or a same-origin URL. */
 function packageAddress(value: unknown, page: URL, base: string): string | null {
   if (typeof value === 'string' && FOLDER.test(value))
     return new URL(`${base}characters/${value}/character.json`, page).href;
   return sameOrigin(value, page);
+}
+
+/**
+ * The lookup's `levels`, same-origin, by name; anything else gives `{}` (the page then reads `level`).
+ *
+ * @param value The lookup's `levels` field.
+ * @param page The page's address.
+ * @param base Vite's BASE_URL.
+ * @returns The levels that may be fetched now.
+ */
+export function readLevels(value: unknown, page: URL, base: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (value === null || typeof value !== 'object') return out;
+  for (const [name, address] of Object.entries(value as Record<string, unknown>)) {
+    if (!/^\d{2,4}$/.test(name)) continue;
+    const href = packageAddress(address, page, base);
+    if (href !== null) out[name] = href;
+  }
+  return out;
 }
 
 /** A finite number within limits, or the fallback. */
@@ -204,7 +297,7 @@ export function readBadge(value: unknown): VisitBadge | null {
   } catch {
     return null;
   }
-  return { show: b.show !== false, href, text: text(b.text, 80) || 'I made this with Gameable' };
+  return { show: b.show !== false, href, text: text(b.text, 80) || 'Made with Gameable' };
 }
 
 /**
@@ -308,6 +401,8 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
   return {
     character: packageAddress(pick('character', d.character), page, base),
     level: packageAddress(pick('level', d.level), page, base),
+    levels: readLevels(d.levels, page, base),
+    lookup: sameOrigin(q.get('visit'), page),
     talk,
     id: ID.test(id) ? id : 'greeter',
     name: text(pick('name', d.name), 64) || 'Your character',
@@ -326,8 +421,12 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
             base: readBase(pick('placeBase', s.base)),
             placement: readPlacement(pick('placeAt', s.placement)),
           },
+    ground: readGround(d),
+    world: sameOrigin(pick('world', d.world), page),
     lite: liteParam === '1' ? true : liteParam === '0' ? false : null,
+    chat: q.get('chat') !== '0',
     sizes: { character: size(packages.full), level: size(packages.level) },
+    firstPoints: readFirstPoints(packages, page, base),
     thing:
       thingSplat === null
         ? null
@@ -341,6 +440,11 @@ export function readVisit(href: string, base = '/', doc: unknown = null): VisitC
                 : num(th.heightM, 1, 0.01, 200),
           },
     badge: readBadge(d.badge),
+    ...readPageCamera(d),
+    life:
+      d.life !== null && typeof d.life === 'object' && !Array.isArray(d.life)
+        ? (d.life as Record<string, unknown>)
+        : null,
   };
 }
 
@@ -382,7 +486,7 @@ export async function loadVisit(
   const address = sameOrigin(page.searchParams.get('visit'), page);
   if (address === null) return { config: readVisit(href, base), error: null };
   try {
-    const response = await fetch(address, { credentials: 'same-origin' });
+    const response = await lookupAnswer(address);
     if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
     return { config: readVisit(href, base, await response.json()), error: null };
   } catch (error) {
@@ -420,17 +524,20 @@ export function placeTransform(setting: Pick<VisitSetting, 'base' | 'placement'>
 }
 
 /**
- * Should this device take the phone load? A phone-sized touch screen or a
- * small-memory device does, unless `?lite=` says otherwise.
+ * Should this device take the phone load? A phone-sized touch screen, a small-memory device
+ * or a browser without WebGPU (its fallback skin sorts on the processor) does, unless
+ * `?lite=` says otherwise.
  *
  * @param forced The `?lite=` answer, or null.
- * @param device What the browser says about itself.
+ * @param device What the browser says about itself; `webgpu` false when it has no WebGPU.
  * @returns True for the phone load.
  */
 export function wantsLite(
   forced: boolean | null,
-  device: { coarse: boolean; shortSide: number; memoryGb: number },
+  device: { coarse: boolean; shortSide: number; memoryGb: number; webgpu?: boolean },
 ): boolean {
   if (forced !== null) return forced;
-  return (device.coarse && device.shortSide < 900) || device.memoryGb <= 4;
+  return (
+    (device.coarse && device.shortSide < 900) || device.memoryGb <= 4 || device.webgpu === false
+  );
 }

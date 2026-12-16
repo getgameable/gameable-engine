@@ -34,7 +34,17 @@ export class HeadlessEngine extends EngineBase implements HeadlessEngineApi {
     modules: readonly EngineModule[],
   ): Promise<HeadlessEngine> {
     const engine = new HeadlessEngine(parts);
-    await engine.boot(modules);
+    try {
+      await engine.boot(modules);
+    } catch (error) {
+      // Release the modules whose init already ran; the boot error stays the one the caller sees.
+      try {
+        await engine.dispose();
+      } catch {
+        // The boot error is the one the caller needs; a cleanup failure must not replace it.
+      }
+      throw error;
+    }
     return engine;
   }
 

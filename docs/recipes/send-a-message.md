@@ -115,4 +115,4 @@ Play Solo is a room of one, with its authority in the page.
 
 - [Add a lobby](./add-a-lobby.md): a message that changes what the room does
 - [Multiplayer](../concepts/multiplayer.md#messages): the message rules in full
-- `templates/mystery/src/messages.ts`: `ready`, `start`, `vote` and `chat` in a real game
+- `templates/race/src/messages.ts`: the race kit's `race-solo` and `race-freeze` messages

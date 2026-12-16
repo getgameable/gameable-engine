@@ -12,6 +12,7 @@
  * | 9      | 3 x f32  | position, metres               |
  * | 21     | 3 x f32  | velocity, metres per second    |
  * | 33     | u8       | `PlayerRowFlag` bits           |
+ * | 34     | u16      | camera reset generation       |
  *
  * Positions are exact `f32`, not millimetres: a predicting client compares
  * them with its own body to 2 cm and replays from them, so rounding would
@@ -28,6 +29,7 @@ export class PlayerTrailer extends FrameCodec {
   readonly row: PlayerRow = {
     entity: 0,
     seq: 0,
+    spawn: 0,
     position: new Float32Array(3),
     velocity: new Float32Array(3),
     flags: 0,
@@ -50,6 +52,7 @@ export class PlayerTrailer extends FrameCodec {
       out.setFloat32(at + 21 + i * 4, finiteOr0(v[i]), true);
     }
     out.setUint8(at + 33, source.flags & PLAYER_ROW_FLAG_MASK);
+    out.setUint16(at + 34, source.spawn ?? 0, true);
   }
 
   /**
@@ -81,6 +84,7 @@ export class PlayerTrailer extends FrameCodec {
       row.velocity[i] = this.f32(bytes, at + 21 + i * 4);
     }
     row.flags = this.u8(bytes, at + 33);
+    row.spawn = this.u16(bytes, at + 34);
     return row;
   }
 }

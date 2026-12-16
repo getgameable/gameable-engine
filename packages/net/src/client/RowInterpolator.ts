@@ -72,6 +72,34 @@ export class RowInterpolator {
   }
 
   /**
+   * An entity a fresh welcome kept (same id, asset and character): it blends
+   * from the welcome's pose, and is drawn there at once, snapped. The room
+   * sends rows only for what moves after a welcome, so for an entity standing
+   * still (a racer who finished while the page was hidden) the welcome is the
+   * only word the page gets of where it is.
+   *
+   * @param adapter Where the pose goes.
+   * @param entity The entity.
+   * @param pose Position, rotation and scale, 10 numbers.
+   * @param visible The welcome shows it: a `VISIBLE` row sent while the page was away was dropped with the rest.
+   */
+  place(
+    adapter: ClientLoopAdapter,
+    entity: number,
+    pose: ArrayLike<number>,
+    visible: boolean,
+  ): void {
+    this.spawn(entity, pose);
+    for (let i = 0; i < 3; i += 1) this.position[i] = pose[i];
+    for (let i = 0; i < 4; i += 1) this.rotation[i] = pose[3 + i];
+    for (let i = 0; i < 3; i += 1) this.scale[i] = pose[7 + i];
+    let flags =
+      (entity === this.own ? ALL_LANES & ~RowFlag.POSITION : ALL_LANES) | RowFlag.TELEPORT;
+    if (visible) flags |= RowFlag.VISIBLE;
+    adapter.setTransformFromHost(entity, flags, this.position, this.rotation, this.scale);
+  }
+
+  /**
    * One decoded row.
    *
    * @param entity The entity.

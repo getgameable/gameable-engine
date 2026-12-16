@@ -1,0 +1,253 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [0, 0.922, 0],
+      "tags": ["arena"]
+    },
+    {
+      "name": "startFloor",
+      "class": "MeshActor",
+      "position": [2, -0.4, 0],
+      "tags": ["arena"],
+      "props": {
+        "scale": [12, 0.8, 3.0],
+        "collision": "block",
+        "halfExtents": [6, 0.4, 1.5],
+        "asset": "cube-dark",
+        "tint": [0.017641954488384078, 0.018500220128379697, 0.024157632448504756]
+      }
+    },
+    {
+      "name": "middleFloor",
+      "class": "MeshActor",
+      "position": [14.5, -0.4, 0],
+      "tags": ["arena"],
+      "props": {
+        "scale": [7.0, 0.8, 3.0],
+        "collision": "block",
+        "halfExtents": [3.5, 0.4, 1.5],
+        "asset": "cube-dark",
+        "tint": [0.017641954488384078, 0.018500220128379697, 0.024157632448504756]
+      }
+    },
+    {
+      "name": "endFloor",
+      "class": "MeshActor",
+      "position": [31.5, -0.4, 0],
+      "tags": ["arena"],
+      "props": {
+        "scale": [19.0, 0.8, 3.0],
+        "collision": "block",
+        "halfExtents": [9.5, 0.4, 1.5],
+        "asset": "cube-dark",
+        "tint": [0.017641954488384078, 0.018500220128379697, 0.024157632448504756]
+      }
+    },
+    {
+      "name": "softStep",
+      "class": "SoftPlatform",
+      "position": [4, 1.6, 0],
+      "tags": ["arena"],
+      "props": {
+        "asset": "cube-white",
+        "scale": [4, 0.3, 2],
+        "tint": [1, 1, 1]
+      }
+    },
+    {
+      "name": "softUpper",
+      "class": "SoftPlatform",
+      "position": [7, 3.2, 0],
+      "tags": ["arena"],
+      "props": {
+        "asset": "cube-white",
+        "scale": [4, 0.3, 2],
+        "tint": [1, 1, 1]
+      }
+    },
+    {
+      "name": "pad",
+      "class": "JumpPad",
+      "position": [15, 0.25, 0],
+      "tags": ["arena"],
+      "props": {
+        "launch": [2, 10, 0],
+        "asset": "cube-mint",
+        "scale": [2, 1, 2],
+        "tint": [0.17464740365558504, 0.83879901174074, 0.5647115057049292]
+      }
+    },
+    {
+      "name": "ferry",
+      "class": "MovingPlatform",
+      "position": [19, 0.1, 0],
+      "tags": ["arena"],
+      "props": {
+        "points": [[2, 0, 0]],
+        "seconds": 2,
+        "mode": "pingPong",
+        "asset": "cube-white"
+      },
+      "scale": [2, 0.5, 2]
+    },
+    {
+      "name": "spark0",
+      "class": "Pickup",
+      "position": [3, 0.95, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "spark1",
+      "class": "Pickup",
+      "position": [5, 2.7, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "spark2",
+      "class": "Pickup",
+      "position": [7, 4.3, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "spark3",
+      "class": "Pickup",
+      "position": [14, 0.95, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "spark4",
+      "class": "Pickup",
+      "position": [24, 0.95, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "spark5",
+      "class": "Pickup",
+      "position": [34, 0.95, 0],
+      "tags": ["arena"],
+      "props": {
+        "give": {
+          "score": 1
+        },
+        "bob": 0,
+        "spin": 90
+      }
+    },
+    {
+      "name": "guard1",
+      "class": "Sentry",
+      "position": [12, 0.922, 0],
+      "tags": ["arena"],
+      "props": {
+        "minX": 12,
+        "maxX": 16
+      }
+    },
+    {
+      "name": "guard2",
+      "class": "Sentry",
+      "position": [27, 0.922, 0],
+      "tags": ["arena"],
+      "props": {
+        "minX": 26,
+        "maxX": 30
+      }
+    },
+    {
+      "name": "checkpointLook",
+      "class": "MeshActor",
+      "position": [23, 0.05, 0],
+      "tags": ["arena"],
+      "props": {
+        "scale": [1.0, 0.1, 3.0],
+        "asset": "cube-mint",
+        "tint": [0.17464740365558504, 0.83879901174074, 0.5647115057049292]
+      }
+    },
+    {
+      "name": "lever",
+      "class": "Lever",
+      "position": [32, 1, 0],
+      "tags": ["arena"],
+      "props": {
+        "facingDegrees": 180,
+        "once": true
+      }
+    },
+    {
+      "name": "door",
+      "class": "SlidingDoor",
+      "position": [36, 2.5, 0],
+      "tags": ["arena"],
+      "props": {
+        "toggledBy": "signal",
+        "opensWhen": ["lever"],
+        "seconds": 0.8,
+        "width": 3,
+        "height": 5,
+        "thickness": 0.3,
+        "slide": "up",
+        "travel": 5
+      },
+      "yaw": 90
+    },
+    {
+      "name": "goal",
+      "class": "MeshActor",
+      "position": [40, 1, 0],
+      "tags": ["arena"],
+      "props": {
+        "scale": [0.4, 2, 2],
+        "asset": "cube-mint",
+        "tint": [0.17464740365558504, 0.83879901174074, 0.5647115057049292]
+      }
+    },
+    {
+      "name": "checkpoint",
+      "class": "CheckpointVolume",
+      "position": [23, 0.922, 0],
+      "props": {
+        "order": 1,
+        "once": true
+      }
+    }
+  ]
+}

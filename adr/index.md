@@ -24,3 +24,6 @@ rewriting one.
 - [ADR 0016 — A fixed step is always 1 / fixedHz; time scale changes how many steps a frame buys](./0016-fixed-dt-under-time-scale.md)
 - [ADR 0017 — Feature modules: a game declares what it loads](./0017-feature-modules.md)
 - [ADR 0018 — Multiplayer on an authoritative dedicated room server; the frame-output is the replication stream](./0018-authoritative-multiplayer.md)
+- [ADR 0019 — Declarative host settings in immutable game bundles](./0019-bundle-host-settings.md)
+- [ADR 0020 — Room capacity is set by CPU and memory per room, not by Jolt's heap](./0020-room-capacity-with-worker-rooms.md)
+- [ADR 0021 — 2D mode runs on Jolt locked to the XY plane, not on a second physics engine](./0021-2d-mode-jolt-plane.md)

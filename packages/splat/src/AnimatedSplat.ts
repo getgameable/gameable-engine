@@ -8,12 +8,20 @@
  * WebGPU — and a way to say "I moved things".
  *
  * On the WebGL2 fallback the sort runs on the CPU. This class reads the deformed centres back
- * with a fence (never stalling a frame), and hands them to the fork's CPU sort a frame or a
- * few late; the camera part of the sort is always current.
+ * with a fence (never stalling a frame), one splat a frame across the page, and sorts them in a
+ * worker (`fallbackSort.ts`), handing the order to the fork as its owner's (edit 29) a frame or a
+ * few late; a turn of the view past the sort's threshold sorts the last centres again. (A
+ * character skinned in the vertex stage instead, with its own order, is
+ * `createWebglSkinnedSplat`.)
+ *
+ * A streaming place (`loadSplatPlace`) is one of these too, with spherical-harmonics bands
+ * (`shDegree`), the rest points a point hook reads (`restPoints`), and the CPU copies of its
+ * buffers let go once the GPU holds them (`releaseCpuCopies`).
  */
 import { storage } from 'three/tsl';
 import { Sphere, Vector3 } from 'three/webgpu';
 import type {
+  Camera,
   Node,
   Object3D,
   StorageBufferAttribute,
@@ -22,18 +30,27 @@ import type {
 } from 'three/webgpu';
 
 import {
-  acquireSplatGPUBuffers,
+  acquireClearedSplatGPUBuffers,
+  acquireStorageGPUBuffer,
   backendKind,
   BYTES_PER_GAUSSIAN,
   clearStorageAttributeRange,
   createStorageReadback,
   getGPUDevice,
   releaseStorageAttribute,
+  releaseStorageCopies,
   splatStorageAttributes,
   type SplatGPUBuffers,
   type SplatStorageAttributes,
   type StorageReadback,
 } from './backendBuffers.js';
+import {
+  createFallbackSorter,
+  leaveReadbackTurns,
+  noteReadbackCost,
+  takeReadbackTurn,
+  type FallbackSorter,
+} from './fallbackSort.js';
 import { createSlotAllocator, type SlotAllocator, type SlotRange } from './slots.js';
 import { initCountingSortPatch } from './sortPatch.js';
 import { AnimatedGaussianSplat, padStorageCapacity } from './three-fork/AnimatedGaussianSplat.js';
@@ -43,6 +60,17 @@ export type { SplatGPUBuffers } from './backendBuffers.js';
 
 /** A centre as a plain triple, so producers need no three import. */
 export type Vec3Tuple = [number, number, number];
+
+/**
+ * The names the four storage nodes of every sink carry ({@link SplatStorageNodes}), so a
+ * producer's shader text is the same whichever sink it writes.
+ */
+export const SINK_NODE_NAMES = {
+  center: 'aosSplatCenter',
+  covarianceA: 'aosSplatCovA',
+  covarianceB: 'aosSplatCovB',
+  color: 'aosSplatColor',
+} as const;
 
 /**
  * The four gaussian buffers as writable TSL storage nodes, `storageCapacity` elements each.
@@ -120,6 +148,12 @@ export interface SplatSink {
   markGaussiansChanged(): void;
 
   /**
+   * The rest centre and group of every slot (a vec4 each), for a point hook; allocated on the first call. Optional:
+   * a sink that cannot keep them leaves it out and producers skip the rest points.
+   */
+  restPoints?(): GPUBuffer;
+
+  /**
    * Declare where the gaussians are, in the object's local space.
    *
    * The sort quantises depth into 4096 bins across this sphere, so a sphere that does not
@@ -162,13 +196,32 @@ export interface CreateAnimatedSplatOptions {
    */
   readonly colorSpace?: 'linear' | 'srgb';
   /**
-   * The gaussian kernel. `'three'` (the default) is three's: cut at 2 sigma, opacity reduced
-   * as the 2D blur grows. `'studio'` is the Gameable studio's, which exported characters were
-   * made on: cut at 2.83 sigma with the tail subtracted, and the trained opacity kept. The
-   * studio kernel is what makes a character look as it does in the studio: less washed-out
-   * thin details (lashes, hair) and no grain from the hard 2-sigma edge.
+   * The gaussian kernel, the fork's edit 18: `'three'` is three's (cut at 2 sigma, opacity reduced
+   * as the 2D blur grows) and `'studio'` the Gameable studio's, which exported characters were
+   * made on (cut at 2.83 sigma with the tail subtracted, the trained opacity kept, a 0.075 px²
+   * blur): less washed-out thin details (lashes, hair) and no grain from the hard 2-sigma edge.
+   * The same switch as {@link CreateAnimatedSplatOptions.pointShape}: `'studio'` is
+   * `pointShape: 'studio'`, `'three'` is `'engine'`; a `pointShape` wins when both are given.
    */
   readonly kernel?: 'three' | 'studio';
+  /**
+   * How each point is drawn (the fork's edits 18, 21, 26 and 27). `'engine'` (the default) keeps three's 2-sigma
+   * point with its small-point fade (the dilation's opacity compensation); `'studio'` draws each point as the
+   * Gameable studio draws it (the studio kernel above); `'full-opacity'` is the studio's first rule alone (a small
+   * point keeps its whole opacity) on the engine's point; `'size-aware'` gives a point the engine's soft shape while
+   * it is small on screen and the studio's once it is large, blended across a band of sizes (`setSizeAwareBand`):
+   * every character's default look, which the character bridge asks for;
+   * `'trained'` draws it as the training renderer did (the whole opacity capped at 0.999, a square to the major axis
+   * reaching 3 sigma of it, fragments under 1/255 not drawn): the align lab's measuring switch only, rejected for
+   * characters; no package, manifest or bridge may ask for it.
+   */
+  readonly pointShape?: 'engine' | 'studio' | 'full-opacity' | 'trained' | 'size-aware';
+  /**
+   * Spherical-harmonics bands, 0 (the default) to 3: the splat then has `shBuffers`, one per band, `storageCapacity`
+   * gaussians of three's packed words each (3, 4 and 6 words a gaussian), for the producer to write with the
+   * gaussians. A streaming place uses it; a character does not. WebGPU only (the buffers are `GPUBuffer`s).
+   */
+  readonly shDegree?: number;
 }
 
 /**
@@ -182,21 +235,24 @@ export interface CreateAnimatedSplatOptions {
 export const SPLAT_RENDER_ORDER = 1000;
 
 /**
- * The WebGL fallback reads the centres back for the CPU sort at most this often. A character
- * that animates marks its gaussians changed every frame, but its depth order changes slowly;
- * a readback (~2 ms of main thread at 300k gaussians) plus a sort (~1.2 ms) every frame is the
- * cost this saves. Camera moves still re-sort at once, from the latest centres.
+ * The WebGL fallback reads a splat's centres back for the CPU sort at most this often. A
+ * character that animates marks its gaussians changed every frame, but its depth order changes
+ * slowly; a readback (~2 ms of main thread at 300k gaussians, more while the card is busy) every
+ * frame is the cost this saves. Across splats the page starts one read-back a frame
+ * (`takeReadbackTurn`). Camera moves still re-sort at once, from the latest centres.
  */
 const FALLBACK_SORT_INTERVAL_MS = 50;
-
-/** How many bytes of zeros `clearSlots` uploads per `writeBuffer` call. */
-const CLEAR_CHUNK_BYTES = 1 << 20;
 
 /** A dynamic splat: {@link SplatSink} plus lifecycle. */
 export class AnimatedSplat implements SplatSink {
   readonly capacity: number;
   readonly storageCapacity: number;
   readonly nodes: SplatStorageNodes;
+  /**
+   * One `GPUBuffer` per spherical-harmonics band asked for (`shDegree`): band 1 is 3 words a gaussian, band 2 is 4,
+   * band 3 is 6, in three's packing, `storageCapacity` gaussians each. Empty without bands, and on the WebGL fallback.
+   */
+  readonly shBuffers: readonly GPUBuffer[];
   /** The fork instance. Typed as the fork, not as `Object3D`, for `object3D` consumers. */
   readonly splat: AnimatedGaussianSplat;
 
@@ -208,10 +264,25 @@ export class AnimatedSplat implements SplatSink {
   readonly #renderer: WebGPURenderer;
   readonly #slots: SlotAllocator;
   readonly #center = new Vector3();
-  /** WebGL fallback only: the fenced centre readback and the xyz copy the CPU sort reads. */
+  /** WebGL fallback only: the fenced centre readback and the draw order's sorter. */
   readonly #fallback: {
     readback: StorageReadback | null;
-    readonly centers: Float32Array;
+    /** Arrays a read-back can land in (the sorter keeps the latest centres, hands the last back). */
+    readonly spares: Float32Array[];
+    /** An order array the sorter handed back, filled again by the next sort. */
+    order: Uint32Array | null;
+    sorter: FallbackSorter | null;
+    /** A sort is asked for and not answered yet. */
+    sorting: boolean;
+    /** The sorter holds centres (a view turn can sort them again). */
+    sorted: boolean;
+    /** Centres landed and not yet sent to the sorter. */
+    landed: Float32Array | null;
+    /** The view turned while a sort was out: sort again when it answers. */
+    again: boolean;
+    /** The camera of the last draw, for the order's direction. */
+    camera: Camera | null;
+    seq: number;
     changed: boolean;
     /** `performance.now()` at the last readback's start. */
     lastStart: number;
@@ -250,6 +321,8 @@ export class AnimatedSplat implements SplatSink {
             : new Sphere(new Vector3(...bounds.center), bounds.radius),
         colorSpace: options.colorSpace ?? 'srgb',
         kernel: options.kernel,
+        pointShape: options.pointShape,
+        shDegree: options.shDegree,
       },
       { autoSort: options.autoSort ?? true },
     );
@@ -260,27 +333,56 @@ export class AnimatedSplat implements SplatSink {
     this.#attributes = splatStorageAttributes(splat);
     const n = this.storageCapacity;
     const attribute = (a: object): StorageBufferAttribute => a as StorageBufferAttribute;
+    // Fixed names, the same on every sink: three keeps one compiled program per shader text and
+    // names an unnamed buffer by its node's global id (NodeBuffer_<id>), so a producer writing two
+    // sinks (two characters) built two texts and compiled twice. Named, every character of a
+    // layout shares one program (Millennial's seven on the team's deformation compiled 13 programs
+    // of one layout, 150 to 500 ms each). One shader never writes two sinks.
     this.nodes = {
-      center: storage(attribute(this.#attributes.center), 'vec4', n),
-      covarianceA: storage(attribute(this.#attributes.covarianceA), 'vec4', n),
-      covarianceB: storage(attribute(this.#attributes.covarianceB), 'vec4', n),
-      color: storage(attribute(this.#attributes.color), 'uint', n),
+      center: storage(attribute(this.#attributes.center), 'vec4', n).setName(
+        SINK_NODE_NAMES.center,
+      ),
+      covarianceA: storage(attribute(this.#attributes.covarianceA), 'vec4', n).setName(
+        SINK_NODE_NAMES.covarianceA,
+      ),
+      covarianceB: storage(attribute(this.#attributes.covarianceB), 'vec4', n).setName(
+        SINK_NODE_NAMES.covarianceB,
+      ),
+      color: storage(attribute(this.#attributes.color), 'uint', n).setName(SINK_NODE_NAMES.color),
     };
-    this.#buffers = webgl ? null : acquireSplatGPUBuffers(renderer, splat);
+    // (made empty on the card: the build clears every slot on the GPU, createAnimatedSplat's clearSlots)
+    this.#buffers = webgl ? null : acquireClearedSplatGPUBuffers(renderer, splat);
+    const bands = (splat as unknown as { _buffers: Record<string, unknown> })._buffers;
+    const shBuffers: GPUBuffer[] = [];
+    for (let band = 1; band <= (webgl ? 0 : (options.shDegree ?? 0)); band += 1) {
+      const attribute = bands[`sphericalHarmonics${String(band)}Attribute`];
+      if (attribute !== undefined && attribute !== null) {
+        shBuffers.push(acquireStorageGPUBuffer(renderer, attribute));
+      }
+    }
+    this.shBuffers = shBuffers;
 
     if (webgl) {
-      const fallback = {
-        readback: null as StorageReadback | null,
-        centers: new Float32Array(n * 3),
+      this.#fallback = {
+        readback: null,
+        spares: [],
+        order: null,
+        sorter: null,
+        sorting: false,
+        sorted: false,
+        landed: null,
+        again: false,
+        camera: null,
+        seq: 0,
         changed: false,
         lastStart: Number.NEGATIVE_INFINITY,
       };
-      this.#fallback = fallback;
-      // Poll the readback right before the fork sorts. The fork's own `onBeforeRender` does
-      // the sort (and the PBO switch the draw needs), so it runs after, unchanged.
+      // Poll the readback and ask for an order right before the fork draws. The fork's own
+      // `onBeforeRender` then takes the owner's order (edit 29) and switches the storage reads
+      // to the PBO textures the draw needs, unchanged.
       const upstream = splat.onBeforeRender.bind(splat);
       splat.onBeforeRender = (...args: Parameters<typeof upstream>) => {
-        this.#syncSortCenters();
+        this.#syncSort(args[2]);
         upstream(...args);
       };
     } else {
@@ -325,6 +427,17 @@ export class AnimatedSplat implements SplatSink {
   }
 
   /**
+   * Set per-view opacity compensation on owned points. Off by default.
+   *
+   * @param on Whether to compensate the projected covariance with a 0.075 pixel blur.
+   * @param range Slots to change; omitted means the whole cloud.
+   * @returns Nothing.
+   */
+  setAntialiased(on: boolean, range?: SlotRange): void {
+    this.splat.setAntialiased(on, range?.offset ?? 0, range?.count ?? this.capacity);
+  }
+
+  /**
    * Multiply every gaussian's colour, in linear light after the colour-space decode: a tint and
    * an exposure, to fit a character into a scene's light. `(1, 1, 1)` is the file's colour. Set it
    * as often as you like (a uniform).
@@ -357,6 +470,15 @@ export class AnimatedSplat implements SplatSink {
   }
 
   /**
+   * The longest run of free slots, the most one `allocate` can give.
+   *
+   * @returns The count.
+   */
+  get largestFree(): number {
+    return this.#slots.largestFree;
+  }
+
+  /**
    * Reserve a contiguous run of slots.
    *
    * @param count How many gaussians.
@@ -375,6 +497,7 @@ export class AnimatedSplat implements SplatSink {
    */
   free(range: SlotRange): void {
     this.#assertLive();
+    this.setAntialiased(false, range);
     this.#slots.free(range);
   }
 
@@ -413,20 +536,18 @@ export class AnimatedSplat implements SplatSink {
       return;
     }
 
-    const queue = this.#device.queue;
+    // Cleared by the GPU itself (clearBuffer): no zeros made and copied on the page thread. Uploading them a megabyte a
+    // call took about 0.13 s of the page for a 1.57 M-gaussian character's first build.
+    const encoder = this.#device.createCommandEncoder({ label: 'clear splat slots' });
     for (const [buffer, stride] of [
       [this.#buffers.center, 16],
       [this.#buffers.covarianceA, 16],
       [this.#buffers.covarianceB, 16],
       [this.#buffers.color, 4],
     ] as const) {
-      const perChunk = Math.max(1, Math.floor(CLEAR_CHUNK_BYTES / stride));
-      const zeros = new Uint8Array(Math.min(count, perChunk) * stride);
-      for (let done = 0; done < count; done += perChunk) {
-        const n = Math.min(perChunk, count - done);
-        queue.writeBuffer(buffer, (offset + done) * stride, zeros, 0, n * stride);
-      }
+      encoder.clearBuffer(buffer, offset * stride, count * stride);
     }
+    this.#device.queue.submit([encoder.finish()]);
   }
 
   /**
@@ -460,9 +581,55 @@ export class AnimatedSplat implements SplatSink {
   }
 
   /**
+   * The GPU buffer of each point's rest centre and group, for a point hook
+   * (`AnimatedGaussianSplat.setPointHook`): a vec4 a slot, xyz the rest centre in the splat's own space, w the group.
+   * Allocated on the first call (16 bytes a slot); the producer writes it with `device.queue.writeBuffer`. WebGPU
+   * only: on the WebGL fallback it throws (the hook reads `center` for the rest centre there).
+   *
+   * @returns The buffer.
+   * @throws {Error} On the WebGL fallback.
+   * @example
+   * ```ts
+   * const rest = sink.restPoints();
+   * device.queue.writeBuffer(rest, range.offset * 16, restData);
+   * ```
+   */
+  restPoints(): GPUBuffer {
+    this.#assertLive();
+    if (this.#device === null) {
+      throw new Error(
+        '@gameable/splat: restPoints needs the WebGPU backend; on the WebGL2 fallback a point hook reads center as the rest centre',
+      );
+    }
+    return acquireStorageGPUBuffer(this.#renderer, this.splat.ensureRestPoints());
+  }
+
+  /**
+   * Let go of the CPU copies three keeps of buffers the GPU already holds: the zero-filled arrays the
+   * capacity was uploaded from, the sort's, the colour pass's. A producer that writes the GPU buffers
+   * itself never needs them, and at millions of gaussians they are hundreds of megabytes. Buffers not
+   * yet on the GPU (the sort's before its first frame) stay: call again after a frame until `waiting`
+   * is 0. Nothing happens on the WebGL fallback, whose transform feedback and readback keep the arrays.
+   *
+   * @returns Bytes freed now, and how many buffers are still waiting for their first frame.
+   */
+  releaseCpuCopies(): { bytes: number; waiting: number } {
+    this.#assertLive();
+    const released = releaseStorageCopies(this.#renderer, this.splat.storageAttributes());
+    // The sort's own CPU scratch (its WebGL path's bins and counts): a dynamic splat on WebGPU never sorts there.
+    const sort = (this.splat as unknown as { _sort?: { _cpuBins?: Uint32Array } })._sort;
+    if (this.#device !== null && sort?._cpuBins !== undefined && sort._cpuBins.length > 0) {
+      released.bytes += sort._cpuBins.byteLength;
+      sort._cpuBins = new Uint32Array(0);
+    }
+    return released;
+  }
+
+  /**
    * Detach from the scene and release the geometry, material and every storage buffer.
    *
-   * "Every storage buffer" is nine of them: the four gaussian buffers, the spherical-harmonics
+   * "Every storage buffer" is nine of them (more with bands, rest points or a place's projected
+   * squares): the four gaussian buffers, the spherical-harmonics
    * contribution buffer if the pre-pass ever ran, and the four the sort holds. Three frees none
    * of them on its own — `BufferAttribute.dispose()` dispatches an event nothing listens for on
    * a storage attribute — so a despawned character used to leak about 2 MB of GPU memory.
@@ -475,7 +642,12 @@ export class AnimatedSplat implements SplatSink {
     if (this.#disposed) return;
     this.#disposed = true;
     this.splat.removeFromParent();
-    this.#fallback?.readback?.dispose();
+    const fallback = this.#fallback;
+    if (fallback !== null) {
+      fallback.readback?.dispose();
+      fallback.sorter?.dispose();
+      leaveReadbackTurns(this.#renderer, this);
+    }
     this.splat.dispose((attribute) => {
       releaseStorageAttribute(this.#renderer, attribute);
     });
@@ -483,38 +655,126 @@ export class AnimatedSplat implements SplatSink {
   }
 
   /**
-   * WebGL fallback: land a finished centre readback into the CPU sort, and start the next one
-   * when the gaussians changed. Runs from `onBeforeRender`, i.e. after this frame's compute.
-   * Allocation-free after the first readback.
+   * WebGL fallback: land a finished centre readback and ask the sorter for an order (or again
+   * for the last centres when the view turned past the sort's threshold), and start the next
+   * read-back when the gaussians changed, at most every 50 ms and only on the page's one turn a
+   * frame (`takeReadbackTurn`). Runs from `onBeforeRender`, i.e. after this frame's compute.
    *
+   * @param camera The camera of this draw.
    * @returns Nothing.
    */
-  #syncSortCenters(): void {
+  #syncSort(camera: Camera): void {
     const fallback = this.#fallback;
     if (fallback === null || this.#disposed) return;
+    fallback.camera = camera;
     fallback.readback ??= createStorageReadback(this.#renderer, this.#attributes.center);
-    const { readback, centers } = fallback;
-
-    if (readback.poll()) {
-      const vec4 = readback.data;
-      const count = centers.length / 3;
-      for (let i = 0; i < count; i++) {
-        centers[i * 3] = vec4[i * 4] ?? 0;
-        centers[i * 3 + 1] = vec4[i * 4 + 1] ?? 0;
-        centers[i * 3 + 2] = vec4[i * 4 + 2] ?? 0;
-      }
-      this.splat.setSortCenters(centers);
+    const { readback } = fallback;
+    if (fallback.sorter === null) {
+      const sorter = createFallbackSorter();
+      fallback.sorter = sorter;
+      sorter.onOrder = (reply) => {
+        this.#takeOrder(reply.order, reply.spare);
+      };
+    }
+    // A finished read-back lands in an array of the splat's own, handed to the sorter.
+    if (readback.pending) {
+      const into = fallback.spares.pop() ?? new Float32Array(readback.length);
+      const t0 = performance.now();
+      if (readback.poll(into)) {
+        fallback.landed = into;
+        // The page waited for the graphics process: the next read-back waits in proportion.
+        const t1 = performance.now();
+        noteReadbackCost(this.#renderer, t1 - t0, t1);
+      } else fallback.spares.push(into);
+    }
+    if (fallback.landed !== null || (fallback.sorted && this.#viewTurned(camera))) {
+      if (fallback.sorting) fallback.again = true;
+      else this.#askOrder(camera);
     }
     const now = performance.now();
     if (
       fallback.changed &&
       !readback.pending &&
+      fallback.landed === null &&
       now - fallback.lastStart >= FALLBACK_SORT_INTERVAL_MS &&
+      takeReadbackTurn(this.#renderer, this, fallback.lastStart, now) &&
       readback.start()
     ) {
       fallback.changed = false;
       fallback.lastStart = now;
     }
+  }
+
+  /**
+   * Whether the view turned past the sort's threshold since the last order.
+   *
+   * @param camera The camera.
+   * @returns True when a new order is due for the view alone.
+   */
+  #viewTurned(camera: Camera): boolean {
+    const fork = this.splat as unknown as { _buffers: { ownerSorted?: boolean } };
+    return fork._buffers.ownerSorted === true && this.splat.sortViewMoved(camera);
+  }
+
+  /**
+   * Ask the sorter for an order for this camera, with the centres that landed if any.
+   *
+   * @param camera The camera.
+   * @returns Nothing.
+   */
+  #askOrder(camera: Camera): void {
+    const fallback = this.#fallback;
+    if (fallback === null || fallback.sorter === null) return;
+    const fork = this.splat as unknown as {
+      _updateSortUniforms(camera: Camera): void;
+      _sortMatrix: { value: { elements: ArrayLike<number> } };
+      _sortDepthRange: { value: { x: number; y: number } };
+      _sort: { count: number };
+    };
+    // The fork's own sort values for this camera: the same matrix and depth range its CPU sort
+    // used.
+    this.splat.updateWorldMatrix(true, false);
+    fork._updateSortUniforms(camera);
+    const near = fork._sortDepthRange.value.x;
+    const range = Math.max(fork._sortDepthRange.value.y - near, 0.0001);
+    const centres = fallback.landed;
+    fallback.landed = null;
+    const order = fallback.order;
+    fallback.order = null;
+    fallback.sorting = true;
+    fallback.again = false;
+    fallback.seq += 1;
+    if (centres) fallback.sorted = true;
+    fallback.sorter.request({
+      seq: fallback.seq,
+      matrix: Float64Array.from(fork._sortMatrix.value.elements),
+      near,
+      range,
+      count: fork._sort.count,
+      ...(centres ? { centres } : {}),
+      ...(order ? { order } : {}),
+    });
+  }
+
+  /**
+   * An order from the sorter: the fork's owner order (edit 29) for the last camera, the centres
+   * it let go kept for the next read-back, and the next request sent when one waits.
+   *
+   * @param order Slot indices, back to front.
+   * @param spare Centres the sorter let go, or none.
+   * @returns Nothing.
+   */
+  #takeOrder(order: Uint32Array, spare: Float32Array | undefined): void {
+    const fallback = this.#fallback;
+    if (fallback === null) return;
+    fallback.sorting = false;
+    // One spare is enough: the sorter holds the latest centres and hands the last ones back.
+    if (spare && fallback.spares.length === 0) fallback.spares.push(spare);
+    if (this.#disposed) return;
+    const camera = fallback.camera;
+    if (camera !== null) this.splat.setSortOrder(order, camera);
+    fallback.order = order;
+    if ((fallback.again || fallback.landed !== null) && camera !== null) this.#askOrder(camera);
   }
 
   /**

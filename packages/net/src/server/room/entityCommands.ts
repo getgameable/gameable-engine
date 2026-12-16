@@ -94,9 +94,8 @@ export function spawnCharacterCommand(record: EntityRecord): Command | null {
  * The `add-body` that gives a client enough to draw the same placeholder the
  * authority would: a box, capsule or sphere sized from the body's shape.
  *
- * Only meaningful for an entity with neither an asset nor a character — the
- * caller checks that — since either already draws something a placeholder
- * would only cover up.
+ * Also sent before characters: their bridge needs the capsule foot offset.
+ * The adapter removes the loading capsule once the character attaches.
  *
  * @param record A record with a known body shape.
  * @returns The command, or null when no shape is known yet.
@@ -141,6 +140,7 @@ export function characterStateCommand(record: EntityRecord): Command | null {
       state: character.state,
       velocity: { x: character.velocity.x, y: character.velocity.y, z: character.velocity.z },
       grounded: character.grounded,
+      facing: character.facing,
     },
   };
 }
@@ -190,9 +190,8 @@ export function pushVisualCommands(record: EntityRecord, since: number, out: Com
 
 /**
  * Push everything a player needs to see a record they have never seen:
- * `spawn`, then `spawn-character`, `set-anim`, `set-character-state`, the
- * placeholder's `add-body` (asset-less, characterless entities only, so the
- * tint below lands on it), and every visual entry.
+ * `spawn`, draw-only `add-body` (for the foot offset), `spawn-character`,
+ * `set-anim`, `set-character-state`, and every visual entry.
  *
  * @param record The live record.
  * @param parent The parent to name in the spawn.
@@ -204,15 +203,16 @@ export function pushIntroduction(
   out: Command[],
 ): void {
   out.push(spawnCommand(record, parent));
+  // Shape first: a character bridge needs its foot offset before attaching.
+  if (record.asset === undefined || record.character !== null) {
+    const shape = bodyShapeCommand(record);
+    if (shape !== null) out.push(shape);
+  }
   const character = spawnCharacterCommand(record);
   if (character !== null) out.push(character);
   const anim = setAnimCommand(record);
   if (anim !== null) out.push(anim);
   const state = characterStateCommand(record);
   if (state !== null) out.push(state);
-  if (record.asset === undefined && record.character === null) {
-    const shape = bodyShapeCommand(record);
-    if (shape !== null) out.push(shape);
-  }
   pushVisualCommands(record, -1, out);
 }

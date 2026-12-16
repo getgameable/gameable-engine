@@ -74,6 +74,28 @@ describe('validateCharacterState', () => {
     ).toThrow(/Float32Array/);
   });
 
+  it('takes expressionEyes as a boolean only', () => {
+    const expression = new Float32Array(52);
+    const state = validateCharacterState({
+      velocity: [0, 0, 0],
+      grounded: true,
+      expression,
+      expressionEyes: true,
+    });
+    expect(state.expressionEyes).toBe(true);
+    expect(
+      validateCharacterState({ velocity: [0, 0, 0], grounded: true }).expressionEyes,
+    ).toBeUndefined();
+    expect(() =>
+      validateCharacterState({
+        velocity: [0, 0, 0],
+        grounded: true,
+        expression,
+        expressionEyes: 1,
+      }),
+    ).toThrow(/expressionEyes must be a boolean/);
+  });
+
   it('rejects a non-object', () => {
     expect(() => validateCharacterState(null)).toThrow(/must be an object/);
     expect(() => validateCharacterState('idle')).toThrow(/must be an object/);

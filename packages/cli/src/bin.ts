@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 /**
  * The executable. `bin/gameable.mjs` launches the build of this file.
  *

@@ -15,8 +15,8 @@ describe('gameable docs', () => {
   });
 
   it('finds a kit bundle by the kit name', () => {
-    expect(bundleForAlias('mystery')).toBe('llms-mystery.txt');
-    expect(bundleForAlias('Brawl')).toBe('llms-brawl.txt');
+    expect(bundleForAlias('race')).toBe('llms-race.txt');
+    expect(bundleForAlias('Race')).toBe('llms-race.txt');
     expect(bundleForAlias('nope')).toBeUndefined();
   });
 });

@@ -1,0 +1,217 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "playerStart",
+      "position": [0, 11.4, 0],
+      "class": "PlayerStart",
+      "tags": ["course"]
+    },
+    {
+      "name": "start",
+      "position": [0, 10, 0],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [3, 0.25, 3],
+        "scale": [6, 0.5, 6],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "doubleJumpLanding",
+      "position": [0, 11, -7],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [2, 0.25, 2],
+        "scale": [4, 0.5, 4],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "ferry",
+      "position": [0, 11, -12],
+      "class": "Ferry",
+      "tags": ["course"],
+      "props": {
+        "points": [[0, 0, -4]],
+        "seconds": 2.5,
+        "mode": "pingPong",
+        "waitSeconds": 0.4
+      }
+    },
+    {
+      "name": "midpoint",
+      "position": [0, 11, -20],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [3, 0.25, 3],
+        "scale": [6, 0.5, 6],
+        "tint": [0.4549019607843137, 0.9254901960784314, 0.7764705882352941],
+        "asset": "cube-mint"
+      }
+    },
+    {
+      "name": "checkpoint",
+      "position": [0, 12.4, -20],
+      "class": "CheckpointVolume",
+      "tags": ["course"],
+      "props": {
+        "order": 1,
+        "once": true
+      }
+    },
+    {
+      "name": "checkpointNotice",
+      "position": [0, 12.4, -20],
+      "class": "TriggerBox",
+      "tags": ["course"],
+      "props": {
+        "halfExtents": [1, 1, 1]
+      }
+    },
+    {
+      "name": "pad",
+      "position": [0, 11.65, -22],
+      "class": "LaunchPad",
+      "tags": ["course"],
+      "props": {
+        "launch": [0, 11, -4]
+      }
+    },
+    {
+      "name": "highLanding",
+      "position": [0, 14, -27],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [2, 0.25, 2],
+        "scale": [4, 0.5, 4],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "wall",
+      "position": [2.5, 16, -29],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [0.3, 3, 3],
+        "scale": [0.6, 6, 6],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "spinner",
+      "position": [0, 14, -33],
+      "class": "Spinner",
+      "tags": ["course"]
+    },
+    {
+      "name": "finishIsland",
+      "position": [0, 14, -39],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [3, 0.25, 3],
+        "scale": [6, 0.5, 6],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "flag",
+      "position": [0, 15.4, -39],
+      "class": "TriggerBox",
+      "tags": ["course"],
+      "props": {
+        "halfExtents": [1.2, 1.4, 1.2]
+      }
+    },
+    {
+      "name": "flagPole",
+      "position": [1.4, 16, -40],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "collision": "block",
+        "halfExtents": [0.06, 1.75, 0.06],
+        "scale": [0.12, 3.5, 0.12],
+        "tint": [0.14, 0.145, 0.169],
+        "asset": "cube-muted"
+      }
+    },
+    {
+      "name": "flagCloth",
+      "position": [0.85, 17.4, -40],
+      "class": "MeshActor",
+      "tags": ["course"],
+      "props": {
+        "scale": [1.1, 0.7, 0.08],
+        "tint": [0.4549019607843137, 0.9254901960784314, 0.7764705882352941],
+        "asset": "cube-mint"
+      }
+    },
+    {
+      "name": "star1",
+      "position": [0, 12.5, -7],
+      "class": "Star",
+      "tags": ["course"],
+      "scale": [0.35, 0.35, 0.35],
+      "props": {
+        "asset": "sphere-mint"
+      }
+    },
+    {
+      "name": "star2",
+      "position": [0, 12.5, -20],
+      "class": "Star",
+      "tags": ["course"],
+      "scale": [0.35, 0.35, 0.35],
+      "props": {
+        "asset": "sphere-mint"
+      }
+    },
+    {
+      "name": "star3",
+      "position": [0, 15.5, -27],
+      "class": "Star",
+      "tags": ["course"],
+      "scale": [0.35, 0.35, 0.35],
+      "props": {
+        "asset": "sphere-mint"
+      }
+    },
+    {
+      "name": "star4",
+      "position": [0, 15.5, -39],
+      "class": "Star",
+      "tags": ["course"],
+      "scale": [0.35, 0.35, 0.35],
+      "props": {
+        "asset": "sphere-mint"
+      }
+    },
+    {
+      "name": "kill",
+      "position": [0, 4, -20],
+      "class": "TriggerBox",
+      "tags": ["course"],
+      "props": {
+        "halfExtents": [100, 1, 100]
+      }
+    }
+  ]
+}

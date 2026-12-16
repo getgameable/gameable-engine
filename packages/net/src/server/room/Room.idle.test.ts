@@ -20,6 +20,24 @@ function holdingW(): ReturnType<typeof blankInput> {
 }
 
 describe('Room: input goes neutral after 250 ms without a frame', () => {
+  it('keeps a ping-only connection seated without keeping its last input held', () => {
+    const { room, game, ports } = setup();
+    room.handle('a', hello);
+    room.handle('a', inputFrame(1, holdingW()));
+    ports.advance(STEP);
+    for (let i = 0; i < 13; i += 1) {
+      ports.t += 10_000;
+      room.handle('a', '{"t":"ping","at":0}');
+      room.tick();
+    }
+    expect(room.players).toHaveLength(1);
+    expect(room.players[0].connected).toBe(true);
+    expect(ports.dropped).toEqual([]);
+    expect(ports.texts('a').filter((frame) => frame.t === 'pong')).toHaveLength(13);
+    expect(game.inputs.at(-1)?.down.every((word) => word === 0)).toBe(true);
+    expect(game.inputs.at(-1)?.released.some((word) => word !== 0)).toBe(true);
+  });
+
   it('lets go of a held W once no frame has come for 250 ms, and only once', () => {
     const { room, game, ports } = setup();
     room.handle('a', hello);

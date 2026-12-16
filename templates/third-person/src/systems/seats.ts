@@ -1,7 +1,7 @@
 /**
  * Per-player state for the template's systems, keyed by player id.
  */
-import type { Actor } from './actors';
+import type { PlayerView } from './players';
 
 /**
  * One state object per player seat. Seat 0's is the one given (the single
@@ -35,7 +35,7 @@ export class SeatStore<T> {
    * @param who The actor.
    * @returns Their state, cleared if their hero changed since last seen.
    */
-  of(who: Actor): T {
+  of(who: Pick<PlayerView, 'id' | 'entity'>): T {
     let state = this.#seats[who.id];
     if (state === undefined) {
       state = this.make();

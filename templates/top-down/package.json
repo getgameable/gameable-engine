@@ -1,0 +1,21 @@
+{
+  "name": "@gameable/template-top-down",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Top-down script shooter for the shared Gameable player.",
+  "license": "MIT",
+  "scripts": {
+    "build": "gameable bundle --id top-down-game --version 1.0.0"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.33.0",
+    "@webgpu/types": "0.1.72",
+    "componentize-qjs": "0.4.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.0"
+  }
+}

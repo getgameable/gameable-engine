@@ -1,0 +1,18 @@
+{
+  "name": "@gameable/example-webgl-lab",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WebGL lab: an exported studio character drawn moving on the WebGL fallback or on WebGPU at a camera given in the address (the training renderer's words), at a fixed size, with the two paths' centres and timings read out for the parity measurement.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

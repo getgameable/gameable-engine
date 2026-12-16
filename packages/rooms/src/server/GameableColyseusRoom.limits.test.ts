@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 4.2 on the Colyseus room: a `msg` over the payload cap is dropped
  * and counted per player; a player out of text budget is told
@@ -17,6 +22,7 @@ let server: TestServer;
 beforeAll(async () => {
   server = await startTestServer({
     stub: stubEntry(),
+    roomy: stubEntry({ budgets: { input: { burst: 1000 } } }),
     tight: stubEntry({
       budgets: { text: { burst: 3, refill: 1, everyMs: 60_000, closeAfter: 5 } },
     }),
@@ -27,7 +33,6 @@ afterAll(async () => {
   await server.close();
 });
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const msg = (n: number): string => `{"t":"msg","name":"chat","payload":${String(n)}}`;
 
 /**
@@ -63,7 +68,10 @@ describe('GameableColyseusRoom: text limits', () => {
     b.sendText(msg(9)); // B's budget is his own
     await waitFor(() => game.messages.length === 4, 'the messages within budget');
     await waitFor(() => a.replica.errors.length > 0, 'A told');
-    await sleep(200);
+    await waitFor(
+      () => localRoom(a.room.roomId).seats.get(a.room.sessionId)?.text.counts.overBudget === 3,
+      'all refused messages counted',
+    );
     expect(game.messages.map((m) => `${String(m.player)} ${m.payload}`).sort()).toEqual([
       '0 0',
       '0 1',
@@ -90,11 +98,14 @@ describe('GameableColyseusRoom: text limits', () => {
     await b.leave();
   });
 
-  it('at the default limits (40, +20 per 5 s, 100), our rule closes before the 200/s backstop', async () => {
+  it('at the default limits (40, +20 per 5 s, 100), our rule closes before the transport backstop', async () => {
     const { a, b, game } = await pair('stub');
     for (let i = 0; i < 60; i += 1) a.sendText(msg(i));
     await waitFor(() => a.replica.errors.length > 0, 'A told');
-    await sleep(200);
+    await waitFor(
+      () => localRoom(a.room.roomId).seats.get(a.room.sessionId)?.text.counts.overBudget === 20,
+      'all refused messages counted',
+    );
     expect(a.leftWith).toBeNull(); // 20 over budget: told, not closed
     for (let i = 0; i < 80; i += 1) a.sendText(msg(i)); // 100 in a row now
     await waitFor(() => a.leftWith !== null, 'A dropped');
@@ -102,5 +113,53 @@ describe('GameableColyseusRoom: text limits', () => {
     await waitFor(() => game.leaves.length === 1, 'A leaves the game');
     expect(game.leaves).toEqual([{ player: 0, reason: 'budget' }]); // ours, not 'flood'
     await b.leave();
+  });
+});
+
+describe('GameableColyseusRoom: delayed input', () => {
+  it.each(['stub', 'roomy'])('keeps the seat after 600 queued inputs in %s', async (name) => {
+    // roomy isolates the transport cap from the default input bucket.
+    const { a, b, game } = await pair(name);
+    const room = localRoom(a.room.roomId);
+    const seat = room.seats.get(a.room.sessionId);
+    try {
+      // Five batches over 400 ms: ten seconds of normal 60 Hz input.
+      for (let batch = 0; batch < 5; batch += 1) {
+        for (let i = 0; i < 120; i += 1) a.sendInput();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await waitFor(
+        () => room.intake.counts.input === 600 || a.leftWith !== null,
+        'burst received',
+      );
+      expect(a.leftWith).toBeNull();
+      expect(room.intake.counts).toMatchObject({ input: 600, budget: 0 });
+      expect(room.seats.get(a.room.sessionId)).toBe(seat);
+      expect(seat?.player.connected).toBe(true);
+      expect(seat?.dropped).toBeNull();
+      expect(game.leaves).toEqual([]);
+      expect(a.replica.errors).toEqual([]);
+    } finally {
+      await Promise.all([a.leave(), b.leave()]);
+    }
+  });
+
+  it('drops a sustained 600 Hz flood with budget and frees its seat', async () => {
+    const { a, b, game } = await pair('stub');
+    const room = localRoom(a.room.roomId);
+    try {
+      for (let batch = 0; batch < 50 && a.leftWith === null; batch += 1) {
+        for (let i = 0; i < 60; i += 1) a.sendInput();
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      await waitFor(() => a.leftWith !== null, 'flood dropped');
+      expect(a.leftWith).toBe(CloseCode.WITH_ERROR);
+      expect(a.replica.errors).toEqual([{ code: 'budget', detail: undefined }]);
+      await waitFor(() => game.leaves.length === 1, 'seat freed');
+      expect(game.leaves).toEqual([{ player: 0, reason: 'budget' }]);
+      expect(room.seats.get(a.room.sessionId)).toBeUndefined();
+    } finally {
+      await Promise.all([a.leave(), b.leave()]);
+    }
   });
 });

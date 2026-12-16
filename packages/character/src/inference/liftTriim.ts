@@ -1,7 +1,5 @@
 // The texel-validity fold, split out of GpuLifter so it is unit-testable: losing
 // this mask is silent — invalid texels would lift as if they were surface.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/liftTriim.ts @ cdd63b10
 
 /**
  * `triim` with the mesh's `valid` folded in (invalid texel -> -1).

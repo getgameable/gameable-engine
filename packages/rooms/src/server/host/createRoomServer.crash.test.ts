@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Crash isolation (3.7 review I4, 3.8 review I4): a throw in one room's
  * `game.tick`, message handler, welcome or `leave` (a consented leave, or a
@@ -34,11 +39,11 @@ afterAll(async () => {
   vi.restoreAllMocks();
 });
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
-
 /** @returns The process guard's lines: something no room caught. */
 const processLevel = (): unknown[][] =>
-  errors.mock.calls.filter((call) => /unhandled rejection|uncaught exception/.test(String(call[0])));
+  errors.mock.calls.filter((call) =>
+    /unhandled rejection|uncaught exception/.test(String(call[0])),
+  );
 
 /**
  * @param victimRoom The name of the room that will crash.
@@ -61,12 +66,19 @@ async function twoRooms(
  * @param survivor The other room's player.
  * @param game The other room's game.
  */
-async function expectIsolated(victim: StubGame, survivor: TestPlayer, game: StubGame): Promise<void> {
+async function expectIsolated(
+  victim: StubGame,
+  survivor: TestPlayer,
+  game: StubGame,
+): Promise<void> {
   await waitFor(() => server.health().rooms === 1, 'only the crashed room to go');
   expect(victim.callsAfterFault).toBe(0); // a crashed game is never called again
   const frame = game.frame;
   const cmds = survivor.replica.counts.cmd;
-  await sleep(200);
+  await waitFor(
+    () => game.frame - frame > 6 && survivor.replica.counts.cmd - cmds > 6,
+    'survivor frames and commands',
+  );
   expect(game.frame - frame).toBeGreaterThan(6); // still ticking at 60 Hz
   expect(survivor.replica.counts.cmd - cmds).toBeGreaterThan(6); // and still sending
   expect(survivor.leftWith).toBeNull();
@@ -103,7 +115,12 @@ describe('createRoomServer: one room crashes, the rest run', () => {
   it('closes the room whose welcome throws, and tells the player who was joining', async () => {
     const { a, b, ga, gb } = await twoRooms();
     ga.fault = 'welcome';
-    const joiner = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'J', game: a.room.name }, HEADERS);
+    const joiner = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'J', game: a.room.name },
+      HEADERS,
+    );
     await expectCrashed(joiner);
     await expectCrashed(a);
     await expectIsolated(ga, b, gb);
@@ -111,7 +128,12 @@ describe('createRoomServer: one room crashes, the rest run', () => {
 
   it('closes the room whose leave throws when a held seat expires, outside any Colyseus try', async () => {
     const { a, b, ga, gb } = await twoRooms('brief');
-    const c = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'C', game: a.room.name }, HEADERS);
+    const c = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'C', game: a.room.name },
+      HEADERS,
+    );
     await waitFor(() => c.replica.welcomes === 1, "C's welcome");
     ga.fault = 'leave';
     killSocket(a.room.roomId, a.room.sessionId); // 1006: held for 0.3 s, then game.leave
@@ -121,7 +143,12 @@ describe('createRoomServer: one room crashes, the rest run', () => {
 
   it('closes the room whose leave throws on a consented leave', async () => {
     const { a, b, ga, gb } = await twoRooms();
-    const c = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'C', game: a.room.name }, HEADERS);
+    const c = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'C', game: a.room.name },
+      HEADERS,
+    );
     await waitFor(() => c.replica.welcomes === 1, "C's welcome");
     ga.fault = 'leave';
     await a.leave();

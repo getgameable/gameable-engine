@@ -28,7 +28,7 @@ Output `reference_frames.npz`:
   seed       ()  i64
 
 Usage:
-    python tools/gnm_reference.py --head F:/work/aos/aosRig/assets/myra/myra.head.npz \\
+    python tools/gnm_reference.py --head <aosRig>/assets/myra/myra.head.npz \\
                                   --out build/reference_frames.npz [--frames 10] [--subset 200]
 """
 from __future__ import annotations

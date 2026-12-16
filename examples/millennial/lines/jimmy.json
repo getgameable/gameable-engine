@@ -1,0 +1,111 @@
+{
+ "character": "Jimmy",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.jimmy.blacks",
+   "text": "Saskia. Look at these two blacks. Look at them.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.jimmy.notsame",
+   "text": "It's not the same black. Please stop saying that. Nigel!",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.jimmy.number",
+   "text": "The number. Not the black. Nobody ever notices the black.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.jimmy.after",
+   "text": "Fine. After lunch. If I survive lunch.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s3.jimmy.overheard",
+   "text": "It's kerned like a ransom note. Like a ransom note!",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.look",
+   "text": "Sit. No, look first. Look at this.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.font",
+   "text": "My morning has been ruined by a font. One font. It's called Sincerity Bold and it is lying.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.leg",
+   "text": "See the R? The leg's too long. It's walking away from the word.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.thanks",
+   "text": "Because nobody asks! Thank you. Right. The banners proof? Ten minutes. For you.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.which",
+   "text": "So which one's worse? Left or right?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.same",
+   "text": "They're the same one. I was testing you. You failed.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.jimmy.going_in",
+   "text": "He what? Right. Right. I'm going in there. After lunch. With printouts.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s4.jimmy.right",
+   "text": "Saskia. The black. Is the black right?",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s4.jimmy.nicest",
+   "text": "That's the nicest thing anyone has ever said about black.",
+   "scene": "Five minutes of peace (1:30)"
+  },
+  {
+   "id": "s5.jimmy.wrong",
+   "text": "The customer is wrong. The customer is always wrong. That's the saying.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.carpet",
+   "text": "It's a banner for a carpet warehouse.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.fast",
+   "text": "I did say that. Number fixed, logo left alone. Sent. Don't tell anyone I'm fast.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.told",
+   "text": "He's going to hate it. Sending.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.again",
+   "text": "Not that one. Right. Again. Slower.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.objection",
+   "text": "He says why is his logo gold, he asked for a phone number. So. We read it properly now.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s5.jimmy.approved",
+   "text": "That's the one. Sending it. He'll approve it. He has no taste.",
+   "scene": "The proof is wrong (2:00)"
+  }
+ ]
+}

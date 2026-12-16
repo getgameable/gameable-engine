@@ -16,6 +16,8 @@ export interface CharacterClipRequest {
   weight: number;
   /** Seek to this time in seconds before the next update; omit to let it run. */
   time?: number;
+  /** Playback rate for this clip; 1 (the default) is the clip's own. */
+  speed?: number;
 }
 
 /** Everything the guest says about a character for one frame. */
@@ -31,12 +33,21 @@ export interface CharacterState {
    * used as-is.
    */
   expression?: Float32Array;
+  /**
+   * True when `expression` carries the eyes: a recording or an animation that blinks
+   * and looks itself (a take read from a video, a held face). The random blink does
+   * not run under such a frame. Speech that moves the mouth alone leaves it unset and
+   * keeps blinking.
+   */
+  expressionEyes?: boolean;
   /** World-space point to look at, or null to release the head. */
   lookAt?: readonly [number, number, number] | null;
   /** World-space velocity in metres per second. */
   velocity: readonly [number, number, number];
   /** Whether the character is on the ground. */
   grounded: boolean;
+  /** Held world yaw in radians; absent preserves velocity-oriented motion. */
+  facing?: number;
 }
 
 /** A frozen zero velocity, so the idle state shares one buffer. */
@@ -99,6 +110,12 @@ export function validateCharacterState(value: unknown): CharacterState {
 
   const state: CharacterState = { velocity, grounded: raw.grounded, lookAt: null };
 
+  if (raw.facing !== undefined) {
+    if (typeof raw.facing !== 'number' || !Number.isFinite(raw.facing))
+      throw new TypeError('CharacterState.facing must be finite');
+    state.facing = raw.facing;
+  }
+
   if (raw.lookAt !== undefined && raw.lookAt !== null) {
     state.lookAt = readVec3(raw.lookAt, 'lookAt');
   }
@@ -123,6 +140,12 @@ export function validateCharacterState(value: unknown): CharacterState {
         }
         clip.time = c.time;
       }
+      if (c.speed !== undefined) {
+        if (typeof c.speed !== 'number' || !Number.isFinite(c.speed)) {
+          throw new TypeError(`CharacterState.clips[${String(i)}].speed must be a finite number`);
+        }
+        clip.speed = c.speed;
+      }
       return clip;
     });
   }
@@ -132,6 +155,13 @@ export function validateCharacterState(value: unknown): CharacterState {
       throw new TypeError('CharacterState.expression must be a Float32Array');
     }
     state.expression = raw.expression;
+  }
+
+  if (raw.expressionEyes !== undefined) {
+    if (typeof raw.expressionEyes !== 'boolean') {
+      throw new TypeError('CharacterState.expressionEyes must be a boolean');
+    }
+    state.expressionEyes = raw.expressionEyes;
   }
 
   return state;

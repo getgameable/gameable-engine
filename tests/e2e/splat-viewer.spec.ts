@@ -14,6 +14,9 @@
  * - **zero validation errors** — WebGPU validation failures are silent by default.
  * - **the WebGL project** — a player without WebGPU still sees the world.
  */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 /** What `?bench=1` publishes on `window`. */
@@ -33,6 +36,12 @@ interface BenchPayload {
   writeBufferBytesPerFrame: number;
   validationErrors: string[];
   url: string;
+  vfxAlive: number;
+  vfxCpuMsP50?: number;
+  vfxCpuMsP95?: number;
+  post?: string;
+  effects?: boolean;
+  timing?: string;
 }
 
 /** What the viewer publishes once it has drawn. */
@@ -151,6 +160,106 @@ test.describe('gpu', () => {
     expect(report.sortsPerFrame).toBeGreaterThan(0.99);
     expect(report.sortMsP50).toBeGreaterThan(0);
     console.log(`static bench: ${JSON.stringify(report)}`);
+  });
+
+  test('static: engine benchmark with VFX', async ({ page }) => {
+    // What each part costs: nothing, the post look alone, the particles alone, both.
+    for (const query of ['vfx=0', 'vfx=1&fx=0', 'vfx=1&post=none', 'vfx=1']) {
+      const report = await runBench(page, `bench=1&frames=120&${query}`);
+      expect(report.mode).toBe('static');
+      expect(report.backend).toBe('webgpu');
+      expect(report.timing).toBe('engine-wall-clock');
+      expect(report.validationErrors).toEqual([]);
+      if (query.includes('post=none')) expect(report.vfxAlive).toBeGreaterThan(0);
+      console.log(`static engine bench ${query}: ${JSON.stringify(report)}`);
+    }
+  });
+
+  test('static: a neutral post stack leaves the splats as they were', async ({ page }) => {
+    // The same frozen view three ways: no vfx, vfx with neutral post (the stack must be off
+    // and the frame identical), and vfx with a vignette alone (the centre must be untouched).
+    const shot = async (query: string): Promise<string> => {
+      await page.goto(`/?orbit=0&hud=0&${query}`, { waitUntil: 'load' });
+      await waitForReady(page);
+      await page.waitForTimeout(1500);
+      return (await page.locator('#canvas').screenshot()).toString('base64');
+    };
+    const plain = await shot('');
+    const again = await shot('');
+    const neutral = await shot('vfx=1&fx=0&post=none');
+    const vignette = await shot('vfx=1&fx=0&post=vignette');
+    const effects = await shot('vfx=1&post=none');
+    // GAMEABLE_E2E_SHOTS=<dir> keeps the particle frame for a person to look at.
+    const shots = process.env.GAMEABLE_E2E_SHOTS;
+    if (shots !== undefined)
+      writeFileSync(join(shots, 'vfx-effects.png'), Buffer.from(effects, 'base64'));
+    const diff = await page.evaluate(
+      async ([a, b, c, d, e]) => {
+        const pixels = async (b64: string): Promise<ImageData> => {
+          const bitmap = await createImageBitmap(
+            await (await fetch(`data:image/png;base64,${b64}`)).blob(),
+          );
+          const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+          const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+          ctx.drawImage(bitmap, 0, 0);
+          return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+        };
+        const [p, n, v, q, f] = await Promise.all([
+          pixels(a),
+          pixels(b),
+          pixels(c),
+          pixels(d),
+          pixels(e),
+        ]);
+        let noiseMax = 0;
+        let effectsChanged = 0;
+        let neutralMax = 0;
+        let centreMax = 0;
+        let cornerDarker = 0;
+        let cornerCount = 0;
+        const w = p.width;
+        const h = p.height;
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const i = (y * w + x) * 4;
+            const centre = Math.abs(x - w / 2) < w * 0.05 && Math.abs(y - h / 2) < h * 0.05;
+            const corner = x < w * 0.08 && y < h * 0.08;
+            let moved = 0;
+            for (let k = 0; k < 3; k += 1) {
+              noiseMax = Math.max(noiseMax, Math.abs(p.data[i + k] - q.data[i + k]));
+              moved = Math.max(moved, Math.abs(p.data[i + k] - f.data[i + k]));
+              neutralMax = Math.max(neutralMax, Math.abs(p.data[i + k] - n.data[i + k]));
+              if (centre) centreMax = Math.max(centreMax, Math.abs(p.data[i + k] - v.data[i + k]));
+            }
+            if (moved > 16) effectsChanged += 1;
+            if (corner) {
+              cornerCount += 1;
+              const lp = p.data[i] + p.data[i + 1] + p.data[i + 2];
+              const lv = v.data[i] + v.data[i + 1] + v.data[i + 2];
+              if (lv < lp || lp === 0) cornerDarker += 1;
+            }
+          }
+        }
+        return {
+          noiseMax,
+          neutralMax,
+          centreMax,
+          cornerDarkerRatio: cornerDarker / cornerCount,
+          effectsChangedRatio: effectsChanged / (w * h),
+        };
+      },
+      [plain, neutral, vignette, again, effects] as const,
+    );
+    console.log(`post A/B: ${JSON.stringify(diff)}`);
+    // Two loads of the same page differ by the splat sort's last-bit noise; nothing else may.
+    expect(diff.neutralMax, 'a neutral post stack changed the frame').toBeLessThanOrEqual(
+      Math.max(diff.noiseMax, 1),
+    );
+    expect(diff.centreMax, 'a vignette changed the centre of the frame').toBeLessThanOrEqual(
+      Math.max(diff.noiseMax, 1) + 1,
+    );
+    expect(diff.effectsChangedRatio, 'the particles drew nothing').toBeGreaterThan(0.005);
+    expect(diff.cornerDarkerRatio, 'a vignette did not darken the corners').toBeGreaterThan(0.9);
   });
 
   test('dynamic: renders, sorts every frame and uploads no gaussians', async ({ page }) => {

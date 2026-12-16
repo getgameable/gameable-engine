@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "resolveJsonModule": true,
+    "types": ["@webgpu/types", "node", "vite/client"]
+  },
+  "include": ["src", "vite.config.ts", "visual", "playwright.config.ts", "parity.spec.ts"]
+}

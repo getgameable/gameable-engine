@@ -5,7 +5,7 @@
 import type { GameContext } from 'gameable';
 
 import { HERO_COLOUR, tint } from '../prefabs';
-import { eachActor, type Actor } from './actors';
+import { eachPlayer, type PlayerView } from './players';
 
 /** The entity each seat's hero was last painted on. */
 const painted: number[] = [];
@@ -19,7 +19,7 @@ export function resetPaint(): void {
  * @param _ctx The frame context.
  * @param who A player.
  */
-function paint(_ctx: GameContext, who: Actor): void {
+function paint(_ctx: GameContext, who: PlayerView): void {
   if (painted[who.id] === who.entity) return;
   painted[who.id] = who.entity;
   tint(who.entity, HERO_COLOUR);
@@ -32,6 +32,6 @@ function paint(_ctx: GameContext, who: Actor): void {
  * @returns Nothing.
  */
 export function paintPlayers(ctx: GameContext): void {
-  if (ctx.net.role !== 'authority') return;
-  eachActor(ctx, paint);
+  if (ctx.net.role === 'client') return;
+  eachPlayer(ctx, paint);
 }

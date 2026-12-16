@@ -8,7 +8,8 @@
  * changes: the frame is the one a package without the folder draws.
  *
  * No GPU here: the index, the two per-splat files and the weight curve, all testable in node.
- * `runtime.ts` packs the lanes and reads the arms each frame; `boundSplatNode.ts` applies them.
+ * `runtime.ts` packs the lanes and reads the arms each frame; `boundSplatNode.ts` applies them
+ * (the WGSL path's `bound_splat.wgsl` the same way).
  */
 import { halfToFloat } from '../rig/gnm/gnmPack.js';
 
@@ -305,6 +306,11 @@ export const LANE = { fade: 3, slot: 10, kind: 11 } as const;
  * @param start The chunk's first row in the character.
  * @param count Its rows.
  * @param corrections The played corrections' fade and side per character row.
+ * @param layout Where the rows are: 44 floats a row from row 0 (the packed records) by default;
+ *   `{ stride: 36, at }` for the float half of the TSL deformation's split layout from row `at`
+ *   (the lanes are among the first 16 floats, the same place in both).
+ * @param layout.stride Floats a row.
+ * @param layout.at The first row of `records` to write.
  * @returns Nothing; `records` is written.
  */
 export function ownLanes(
@@ -312,11 +318,12 @@ export function ownLanes(
   start: number,
   count: number,
   corrections: readonly { fade: Float32Array; side: Uint8Array }[],
+  layout: { stride: number; at: number } = { stride: 44, at: 0 },
 ): void {
   const played = Math.min(corrections.length, MAX_CORRECTIONS_PLAYED);
   for (let n = 0; n < count; n++) {
     const i = start + n,
-      o = n * 44;
+      o = (layout.at + n) * layout.stride;
     let keep = 1,
       slot = 0;
     for (let c = 0; c < played; c++) {
@@ -339,6 +346,9 @@ export function ownLanes(
  * @param count Its rows.
  * @param correction The correction's index among those played.
  * @param side Per row, from `points_side.bin` (from the chunk's first row).
+ * @param layout Where the rows are, as for {@link ownLanes}.
+ * @param layout.stride Floats a row.
+ * @param layout.at The first row of `records` to write.
  * @returns Nothing; `records` is written.
  */
 export function newLanes(
@@ -346,9 +356,10 @@ export function newLanes(
   count: number,
   correction: number,
   side: Uint8Array,
+  layout: { stride: number; at: number } = { stride: 44, at: 0 },
 ): void {
   for (let n = 0; n < count; n++) {
-    const o = n * 44;
+    const o = (layout.at + n) * layout.stride;
     records[o + LANE.fade] = 1;
     records[o + LANE.slot] = correction * 2 + side[n];
     records[o + LANE.kind] = 1;

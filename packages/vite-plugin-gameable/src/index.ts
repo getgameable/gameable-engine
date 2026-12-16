@@ -34,6 +34,7 @@ export type {
   DevMiddleware,
   EmitContext,
 } from './plugin';
+export type { GameableTalkOptions, TalkCharacter } from './talk';
 
 /**
  * Package identity marker for `gameable/vite`.

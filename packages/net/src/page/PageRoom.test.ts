@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { NetState } from '../client/NetService.js';
 import { createPageRoom, type PageRoomNet } from './PageRoom.js';
 import { roomMode } from './roomMode.js';
 import { closeReasonText, netStatusText } from './statusText.js';
+import type { RoomListLoader } from './roomList.js';
 
 /**
  * A net service stand-in the test moves by hand.
@@ -31,17 +32,34 @@ function parts(root: ParentNode): { code: string; status: string; buttons: strin
 
 afterEach(() => {
   document.body.innerHTML = '';
+  document.getElementById('aos-room-style')?.remove();
   history.replaceState(null, '', '/');
 });
 
 describe('closeReasonText and netStatusText', () => {
+  it('explains the network join quota and how long to wait', () => {
+    const sentence =
+      'too many joins from your network just now; wait about 30 seconds and try again (busy)';
+    expect(closeReasonText('busy')).toBe(sentence);
+    expect(netStatusText('closed', 'busy', false)).toBe(`Lost: ${sentence}`);
+    expect(sentence).not.toContain('tries');
+  });
+
   it('says why a join failed, in words, with the reason code', () => {
     expect(closeReasonText('full')).toMatch(/full.*\(full\)/);
     expect(closeReasonText('origin')).toMatch(/address.*\(origin\)/);
     expect(closeReasonText('capacity')).toMatch(/capacity.*\(capacity\)/);
     expect(closeReasonText('no-room')).toMatch(/no room.*\(no-room\)/i);
-    expect(closeReasonText('version')).toMatch(/reload.*\(version\)/);
-    expect(closeReasonText('idle')).toMatch(/nothing.*reload.*\(idle\)/);
+    expect(closeReasonText('version')).toBe(
+      'This game was updated. Reload the page to play. (version)',
+    );
+    expect(netStatusText('closed', 'version', false)).toBe(
+      'This game was updated. Reload the page to play.',
+    );
+    expect(closeReasonText('idle')).toBe('You were away too long and left the race. (idle)');
+    expect(netStatusText('closed', 'idle', false)).toBe(
+      'You were away too long and left the race.',
+    );
     expect(closeReasonText('something-new')).toBe('something-new');
   });
 
@@ -212,4 +230,159 @@ describe('createPageRoom: no frames needed', () => {
     room.dispose();
     expect(listeners.size).toBe(0);
   });
+});
+
+describe('a page with its own mode menu', () => {
+  it('actions:false skips Solo navigation, probing and browsing', () => {
+    const probe = vi.fn(() => Promise.resolve(true));
+    const list = vi.fn<RoomListLoader>();
+    const net = fakeNet();
+    const room = createPageRoom({
+      net,
+      mode: { kind: 'solo' },
+      actions: false,
+      probe,
+      browse: { game: 'race', list },
+    });
+    expect(parts(document.body).buttons).toEqual([]);
+    expect(probe).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    room.dispose();
+    expect(document.querySelector('.aos-room')).toBeNull();
+    expect(document.getElementById('aos-room-style')).toBeNull();
+  });
+
+  it('actions:false keeps the room code, URL rewrite and Copy link', async () => {
+    const net = fakeNet();
+    net.state = 'joined';
+    net.room = 'KQTX';
+    const copy = vi.fn(() => Promise.resolve());
+    const navigate = vi.fn();
+    const room = createPageRoom({
+      net,
+      mode: { kind: 'new' },
+      actions: false,
+      copy,
+      navigate,
+      browse: { game: 'race', list: vi.fn<RoomListLoader>() },
+    });
+    expect(parts(document.body).buttons).toEqual(['Copy link']);
+    expect(parts(document.body).code).toBe('KQTX');
+    expect(location.search).toBe('?room=KQTX');
+    const button = document.querySelector<HTMLButtonElement>('.aos-room button')!;
+    button.click();
+    await Promise.resolve();
+    expect(copy).toHaveBeenCalledWith(`${location.origin}/?room=KQTX`);
+    room.dispose();
+    button.click();
+    expect(copy).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+it('browses the published game on the parent rooms endpoint for a framed site', async () => {
+  const fragment = new URLSearchParams({
+    'gameable-parent': 'https://play.example',
+    'gameable-rooms': 'https://play.example/custom/rooms/',
+    'gameable-game': 'published-race',
+    'gameable-version': '1.2.3',
+  });
+  const location = new URL(`https://cdn.example/site/index.html#${fragment}`);
+  const list = vi.fn<RoomListLoader>().mockResolvedValue({
+    rooms: [],
+    state: 'open',
+    onChange: () => () => undefined,
+    close: () => undefined,
+  });
+  vi.stubGlobal('location', location);
+  vi.stubGlobal('window', { parent: {} });
+  const room = createPageRoom({
+    net: fakeNet(),
+    mode: { kind: 'quick' },
+    document,
+    page: { location, history: { replaceState: () => undefined } },
+    browse: { game: 'template-race', list },
+  });
+  try {
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Browse rooms')!.click();
+    await Promise.resolve();
+    expect(list).toHaveBeenCalledWith('published-race', 'wss://play.example/custom/rooms/');
+  } finally {
+    room.dispose();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('reports joined rooms and copies through the parent; Browse joins never navigate the CDN', async () => {
+  const fragment = new URLSearchParams({
+    'gameable-parent': 'https://play.example',
+    'gameable-rooms': 'https://play.example/services/rooms/',
+    'gameable-game': 'published-race',
+    'gameable-version': '1.2.3',
+    'gameable-room': 'YEFV',
+  });
+  const location = new URL(`https://cdn.example/site/index.html#${fragment}`);
+  const postMessage = vi.fn();
+  const parent = { postMessage } as unknown as Window;
+  const win = window;
+  const framed = {
+    parent,
+    addEventListener: win.addEventListener.bind(win),
+    removeEventListener: win.removeEventListener.bind(win),
+  };
+  vi.stubGlobal('location', location);
+  vi.stubGlobal('window', framed);
+  const replaceState = vi.fn();
+  const copy = vi.fn();
+  const net = fakeNet();
+  net.state = 'joined';
+  net.room = 'YEFV';
+  const list = vi.fn<RoomListLoader>().mockResolvedValue({
+    rooms: [{ code: 'ABCD', players: 1, maxPlayers: 4, phase: 'lobby' }],
+    state: 'open',
+    onChange: () => () => undefined,
+    close: () => undefined,
+  });
+  const room = createPageRoom({
+    net,
+    mode: { kind: 'solo' },
+    document,
+    page: { location, history: { replaceState } },
+    copy,
+    browse: { game: 'race', list },
+  });
+  try {
+    expect(parts(document.body).code).toBe('YEFV');
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'gameable:frame:v1:room', code: 'YEFV' },
+      'https://play.example',
+    );
+    expect(replaceState).not.toHaveBeenCalled();
+    const click = (label: string) => {
+      [...document.querySelectorAll('button')].find((b) => b.textContent === label)!.click();
+    };
+    click('Copy link');
+    const request = postMessage.mock.calls.at(-1)![0] as { id: number };
+    expect(request).toMatchObject({ type: 'gameable:frame:v1:copy', code: 'YEFV' });
+    win.dispatchEvent(
+      new MessageEvent('message', {
+        source: parent,
+        origin: 'https://play.example',
+        data: { type: 'gameable:parent:v1:copied', id: request.id, ok: true },
+      }),
+    );
+    await Promise.resolve();
+    expect(copy).not.toHaveBeenCalled();
+    click('Browse rooms');
+    await Promise.resolve();
+    click('Join');
+    expect(postMessage).toHaveBeenLastCalledWith(
+      { type: 'gameable:frame:v1:join', code: 'ABCD' },
+      'https://play.example',
+    );
+    expect(location.search).toBe('');
+  } finally {
+    room.dispose();
+    vi.unstubAllGlobals();
+  }
 });

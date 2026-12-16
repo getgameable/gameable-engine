@@ -37,6 +37,11 @@ make it opaque.
 
 Attach one: `attachSrgbPass(renderer, scene)` from `gameable/core` (the engine does it itself).
 
+### A `PointLight` or `DirectionalLight` actor gives no light
+
+They are placeholders. Light the game from `settings.json`'s `lighting` block: a style and
+`lamps` placed `near` a thing ([Lighting](./concepts/lighting.md)).
+
 ### `renderer.backend.device` is undefined
 
 You read it before `await renderer.init()`. Bootstrap order is
@@ -82,6 +87,16 @@ shape it must have.
 Git LFS is not installed and the file is LFS-tracked. Install LFS and
 `git lfs pull`. Note that `fixtures/**` and `tests/fixtures/**` are deliberately
 **not** LFS-tracked, so tests run on a clone without it.
+
+## Game failure handling
+
+The `gameable()` Vite plugin installs the engine runtime in every game page,
+for development and production, before the game's module runs. The runtime
+shows the shared `showGameFailure` recovery card for network failures and
+adopts older games' error displays. Games do not need to call
+`installGameFailure` and should not register their own window error handlers
+for network failures. Explicit calls to `showGameFailure` continue to work.
+Set the plugin's `runtime: false` option to disable automatic installation.
 
 ## See also
 

@@ -31,12 +31,19 @@ declare module 'gameable:engine/game@0.2.0' {
   export type BodyId = import('gameable:engine/types@0.2.0').BodyId;
   export type AssetId = import('gameable:engine/types@0.2.0').AssetId;
   export type SoundId = import('gameable:engine/types@0.2.0').SoundId;
+  export type JointId = import('gameable:engine/types@0.2.0').JointId;
+  export type JointKind = import('gameable:engine/types@0.2.0').JointKind;
+  export type JointSpring = import('gameable:engine/types@0.2.0').JointSpring;
+  export type JointAxis = import('gameable:engine/types@0.2.0').JointAxis;
+  export type MotorMode = import('gameable:engine/types@0.2.0').MotorMode;
   export type Vec3 = import('gameable:engine/types@0.2.0').Vec3;
   export type Quat = import('gameable:engine/types@0.2.0').Quat;
   export type Rgba = import('gameable:engine/types@0.2.0').Rgba;
   export type BodyKind = import('gameable:engine/types@0.2.0').BodyKind;
   export type ShapeKind = import('gameable:engine/types@0.2.0').ShapeKind;
   export type AudioBus = import('gameable:engine/types@0.2.0').AudioBus;
+  export type BeatQuantize = import('gameable:engine/types@0.2.0').BeatQuantize;
+  export type FxPreset = import('gameable:engine/types@0.2.0').FxPreset;
   export type ExpressionSpace = import('gameable:engine/types@0.2.0').ExpressionSpace;
   export type CollisionLayers = import('gameable:engine/types@0.2.0').CollisionLayers;
   export type BodyFlags = import('gameable:engine/types@0.2.0').BodyFlags;
@@ -187,6 +194,10 @@ declare module 'gameable:engine/game@0.2.0' {
      */
     mask: CollisionLayers;
     flags: BodyFlags;
+    /**
+     * Mixed response companion sensor mask.
+     */
+    overlapMask?: CollisionLayers;
   }
   export interface SetBodyTransformCmd {
     body: BodyId;
@@ -237,6 +248,90 @@ declare module 'gameable:engine/game@0.2.0' {
     maxSlopeDeg: number;
   }
   /**
+   * Guest-minted joint; angular coordinates are radians, linear ones metres.
+   * Coordinates measure body A relative to B/world: slider positive along
+   * +axis, hinge positive by the right-hand rule about +axis.
+   */
+  export interface AddJointCmd {
+    /**
+     * Guest-minted joint id; must not already exist.
+     */
+    joint: JointId;
+    /**
+     * Constraint family; distance without limits is a rigid rod of initial length.
+     */
+    kind: JointKind;
+    /**
+     * First body; values/targets describe its motion relative to B/world.
+     */
+    bodyA: BodyId;
+    /**
+     * None joins the first body to the world.
+     */
+    bodyB?: BodyId;
+    /**
+     * World-space anchor at creation, in metres.
+     */
+    anchor: Vec3;
+    /**
+     * Distance joint second end in world-space metres; none uses anchor.
+     */
+    anchorB?: Vec3;
+    /**
+     * World-space hinge/slider axis. Slider positive along +axis; hinge
+     * positive by the right-hand rule about +axis, for A relative to B/world.
+     */
+    axis: Vec3;
+    /**
+     * Lower limit: hinge radians; slider/distance metres. min > max disables
+     * limits (distance keeps its initial length). Signed A relative to B/world.
+     */
+    limitMin: number;
+    /**
+     * Upper limit, same units and sign rule as limit-min.
+     */
+    limitMax: number;
+    /**
+     * Limit frequency in Hz and dimensionless damping ratio; none is rigid.
+     */
+    spring?: JointSpring;
+    /**
+     * Hinge friction torque in N m; slider friction force in N; 0 is free.
+     */
+    maxFriction: number;
+    /**
+     * Six-dof: tx, ty, tz, rx, ry, rz, six entries, metres then radians.
+     * A relative to B/world; positive along +axis or right-hand about +axis.
+     */
+    axes: Array<JointAxis>;
+  }
+  /**
+   * Drive A relative to B/world; positive along +axis or right-hand about +axis.
+   */
+  export interface SetJointMotorCmd {
+    /**
+     * Guest-minted joint id.
+     */
+    joint: JointId;
+    /**
+     * 0 for one-axis joints; 0..5 for six-dof (tx, ty, tz, rx, ry, rz).
+     */
+    axis: number;
+    /**
+     * Off, velocity, or position control.
+     */
+    mode: MotorMode;
+    /**
+     * Radians or metres; per second in velocity mode. Signed A relative to
+     * B/world: positive along +axis or right-hand rotation about +axis.
+     */
+    target: number;
+    /**
+     * N or N m; 0 means the default of 100 (an unlimited motor overpowers limits).
+     */
+    maxForce: number;
+  }
+  /**
    * --- characters -----------------------------------------------------
    */
   export interface SpawnCharacterCmd {
@@ -262,6 +357,10 @@ declare module 'gameable:engine/game@0.2.0' {
      */
     velocity: Vec3;
     grounded: boolean;
+    /**
+     * Optional held yaw in radians; absent keeps velocity-oriented locomotion.
+     */
+    facing?: number;
   }
   export interface SetClipWeightsCmd {
     entity: Entity;
@@ -310,6 +409,502 @@ declare module 'gameable:engine/game@0.2.0' {
     visemes?: string;
   }
   /**
+   * How hard a blow lands on a character's physics body.
+   */
+  export type HitStrength =
+    HitStrengthSmall | HitStrengthBig | HitStrengthShot | HitStrengthBigShot | HitStrengthPush;
+  /**
+   * A flinch and a recovery over about a second; the character stays on its feet.
+   */
+  export interface HitStrengthSmall {
+    tag: 'small';
+  }
+  /**
+   * A fall that stays down until `recover-character`.
+   */
+  export interface HitStrengthBig {
+    tag: 'big';
+  }
+  /**
+   * A sharp blow with a flinch; the character stays on its feet.
+   */
+  export interface HitStrengthShot {
+    tag: 'shot';
+  }
+  /**
+   * A sharp blow that floors the character.
+   */
+  export interface HitStrengthBigShot {
+    tag: 'big-shot';
+  }
+  /**
+   * A shove of this many newton-seconds: 40 staggers, 90 and over floors.
+   */
+  export interface HitStrengthPush {
+    tag: 'push';
+    val: number;
+  }
+  /**
+   * A blow on a character: the nearest part of its physics body to `at` takes an
+   * impulse along `direction`, and the body reacts on the physics (the parts, the
+   * joints, the floor). The `anim-event`s `hit`, `fell` and `recovered` on the clip
+   * `ragdoll` say what happened.
+   */
+  export interface HitCharacterCmd {
+    entity: Entity;
+    /**
+     * Where the blow lands, world space.
+     */
+    at: Vec3;
+    /**
+     * Which way the blow travels, world space; zero means from the character's front.
+     */
+    direction: Vec3;
+    strength: HitStrength;
+  }
+  /**
+   * The fight kit's script door (amended into 0.2.0). The take under a fighter's
+   * state and how it plays: the pack's name (empty: the key-pose stance), looped or once, its
+   * rate (1 as captured), the frames it cross-fades in over, a still at `hold` of its length
+   * (negative: none), a window `start`..`end` (fractions) stretched over `frames` game frames
+   * (negative: none), and the take the body above the hips plays instead (empty: none).
+   */
+  export interface FightBase {
+    name: string;
+    looped: boolean;
+    rate: number;
+    fade: number;
+    hold: number;
+    start: number;
+    end: number;
+    frames: number;
+    upper: string;
+  }
+  /**
+   * A strike under way: the pack's strike id (empty: none), its frame (0 the first), the
+   * fighter's speed stretch (1 as written), frames added to the recovery, where the striking
+   * part is aimed (world) and how hard it is pulled there (0 to 1). No aim: the strike is aimed
+   * at the `target` fighter's body as the pack's strike says (the face, the chin, the ribs, the
+   * nearer thigh, the raised gloves), the pull growing through the wind-up; no target either,
+   * the take as captured.
+   */
+  export interface FightStrike {
+    id: string;
+    frame: number;
+    speed: number;
+    extra: number;
+    aim?: Vec3;
+    aimWeight: number;
+  }
+  /**
+   * What a fighter's body is doing this step. The host's fight driver makes the pose on the
+   * character's own body and lays it on the bones after its clips; where the fighter stands is
+   * its entity's transform (set it: position x, y, z; rotation the yaw facing * pi/2 + turn).
+   * `crouched`: the key-pose stance is the crouch; `guard-up`: blocking; `mirrored`: facing the
+   * other way, the pose is the mirror image; `facing` +1 or -1; `grounded`: a standing state (the
+   * feet plant, the crouch applies); `crouch`: the crouch wanted; `guard`: the fists at the face,
+   * 0 to 1; `posture`: the spine kept near how the character is built; `look`: a point the face
+   * turns to (world) by `look-weight`; `turning`: how much of a turn round is still to show; `frozen`:
+   * the impact freeze; `bounce`: the idle's bounce on the key-pose stance; `target`: the other
+   * fighter (0 none), whose body the strike is aimed at and met against (a `fight-contact` event
+   * each step it is); `reach`: the fighter's real reach, metres (the glove lands that much further
+   * than the figure's own arm; 0 the figure's); `bulk`: how thick the body is to a blow (1 as
+   * built). The host answers with motion events named `down` (a thrown body came to rest) and
+   * `risen` (the get-up finished), each with the place and the yaw.
+   */
+  export interface FightStateCmd {
+    entity: Entity;
+    /**
+     * False ends the fight on this body: the clips have it again; the next `true` starts afresh.
+     */
+    on: boolean;
+    /**
+     * Where the fighter stands (world) and the yaw its object is turned by, this step.
+     */
+    place: Vec3;
+    yaw: number;
+    base: FightBase;
+    crouched: boolean;
+    guardUp: boolean;
+    /**
+     * The take whose hands make the fists in the guard (the fighter's idle); empty: the base's own hands.
+     */
+    fists: string;
+    mirrored: boolean;
+    facing: number;
+    grounded: boolean;
+    crouch: boolean;
+    guard: number;
+    posture: boolean;
+    look?: Vec3;
+    lookWeight: number;
+    strike: FightStrike;
+    turning: number;
+    /**
+     * The impact freeze after this step (the takes, the stagger and the blend stand still), and
+     * as it was at the start of it (`held`: the blows' springs, the legs' give, the rag-doll, the
+     * reaction and the rise stand still): a game whose freeze counts down inside its step says
+     * both, as Fight Lab's fighter has them.
+     */
+    frozen: boolean;
+    held: boolean;
+    bounce: number;
+    target: Entity;
+    reach: number;
+    bulk: number;
+    /**
+     * Frames to blend from the pose as it was, said on the step the state changes (0 none;
+     * -1 the driver's own four on a change of what plays).
+     */
+    blend: number;
+    /**
+     * A jump with no strike in it: where in its arc (0 leaving the floor, 1 landing; below 0
+     * no jump), its way (+1 in, -1 back, 0 straight up), a somersault.
+     */
+    arc: number;
+    jumpDir: number;
+    flip: boolean;
+    /**
+     * Nudges on the springs this step: the legs' give (a landing, a dash, a special's wind-up),
+     * the spine's pitch (an armored hit); `squash-reset` clears the legs' give (a jump leaving
+     * the floor); `recoil`: the striker's own recoil, by the blow's strength (0 none).
+     */
+    squash: number;
+    pitch: number;
+    squashReset: boolean;
+    recoil: number;
+    /**
+     * The base take's root: 0 as the take moves, 1 started where the fighter stands (a
+     * celebration), 2 held in place (a dance); `turn-to`: a turn about the vertical laid on the
+     * pose, radians (a winner turning to the camera).
+     */
+    anchor: number;
+    turnTo: number;
+    /**
+     * A round starts again: the blows' push, the stagger, the springs and the rag-doll cleared,
+     * the body standing where the game puts it; its takes cross-fade on.
+     */
+    reset: boolean;
+  }
+  /**
+   * A blow on a fighter: where (0 the head, 1 the body, 2 the legs), how hard (0 to 1), from
+   * which side (+1 its left, -1 its right, 0 straight on), rising (an uppercut), which leg
+   * (+1 left, -1 right); `dir` and `turn`: the way the blow came along the floor (+1 / -1, the
+   * striker's facing) and the striker's line's turn; the reaction take laid on top (empty: none)
+   * with its amount and frames; the stagger (from which side, up), off when `stagger` is
+   * false; `blocked`: taken on the guard, the
+   * block's push and the legs' give by `k` and nothing else; `throws`: the blow throws the body
+   * (a `fight-fall` follows), the push on the joints only.
+   */
+  export interface FightHitCmd {
+    entity: Entity;
+    zone: number;
+    k: number;
+    side: number;
+    rising: boolean;
+    leg: number;
+    dir: number;
+    turn: number;
+    reaction: string;
+    reactionAmount: number;
+    reactionFrames: number;
+    stagger: boolean;
+    staggerSide: number;
+    staggerUp: number;
+    blocked: boolean;
+    throws: boolean;
+  }
+  /**
+   * A fighter thrown into the rag-doll: moving at `velocity` (m/s, world), spinning at `spin`
+   * (rad/s) about the axis across the blow's line, whose angle on the floor is `turn`. `kick`:
+   * the body is thrown already (a hit in the air): the blow is blended into its flight instead.
+   */
+  export interface FightFallCmd {
+    entity: Entity;
+    velocity: Vec3;
+    spin: number;
+    turn: number;
+    kick: boolean;
+  }
+  /**
+   * A fighter up off the floor: the get-up take by how it lies (the kip-up when `quick`).
+   */
+  export interface FightGetUpCmd {
+    entity: Entity;
+    quick: boolean;
+  }
+  /**
+   * The fight camera, run on the host: on or off, the two fighters, how far it leans in
+   * (0 to 1), a wide shot held this many seconds (0: none this step), a shake added this
+   * step, the winner it goes in close on (0: none), and the ring (an open floor with ropes
+   * or a line between walls, the walls' half width, the ropes' line from the middle, the
+   * ring's sides).
+   */
+  export interface FightCameraCmd {
+    on: boolean;
+    a: Entity;
+    b: Entity;
+    closeUp: number;
+    wideFor: number;
+    shake: number;
+    hero: Entity;
+    openFloor: boolean;
+    half: number;
+    ropeLine: number;
+    sides: number;
+  }
+  /**
+   * Which kind of stop a running character asked to stand makes: `gradual`, it slows and
+   * stands upright; `hard`, it brakes. Read where the character's motion set has stops
+   * that state a kind (a run's, on the engine's shared set); a walk's stop and a sprint's
+   * stop are the same under both there.
+   * # Variants
+   *
+   * ## `"gradual"`
+   *
+   * ## `"hard"`
+   */
+  export type StopStyle = 'gradual' | 'hard';
+  /**
+   * How a walk to a spot is begun when the game knows more than the character's takes
+   * show: `moving`, the body is under way already (it comes out of a get-up, it was
+   * carried or thrown), so the walk is planned as of a body under way: no turn on the
+   * spot first, no one take from stand to stand, and a pace above the walk's needs room
+   * for its stop only, not for a start from standing.
+   * # Variants
+   *
+   * ## `"moving"`
+   */
+  export type WalkStart = 'moving';
+  /**
+   * How the movement system moves a character: by whole takes of a performer matched to
+   * what the game asks (`set-character-state`'s velocity is the request), their starts,
+   * stops and turns the performer's own. On by default for a character with a motion set
+   * (its package's own, else the engine's shared one); a character with none walks by the
+   * clips' blend whatever this says.
+   */
+  export interface SetCharacterMotionCmd {
+    entity: Entity;
+    /**
+     * Whether the movement system moves this character at all.
+     */
+    on: boolean;
+    /**
+     * The set to move by, by name: "own" (its package's), "shared" (the engine's), or a
+     * name the page gave its bridge. None keeps the set it has.
+     */
+    set?: string;
+    /**
+     * Whether the take carries the walker: the character's body (`move-character`) then
+     * travels at the take's own speed over the ground, so nothing slides and a start or a
+     * stop takes the time the performer took. Off, the body travels exactly as the game
+     * moves it and the feet keep up as they can.
+     */
+    carry: boolean;
+    /**
+     * How hard the search follows the request, 0..1; negative keeps what it has.
+     */
+    responsiveness: number;
+    /**
+     * How far the drawn character may leave the body to move as the take does, 0..1;
+     * negative keeps what it has.
+     */
+    naturalness: number;
+    /**
+     * Which kind of stop it makes when it runs and is asked to stand (the stick let go, a
+     * walk to a spot given up or arriving): gradual until a game says otherwise. None
+     * keeps what it has.
+     */
+    stop?: StopStyle;
+  }
+  /**
+   * Walk a character to a spot: it turns, walks there at `pace` and arrives facing
+   * `facing`. The `motion-event` `arrived` says it got there; `failed` says why not.
+   */
+  export interface WalkCharacterToCmd {
+    entity: Entity;
+    /**
+     * The spot, world space, on the floor.
+     */
+    target: Vec3;
+    /**
+     * The facing to arrive with, radians about +Y (0 faces +Z); none: as it arrives.
+     */
+    facing?: number;
+    /**
+     * Metres a second; 0 is the set's own walk.
+     */
+    pace: number;
+    /**
+     * How it stops: false, the takes' unhurried stops (a presenter, a character in a
+     * room); true, the shortest stops and turns the set has (it must be there now).
+     */
+    quick: boolean;
+    /**
+     * Which kind of stop this one walk ends with (`quick` says how soon it must be there,
+     * this says which kind). None: the character's own (`set-character-motion`'s `stop`);
+     * a `quick` walk that states none stops as a quick walk always did.
+     */
+    stop?: StopStyle;
+    /**
+     * How it is begun, when the game knows the body is under way already (`moving`).
+     * None: as the character's takes have the body, as ever.
+     */
+    start?: WalkStart;
+  }
+  /**
+   * Turn a character on the spot to face a way, by its set's own turns. The
+   * `motion-event` `arrived` (name "face") says when it faces there.
+   */
+  export interface FaceCharacterCmd {
+    entity: Entity;
+    /**
+     * Radians about +Y (0 faces +Z).
+     */
+    facing: number;
+    /**
+     * The quickest turn the set has, instead of an unhurried one.
+     */
+    quick: boolean;
+  }
+  /**
+   * The thing an action is done at, as the game has it.
+   */
+  export interface ActionObject {
+    /**
+     * The game's own number for it (a physics body's id), said back in events.
+     */
+    id: number;
+    /**
+     * Its middle, on the floor it stands on, world space.
+     */
+    position: Vec3;
+    /**
+     * The way across it, radians about +Y (0 is +Z).
+     */
+    yaw: number;
+    /**
+     * Its top over that floor (a beam: its underside), and its size across and along, metres.
+     */
+    height: number;
+    width: number;
+    depth: number;
+  }
+  /**
+   * Ask a character to do an action of its motion set (a hurdle, a jump, a sit), at an
+   * object when the action needs one. What follows is said as `motion-event`s: `started`,
+   * `contact`, `release`, `landed`, `done`, or `failed` with a reason.
+   */
+  export interface DoCharacterActionCmd {
+    entity: Entity;
+    /**
+     * The action's name in the set.
+     */
+    action: string;
+    object?: ActionObject;
+    /**
+     * The plain way, for a comparison: the take simply started, nothing fitted.
+     */
+    plain: boolean;
+  }
+  /**
+   * The side a move from the seat goes to: `left`, `right`, or `either` for the set's own
+   * (the first take of that move).
+   * # Variants
+   *
+   * ## `"either"`
+   *
+   * ## `"left"`
+   *
+   * ## `"right"`
+   */
+  export type SeatedSide = 'either' | 'left' | 'right';
+  /**
+   * What the hands that do not act do in a move from the seat: `performed`, as the take
+   * was; `follow`, let go of the bars for the lean; `hold`, both on the bars.
+   * # Variants
+   *
+   * ## `"performed"`
+   *
+   * ## `"follow"`
+   *
+   * ## `"hold"`
+   */
+  export type SeatedHands = 'performed' | 'follow' | 'hold';
+  /**
+   * A performed move from the seat of a thing the character sits on (`ride`): a kick, a
+   * punch, a grab, a throw, a reaction to a blow, by the move's name in the riding set
+   * (the engine's own, or the page's: `motion.riding`). The take plays over the seated
+   * pose on the limb it was performed with; around its strike the acting wrist or ankle is
+   * bent to `target` when one is given. What follows comes as `motion-event`s named by the
+   * move: `started` (`limb`), `contact` (`point`, `amount` metres short of the target,
+   * `reason` `out-of-range`), `release` (`point` and `velocity` of the wrist: give them to
+   * the thing thrown), `done`, `failed` (`reason`: `not-seated`, `not-available`,
+   * `unknown-move`, `not-in-pose`, `replaced`, `cancelled`, `unseated`).
+   */
+  export interface SeatedMoveCmd {
+    entity: Entity;
+    /**
+     * The move's name in the set (`kick`, `punch`, `grab`, `throw`, `hit` ...).
+     */
+    move: string;
+    side: SeatedSide;
+    /**
+     * Played that many times quicker than performed; 0 or 1 is the take's own rate.
+     */
+    rate: number;
+    hands: SeatedHands;
+    /**
+     * Hold the pose the move ends in (a thing carried) until the next move or `stop-seated-move`.
+     */
+    hold: boolean;
+    /**
+     * A point the acting wrist or ankle is bent to at the strike, world space; move it with
+     * `seated-target` as what is struck moves. None: the take as performed.
+     */
+    target?: Vec3;
+  }
+  /**
+   * Where a move from the seat is aimed now (the target of `seated-move-cmd`, moved as
+   * what is struck moves; the host reads it every frame). None takes the target away.
+   */
+  export interface SeatedTargetCmd {
+    entity: Entity;
+    target?: Vec3;
+  }
+  /**
+   * Thrown off what it sits on: the body leaves the seat on the physics, every part moving
+   * as what it rode moved (`linear`, metres a second; `angular`, radians a second, about
+   * `centre`, world space; none: about the hips), and the seat is let go. A blow may land
+   * on it next with `hit-character`. The `anim-event`s `fell` and `recovered` on the clip
+   * `ragdoll` say where it came to rest and when it stood again.
+   */
+  export interface EjectCharacterCmd {
+    entity: Entity;
+    linear: Vec3;
+    angular: Vec3;
+    centre?: Vec3;
+  }
+  /**
+   * Sit a character on a thing with rider spots, as `thing`'s `ride` does, with what a
+   * racing game adds: the hips shifted from the package's seat spot (`seat-shift`, metres in
+   * the spot's frame: x left, y up, z forward), the rider's own foot rests in place of the
+   * package's (`foot-rest`: the left one in the rest's parent's frame, the right mirrored)
+   * and the knees fitted to the machine's side once sat (`fit-knees`: a knee more than 3 cm
+   * out from the side beside it is given a spot on it, and the machine's shape keeps the
+   * body out). The thing's `ride` with entity 0 takes the character off.
+   */
+  export interface RideCmd {
+    /**
+     * The thing's place in the world's list.
+     */
+    thing: number;
+    entity: Entity;
+    seatShift?: Vec3;
+    footRest?: Vec3;
+    fitKnees: boolean;
+  }
+  /**
    * --- audio ----------------------------------------------------------
    */
   export interface PlaySoundCmd {
@@ -353,6 +948,150 @@ declare module 'gameable:engine/game@0.2.0' {
     velocity: Vec3;
   }
   /**
+   * Start music, crossfading from whatever plays. A single track streams; stems are decoded
+   * and sample-locked. With a bpm the host runs a beat clock and emits `beat` events.
+   */
+  export interface PlayMusicCmd {
+    /**
+     * Tracks played in order (more than one is a playlist); each streams from its asset.
+     */
+    tracks: Uint32Array;
+    /**
+     * Layers decoded whole and started together, sample-locked; when non-empty, `tracks` is ignored.
+     */
+    stems: Uint32Array;
+    /**
+     * Initial gain per stem, 0..1; missing entries are 1.
+     */
+    stemGains: Float32Array;
+    /**
+     * Tempo of every track or of the stems. 0: no beat clock, no `beat` events.
+     */
+    bpm: number;
+    /**
+     * Beats per bar; 0 means 4.
+     */
+    beatsPerBar: number;
+    /**
+     * Seconds from the start of the file to beat 0 (lead-in silence).
+     */
+    firstBeat: number;
+    /**
+     * Crossfade from the current music, in milliseconds; 0 cuts.
+     */
+    fadeMs: number;
+    /**
+     * Start now, or on the current music's next beat or bar.
+     */
+    start: BeatQuantize;
+    /**
+     * Loop the track, the playlist or the stems. A loop should be whole bars.
+     */
+    looping: boolean;
+    /**
+     * Linear gain.
+     */
+    volume: number;
+  }
+  /**
+   * Fade one stem of the current stems in or out.
+   */
+  export interface SetMusicLayerCmd {
+    /**
+     * Index into the `stems` of the last `play-music`.
+     */
+    layer: number;
+    /**
+     * Linear gain.
+     */
+    gain: number;
+    /**
+     * Ramp duration in milliseconds.
+     */
+    fadeMs: number;
+  }
+  /**
+   * Play a sound exactly on the music's next grid point, scheduled on the audio clock
+   * (sample-accurate). With no music grid it plays now.
+   */
+  export interface PlaySoundOnBeatCmd {
+    /**
+     * Guest-minted sound handle.
+     */
+    sound: SoundId;
+    /**
+     * Manifest asset handle.
+     */
+    asset: AssetId;
+    /**
+     * `beat`: next beat (or subdivision); `bar`: next bar; `now`: immediately.
+     */
+    quantize: BeatQuantize;
+    /**
+     * Grid points per beat: 1 beats, 2 eighths, 4 sixteenths. Ignored for `bar`. 0 means 1.
+     */
+    subdivision: number;
+    /**
+     * Linear gain.
+     */
+    volume: number;
+    /**
+     * Mixer bus.
+     */
+    bus: AudioBus;
+  }
+  /**
+   * Put a bus through an effect preset, each optional field overriding the preset's value.
+   */
+  export interface SetBusFxCmd {
+    /**
+     * Mixer bus.
+     */
+    bus: AudioBus;
+    /**
+     * The base setting; `dry` is every stage off.
+     */
+    preset: FxPreset;
+    /**
+     * Reverb wet level, 0..1.
+     */
+    reverb?: number;
+    /**
+     * Low-pass cutoff in Hz; 22000 or more is off.
+     */
+    lowpassHz?: number;
+    /**
+     * High-pass cutoff in Hz; 10 or less is off.
+     */
+    highpassHz?: number;
+    /**
+     * Whether the bus is compressed.
+     */
+    compressor?: boolean;
+    /**
+     * Ramp duration in milliseconds.
+     */
+    fadeMs: number;
+  }
+  /**
+   * How occluded a positioned sound is, as the game decides (usually from its own raycast):
+   * lowers the sound's low-pass cutoff and its gain.
+   */
+  export interface SetSoundOcclusionCmd {
+    /**
+     * Sound handle.
+     */
+    sound: SoundId;
+    /**
+     * 0 clear, 1 fully behind a wall.
+     */
+    amount: number;
+    /**
+     * Ramp duration in milliseconds.
+     */
+    fadeMs: number;
+  }
+  /**
    * --- engine ---------------------------------------------------------
    */
   export interface LoadAssetCmd {
@@ -386,6 +1125,257 @@ declare module 'gameable:engine/game@0.2.0' {
     action: ConversationAction;
     character: string;
     text: string;
+  }
+  /**
+   * A cutscene: a clip the page draws over the stage at a moment that
+   * matters. `preload` fetches it ahead so `play` starts at once; `skip` ends
+   * the one playing. The clip is a `video` asset of the manifest, never a
+   * URL; the end comes back as a `cutscene-event`.
+   * # Variants
+   *
+   * ## `"preload"`
+   *
+   * ## `"play"`
+   *
+   * ## `"skip"`
+   */
+  export type CutsceneAction = 'preload' | 'play' | 'skip';
+  export interface CutsceneCmd {
+    action: CutsceneAction;
+    /**
+     * The `video` asset. 0 for `skip`.
+     */
+    asset: AssetId;
+    /**
+     * Milliseconds of fade in and out over the stage.
+     */
+    fadeInMs: number;
+    fadeOutMs: number;
+    /**
+     * A tap or a key ends it early.
+     */
+    skippable: boolean;
+    /**
+     * The stage pauses under it (the time scale 0) and the game's sound is ducked.
+     */
+    pause: boolean;
+  }
+  /**
+   * Something asked of a loose thing in a made world: `push` an impulse at its
+   * middle (newton-seconds), `move` the middle of its base to a point (at
+   * rest), `reset` it to where the package had it, `reset-all` for every loose
+   * thing. Of a thing with moving parts: `joint` sets one joint (`vector.x` is
+   * the joint's place in the thing's list of joints, `vector.y` its value:
+   * degrees for a hinge, metres for a slide). Of a thing that drives: `drive`
+   * is the rider's wish, held until the next (`vector.x` steering to the right
+   * from -1 to 1, `vector.y` the brakes from 0 to 1, `vector.z` the throttle
+   * from -1 to 1). Of a thing with rider spots (a seat, grips, foot rests):
+   * `ride` sits a character on it (`vector.x` is the character's entity: its
+   * hips on the seat, its hands held to the grips, its feet on the rests), and
+   * with `vector.x` 0 whoever sits on it gets off. Of a thing in pieces:
+   * `break` lets its pieces go, each a body of its own (`vector`: metres a
+   * second added to each); named for one piece, that piece alone comes off.
+   * The thing is named by its place in the world's list, never a path.
+   * # Variants
+   *
+   * ## `"push"`
+   *
+   * ## `"move"`
+   *
+   * ## `"reset"`
+   *
+   * ## `"reset-all"`
+   *
+   * ## `"joint"`
+   *
+   * ## `"drive"`
+   *
+   * ## `"ride"`
+   *
+   * ## `"break"`
+   */
+  export type ThingAction =
+    'push' | 'move' | 'reset' | 'reset-all' | 'joint' | 'drive' | 'ride' | 'break';
+  export interface ThingCmd {
+    action: ThingAction;
+    /**
+     * The thing's place in the world's list; ignored by `reset-all`.
+     */
+    thing: number;
+    /**
+     * `push`: the impulse. `move`: the point. `joint`: which joint and its
+     * value. `drive`: steering, brakes, throttle. `ride`: the character's
+     * entity. Zero otherwise.
+     */
+    vector: Vec3;
+  }
+  /**
+   * The game's handling numbers for a thing that drives: the engine's own driving
+   * layer's (the launch, the grip, the turn), which a page's racing game runs on its
+   * machines and the authority runs on a machine once `machine` has given them.
+   */
+  export interface MachineHandling {
+    /**
+     * Unboosted top speed, metres a second.
+     */
+    topSpeed: number;
+    /**
+     * Seconds from rest to 20 metres a second on flat ground (a target the launch meets).
+     */
+    zeroToTwenty: number;
+    /**
+     * Yaw rate at full steer at low speed, radians a second.
+     */
+    turnLow: number;
+    /**
+     * Yaw rate at full steer at top speed, radians a second.
+     */
+    turnHigh: number;
+    /**
+     * How quickly sideways slip is taken out, per second.
+     */
+    grip: number;
+    /**
+     * Grip kept while braking hard and steering (a controlled slide), share.
+     */
+    slideGrip: number;
+  }
+  /**
+   * Where a machine is put, upright and still: the middle of its base on the point,
+   * turned to `heading` (radians, 0 is +z).
+   */
+  export interface MachinePlace {
+    position: Vec3;
+    heading: number;
+  }
+  /**
+   * How a thing that drives is driven for a game (`machine`): its handling for the
+   * engine's own driving layer, which then runs on the authority under the thing's
+   * `drive` wishes as a page's game runs it, and the conditions the game's rules set.
+   * The handling and the conditions are held until the next `machine` command for that
+   * thing; the timed effects and the place happen once, when given. A thing never given
+   * a handling drives on the physics' own controller alone.
+   */
+  export interface MachineCmd {
+    /**
+     * The thing's place in the world's list.
+     */
+    thing: number;
+    /**
+     * The game's handling for it; none leaves the handling it has.
+     */
+    handling?: MachineHandling;
+    /**
+     * The ground's grip under it now, 1 being asphalt (a game's surfaces).
+     */
+    surface: number;
+    /**
+     * Held upright by its rider; false once thrown off, when it goes over and slides.
+     */
+    balanced: boolean;
+    /**
+     * A person's machine: its turn grows the longer the steer is held and its lean is held
+     * to its turn. A bot's never by accident.
+     */
+    playerDriven: boolean;
+    /**
+     * Braking from a stop backs it up (off on a grid, while frozen).
+     */
+    mayReverse: boolean;
+    /**
+     * A boost's speed gain (0.25 is a quarter more) for these seconds from now; 0 seconds:
+     * nothing changes.
+     */
+    boost: number;
+    boostSeconds: number;
+    /**
+     * Oil: the share of its grip left for these seconds from now; 0 seconds: nothing changes.
+     */
+    gripScale: number;
+    gripSeconds: number;
+    /**
+     * A power cut: no engine and no grip help for these seconds from now; 0: nothing changes.
+     */
+    powerOffSeconds: number;
+    /**
+     * Put it somewhere now (a grid, a recovery pocket); none leaves it where it is.
+     */
+    place?: MachinePlace;
+  }
+  /**
+   * --- effects and post (vfx) ---
+   * # Variants
+   *
+   * ## `"play"`
+   *
+   * ## `"move"`
+   *
+   * ## `"stop"`
+   */
+  export type EffectAction = 'play' | 'move' | 'stop';
+  export interface EffectCmd {
+    action: EffectAction;
+    /**
+     * Guest-minted handle; 0 is a one-shot that cannot be moved or stopped.
+     */
+    effect: number;
+    /**
+     * Preset name: hit-sparks, explosion, smoke, fire, magic, dust, trail. `play` only.
+     */
+    preset: string;
+    /**
+     * World position; with `entity`, an offset from the entity.
+     */
+    position: Vec3;
+    /**
+     * Emission direction (a surface normal for sparks); zero is the preset's own.
+     */
+    direction: Vec3;
+    /**
+     * Follow an entity.
+     */
+    entity?: Entity;
+    /**
+     * Size multiplier; 1 is the preset.
+     */
+    scale: number;
+    /**
+     * Count and brightness multiplier; 1 is the preset.
+     */
+    intensity: number;
+    /**
+     * Colour override, linear RGB; over 1 glows under bloom.
+     */
+    tint?: Vec3;
+  }
+  /**
+   * # Variants
+   *
+   * ## `"none"`
+   *
+   * ## `"aces"`
+   *
+   * ## `"agx"`
+   *
+   * ## `"neutral"`
+   */
+  export type ToneMapping = 'none' | 'aces' | 'agx' | 'neutral';
+  export interface PostCmd {
+    /**
+     * Back to neutral before this command's fields apply.
+     */
+    reset: boolean;
+    bloom?: number;
+    bloomThreshold?: number;
+    bloomRadius?: number;
+    exposure?: number;
+    toneMapping?: ToneMapping;
+    contrast?: number;
+    saturation?: number;
+    tint?: Vec3;
+    vignette?: number;
+    fogColor?: Vec3;
+    fogDensity?: number;
   }
   /**
    * --- net and data (0.2.0) -----------------------------------------
@@ -426,6 +1416,37 @@ declare module 'gameable:engine/game@0.2.0' {
   export interface SetPlayerEntityCmd {
     player: number;
     entity: Entity;
+    spawn?: number;
+  }
+  /**
+   * A playtest mark: something a playtest should know happened, for the page's
+   * recorder, the agent that learns to play the game, and the reports that tell
+   * whoever makes the game where players die and get stuck. It changes nothing
+   * in the game; a page that is not playtesting ignores it.
+   */
+  export interface PlaytestCmd {
+    /**
+     * What happened: `death`, `win`, `checkpoint`, `damage`, `reward`, `goal`
+     * (where the player is meant to go), `player` (the entity they control),
+     * `restart`, or a word of the game's own.
+     */
+    kind: string;
+    /**
+     * How much: damage taken, a reward; 0 when it has no amount.
+     */
+    value: number;
+    /**
+     * The entity it concerns (the player, the goal), or 0.
+     */
+    entity: Entity;
+    /**
+     * Where, in world space: where the player died, where the goal is.
+     */
+    position?: Vec3;
+    /**
+     * Why, in a few words: a death's cause (`lava`, `fell`, `enemy:slime`). May be empty.
+     */
+    note: string;
   }
   /**
    * Persist one player's document (JSON). Authority only; the room's store decides when.
@@ -460,6 +1481,88 @@ declare module 'gameable:engine/game@0.2.0' {
      */
     take: string;
   }
+  export interface SpotLightCmd {
+    entity: Entity;
+    color: Vec3;
+    intensity: number;
+    radius: number;
+    angle: number;
+    penumbra: number;
+    cameraAttached: boolean;
+    enabled: boolean;
+  }
+  /**
+   * =====================================================================
+   * Frame protocol
+   * =====================================================================
+   */
+  export interface VehicleWheel {
+    mount: [number, number, number];
+    radius: number;
+    restLength: number;
+    travel: number;
+    springHz: number;
+    dampingRatio: number;
+    steer: boolean;
+    driven: boolean;
+    handbrake: boolean;
+  }
+  export interface VehicleSettings {
+    halfExtents: [number, number, number];
+    mass: number;
+    wheels: [VehicleWheel, VehicleWheel, VehicleWheel, VehicleWheel];
+    maxSpeed: number;
+    reverseSpeed: number;
+    acceleration: number;
+    brakeDeceleration: number;
+    reverseAsBrake: boolean;
+    steerAngle: number;
+    steerRate: number;
+    steeringBySpeed: Array<[number, number]>;
+    gripBySlip: Array<[number, number]>;
+    rearHandbrakeGrip: number;
+    driftRecovery: number;
+    rollingDrag: number;
+    downforce: number;
+    antiRoll: number;
+    uprightAssist: number;
+    airControl: number;
+  }
+  export interface VehicleInput {
+    throttle: number;
+    steer: number;
+    brake: number;
+    handbrake: number;
+  }
+  export interface VehicleWheelState {
+    compression: number;
+    spin: number;
+    slip: number;
+    grip: number;
+  }
+  export interface VehicleState {
+    speed: number;
+    supportBits: number;
+    steer: number;
+    reversing: boolean;
+    braking: boolean;
+    wheels: Array<VehicleWheelState>;
+  }
+  export interface AddVehicleCmd {
+    body: BodyId;
+    settings: VehicleSettings;
+    initialState: VehicleState;
+  }
+  export interface SetVehicleInputCmd {
+    body: BodyId;
+    controls: VehicleInput;
+    gripScale: number;
+  }
+  export interface ResetVehicleCmd {
+    body: BodyId;
+    position: Vec3;
+    rotation: Quat;
+  }
   export type Command =
     | CommandSpawn
     | CommandDespawn
@@ -474,12 +1577,28 @@ declare module 'gameable:engine/game@0.2.0' {
     | CommandApplyImpulse
     | CommandSetBodyEnabled
     | CommandMoveCharacter
+    | CommandAddJoint
+    | CommandRemoveJoint
+    | CommandSetJointMotor
     | CommandSpawnCharacter
     | CommandSetCharacterState
     | CommandSetClipWeights
     | CommandSetExpression
     | CommandLookAt
     | CommandSay
+    | CommandHitCharacter
+    | CommandRecoverCharacter
+    | CommandSetCharacterMotion
+    | CommandWalkCharacterTo
+    | CommandFaceCharacter
+    | CommandStopCharacterWalk
+    | CommandDoCharacterAction
+    | CommandCancelCharacterAction
+    | CommandSeatedMove
+    | CommandStopSeatedMove
+    | CommandSeatedTarget
+    | CommandEjectCharacter
+    | CommandRide
     | CommandPlaySound
     | CommandStopSound
     | CommandSetListener
@@ -487,13 +1606,37 @@ declare module 'gameable:engine/game@0.2.0' {
     | CommandSetPointerLock
     | CommandSetTimeScale
     | CommandConversation
+    | CommandCutscene
+    | CommandThing
+    | CommandMachine
     | CommandSend
     | CommandSetPlayerCamera
     | CommandSetPlayerHud
     | CommandSavePlayerData
     | CommandSaveGameData
     | CommandExchange
-    | CommandSetPlayerEntity;
+    | CommandSetPlayerEntity
+    | CommandPlaytest
+    | CommandPlayMusic
+    | CommandStopMusic
+    | CommandSetMusicLayer
+    | CommandPlaySoundOnBeat
+    | CommandSetBusFx
+    | CommandSetSoundOcclusion
+    | CommandEffect
+    | CommandSetPost
+    | CommandFightState
+    | CommandFightHit
+    | CommandFightFall
+    | CommandFightGetUp
+    | CommandFightCamera
+    | CommandAddVehicle
+    | CommandSetVehicleInput
+    | CommandResetVehicle
+    | CommandRemoveVehicle
+    | CommandPausePush
+    | CommandPausePop
+    | CommandSetSpotLight;
   /**
    * scene / render
    */
@@ -552,6 +1695,18 @@ declare module 'gameable:engine/game@0.2.0' {
     tag: 'move-character';
     val: MoveCharacterCmd;
   }
+  export interface CommandAddJoint {
+    tag: 'add-joint';
+    val: AddJointCmd;
+  }
+  export interface CommandRemoveJoint {
+    tag: 'remove-joint';
+    val: JointId;
+  }
+  export interface CommandSetJointMotor {
+    tag: 'set-joint-motor';
+    val: SetJointMotorCmd;
+  }
   /**
    * characters
    */
@@ -578,6 +1733,76 @@ declare module 'gameable:engine/game@0.2.0' {
   export interface CommandSay {
     tag: 'say';
     val: SayCmd;
+  }
+  export interface CommandHitCharacter {
+    tag: 'hit-character';
+    val: HitCharacterCmd;
+  }
+  /**
+   * Back into the animation: a character that is down (or reacting) blends back
+   * over about a second, where it stood.
+   */
+  export interface CommandRecoverCharacter {
+    tag: 'recover-character';
+    val: Entity;
+  }
+  export interface CommandSetCharacterMotion {
+    tag: 'set-character-motion';
+    val: SetCharacterMotionCmd;
+  }
+  export interface CommandWalkCharacterTo {
+    tag: 'walk-character-to';
+    val: WalkCharacterToCmd;
+  }
+  export interface CommandFaceCharacter {
+    tag: 'face-character';
+    val: FaceCharacterCmd;
+  }
+  /**
+   * Give up a walk to a spot: the character stops where it is, as its takes stop.
+   */
+  export interface CommandStopCharacterWalk {
+    tag: 'stop-character-walk';
+    val: Entity;
+  }
+  export interface CommandDoCharacterAction {
+    tag: 'do-character-action';
+    val: DoCharacterActionCmd;
+  }
+  /**
+   * Take an action's request back (it cannot be taken back between its gathering and
+   * its landing).
+   */
+  export interface CommandCancelCharacterAction {
+    tag: 'cancel-character-action';
+    val: Entity;
+  }
+  /**
+   * A performed move from the seat; `stop-seated-move` lets go of the one playing (its
+   * limb eases back onto its spot; a held pose is let go).
+   */
+  export interface CommandSeatedMove {
+    tag: 'seated-move';
+    val: SeatedMoveCmd;
+  }
+  export interface CommandStopSeatedMove {
+    tag: 'stop-seated-move';
+    val: Entity;
+  }
+  export interface CommandSeatedTarget {
+    tag: 'seated-target';
+    val: SeatedTargetCmd;
+  }
+  export interface CommandEjectCharacter {
+    tag: 'eject-character';
+    val: EjectCharacterCmd;
+  }
+  /**
+   * A character sat on a thing with rider spots, with a racing game's additions.
+   */
+  export interface CommandRide {
+    tag: 'ride';
+    val: RideCmd;
   }
   /**
    * audio
@@ -613,6 +1838,21 @@ declare module 'gameable:engine/game@0.2.0' {
     tag: 'conversation';
     val: ConversationCmd;
   }
+  export interface CommandCutscene {
+    tag: 'cutscene';
+    val: CutsceneCmd;
+  }
+  export interface CommandThing {
+    tag: 'thing';
+    val: ThingCmd;
+  }
+  /**
+   * A made world's machine driven for a game (amended into 0.2.0).
+   */
+  export interface CommandMachine {
+    tag: 'machine';
+    val: MachineCmd;
+  }
   /**
    * net and data (0.2.0)
    */
@@ -645,10 +1885,107 @@ declare module 'gameable:engine/game@0.2.0' {
     val: SetPlayerEntityCmd;
   }
   /**
-   * =====================================================================
-   * Frame protocol
-   * =====================================================================
+   * playtest
    */
+  export interface CommandPlaytest {
+    tag: 'playtest';
+    val: PlaytestCmd;
+  }
+  /**
+   * audio: music, beat scheduling, bus effects, occlusion (amended into 0.2.0)
+   */
+  export interface CommandPlayMusic {
+    tag: 'play-music';
+    val: PlayMusicCmd;
+  }
+  /**
+   * Fade the music out over the given milliseconds, then stop it.
+   */
+  export interface CommandStopMusic {
+    tag: 'stop-music';
+    val: number;
+  }
+  export interface CommandSetMusicLayer {
+    tag: 'set-music-layer';
+    val: SetMusicLayerCmd;
+  }
+  export interface CommandPlaySoundOnBeat {
+    tag: 'play-sound-on-beat';
+    val: PlaySoundOnBeatCmd;
+  }
+  export interface CommandSetBusFx {
+    tag: 'set-bus-fx';
+    val: SetBusFxCmd;
+  }
+  export interface CommandSetSoundOcclusion {
+    tag: 'set-sound-occlusion';
+    val: SetSoundOcclusionCmd;
+  }
+  /**
+   * vfx
+   */
+  export interface CommandEffect {
+    tag: 'effect';
+    val: EffectCmd;
+  }
+  export interface CommandSetPost {
+    tag: 'set-post';
+    val: PostCmd;
+  }
+  /**
+   * the fight kit's script door (amended into 0.2.0)
+   */
+  export interface CommandFightState {
+    tag: 'fight-state';
+    val: FightStateCmd;
+  }
+  export interface CommandFightHit {
+    tag: 'fight-hit';
+    val: FightHitCmd;
+  }
+  export interface CommandFightFall {
+    tag: 'fight-fall';
+    val: FightFallCmd;
+  }
+  export interface CommandFightGetUp {
+    tag: 'fight-get-up';
+    val: FightGetUpCmd;
+  }
+  export interface CommandFightCamera {
+    tag: 'fight-camera';
+    val: FightCameraCmd;
+  }
+  /**
+   * vehicles (amended into 0.2.0; append to preserve existing case indices)
+   */
+  export interface CommandAddVehicle {
+    tag: 'add-vehicle';
+    val: AddVehicleCmd;
+  }
+  export interface CommandSetVehicleInput {
+    tag: 'set-vehicle-input';
+    val: SetVehicleInputCmd;
+  }
+  export interface CommandResetVehicle {
+    tag: 'reset-vehicle';
+    val: ResetVehicleCmd;
+  }
+  export interface CommandRemoveVehicle {
+    tag: 'remove-vehicle';
+    val: BodyId;
+  }
+  export interface CommandPausePush {
+    tag: 'pause-push';
+    val: string;
+  }
+  export interface CommandPausePop {
+    tag: 'pause-pop';
+    val: string;
+  }
+  export interface CommandSetSpotLight {
+    tag: 'set-spot-light';
+    val: SpotLightCmd;
+  }
   export interface FrameInput {
     /**
      * Monotonic fixed-step counter, starting at 0.
@@ -690,8 +2027,23 @@ declare module 'gameable:engine/game@0.2.0' {
      * are back: the guest reads it as held (the host role passes on).
      */
     players: Array<PlayerInput>;
+    /**
+     * Version 1: header [version=1, stride=22], then rows:
+     * body, signed speed, support bits, steer radians, reversing, braking,
+     * four wheels in settings order, each compression, spin, slip, grip.
+     * Empty means unavailable. Unknown versions are ignored, malformed v1 rejected.
+     */
+    vehicles: Float32Array;
+  }
+  export interface LocalLook {
+    yaw: number;
+    pitch: number;
   }
   export interface FrameOutput {
+    /**
+     * Final local look after the game camera rules, for this input sequence.
+     */
+    look?: LocalLook;
     /**
      * Entity transforms the host should apply, STRIDE 12, one row per entity:
      *   [0]  entity id
@@ -718,6 +2070,11 @@ declare module 'gameable:engine/game@0.2.0' {
      * none means "unchanged, keep showing the previous HUD".
      */
     hud?: string;
+    /**
+     * UI model as JSON. Emit only when it changed since the last frame;
+     * none means "unchanged, keep showing the previous UI".
+     */
+    ui?: string;
   }
   /**
    * =====================================================================

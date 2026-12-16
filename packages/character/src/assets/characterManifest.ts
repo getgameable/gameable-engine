@@ -6,7 +6,7 @@
 //
 //   rig               { backend, pack, control_names, vertex_count }
 //                     WHICH rig drives the branches, decided by the BUNDLE rather
-//                     than by a URL flag as the POC decided it. A game has no URL to
+//                     than by a URL flag as it used to be. A game has no URL to
 //                     carry a flag in, and "which rig posed this face" is the first
 //                     question asked of a wrong-looking one — so the bundle states it
 //                     and the answer is the same on every machine.
@@ -21,13 +21,13 @@
 // DEFAULTS FOR A LEGACY BUNDLE, which is every bundle shipped so far:
 //
 //   rig.backend       'orl'. The alternative was `rig2mesh`, the distilled per-branch
-//                     ONNX the POC defaulted to; it is not ported (it cost ~74 MB PER
+//                     ONNX that used to be the default; it is gone (it cost ~74 MB PER
 //                     BRANCH and the exact rig replaces it), so a bundle that ships
 //                     only a `rig2mesh` renders at its neutral pose and says so.
 //   rig.control_names the bundle's own `rig_names.json`.
 //   expression_space  `arkit52`, mapped through the isaac gather
-//                     (`rig/arkit/rigGatherFromNames.ts`) — which is exactly what the
-//                     POC did for every live-driven character.
+//                     (`rig/arkit/rigGatherFromNames.ts`) — which is exactly what was
+//                     always done for every live-driven character.
 
 import type { SceneManifest } from './sceneManifest.js';
 

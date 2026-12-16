@@ -1,6 +1,6 @@
 {
   "name": "@gameable/assets-placeholder",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "CC0 placeholder assets so the scaffolds run with zero LFS or configuration.",
@@ -15,15 +15,19 @@
   },
   "types": "./dist/index.d.ts",
   "dependencies": {
-    "@gameable/assets": "0.0.0"
+    "@gameable/assets": "0.2.0"
   },
   "files": [
     "dist",
-    "assets"
+    "assets",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "generate": "node scripts/gen-arena.mjs && node scripts/gen-sfx.mjs && node scripts/gen-face.mjs",
     "prebuild": "npm run generate",
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   }
 }

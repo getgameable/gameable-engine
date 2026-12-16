@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "horror",
+  "title": "Survival horror",
+  "description": "Explore a dark interior, conserve flashlight battery and stamina, evade a stalker and collect three keys to escape.",
+  "genres": ["horror", "survival"],
+  "camera": ["first-person"],
+  "input": ["keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["flashlight", "stamina", "stalker", "keys", "notes", "escape", "dark", "interior"],
+  "examplePrompts": ["Escape a dark interior while a stalker hunts by sight and sprint footsteps."],
+  "limits": [
+    "Legacy page template: edit src/game.ts rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script."
+  ],
+  "notSupported": [
+    "Multiplayer without adapting the script",
+    "Hiding lockers",
+    "Procedural interiors",
+    "Generic player parity with the template host page"
+  ]
+}

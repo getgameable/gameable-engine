@@ -18,6 +18,8 @@
 export interface PublicRoom {
   /** The room code (`?room=CODE` joins it). */
   readonly code: string;
+  /** Pinned game version for stored bundles; absent for catalog rooms. */
+  readonly version?: string;
   /** Seats taken, held ones included. */
   readonly players: number;
   /** Seats in the room. */

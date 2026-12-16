@@ -1,12 +1,10 @@
 // The character runtime: a loaded bundle plus a splat sink in, an imperative handle
 // out.
 //
-// Replaces aos-threejs-poc/src/ogs/graph/neutralBranchSystem.ts and
-// inference/headTeethEngine.js @ cdd63b10 — the mount and the per-frame engine, which
-// were separate only because one was a React component's entry point and the other
-// was not.
+// The mount and the per-frame engine are one object: they used to be separate only
+// because one was a React component's entry point and the other was not.
 //
-// THE THREE THINGS THAT MAKE THIS WORK, all inherited from the POC:
+// THE THREE THINGS THAT MAKE THIS WORK:
 //
 //   TWO SUBMISSIONS PER UPDATE, and the split is the ORT boundary, not an accident.
 //   Every branch's rig deform, vertex transform, jacobians and plücker rays go into
@@ -189,7 +187,7 @@ const CAMERA_EPSILON_QUAT = 1e-4;
  *
  * @example
  * ```ts
- * const bundle = await loadCharacterBundle('/assets/characters/myra');
+ * const bundle = await loadCharacterBundle('assets/characters/myra');
  * const character = await createCharacter(bundle, { renderer, scene, sink });
  * character.setExpression(arkitWeights);
  * character.update(dt, camera);

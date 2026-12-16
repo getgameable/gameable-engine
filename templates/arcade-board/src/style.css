@@ -1,0 +1,169 @@
+/* Gameable tokens (STYLE.md), the page's words and controls, the loading screen. */
+:root {
+  --canvas: #141519;
+  --s1: #1c1d22;
+  --border: #2e2f36;
+  --text: #f2f2f4;
+  --muted: #9a9ba3;
+  --mint: #74ecc6;
+  --pink: #ff7ab8;
+  --glass: rgba(28, 29, 34, 0.6);
+  --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--text);
+  font: 500 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  touch-action: none;
+}
+#canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#status {
+  position: fixed;
+  left: 28px;
+  right: 28px;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  padding: 14px 16px;
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  color: var(--pink);
+  font: 500 12px/1.45 var(--mono);
+  white-space: pre-wrap;
+  z-index: 40;
+}
+.hidden {
+  display: none !important;
+}
+.ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+.ui button {
+  pointer-events: auto;
+  font: 700 13px var(--font);
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 12px 22px;
+  min-width: 56px;
+  min-height: 48px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+}
+.loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: var(--canvas);
+  background-size: cover;
+  background-position: center;
+  display: grid;
+  place-items: end center;
+  transition: opacity 0.7s;
+}
+.loading-veil {
+  position: absolute;
+  inset: 0;
+  background: var(--glass);
+}
+.loading-card {
+  position: relative;
+  text-align: center;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  width: min(520px, 86vw);
+}
+.loading-title {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  text-transform: uppercase;
+}
+.loading-subtitle {
+  color: var(--mint);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+.loading-heroes {
+  color: var(--muted);
+  font-size: 13px;
+}
+.loading-bar {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.loading-fill {
+  height: 100%;
+  width: 0;
+  background: var(--mint);
+  transition: width 0.3s;
+}
+.loading-words {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.loading-out {
+  opacity: 0;
+  pointer-events: none;
+}
+.loading-failed .loading-words {
+  color: var(--pink);
+}
+/* Arcade board uses the shared tokens and floating card rules. */
+:root {
+  --canvas: #141519;
+  --glass: rgba(28, 29, 34, 0.6);
+  --onmint: #0e1f1a;
+}
+.gm-card {
+  position: absolute;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+}
+.counters {
+  top: 28px;
+  left: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.banner {
+  bottom: 96px;
+  left: 28px;
+}
+.ui .gm-cta {
+  position: absolute;
+  right: 28px;
+  bottom: 28px;
+  padding: 18px 28px;
+  color: var(--onmint);
+  background: var(--mint);
+  font: 800 16px var(--font);
+  box-shadow: 0 12px 30px rgba(255, 122, 184, 0.45);
+}

@@ -18,6 +18,8 @@ renderer's buffers. Because the guest is a value-in, value-out function,
 `npm run dev` can run the _same_ TypeScript directly in the host's realm with no
 build step, and a parity test hashes both modes to keep them honest.
 
+[Camera](./camera.md) covers rigs, actor views, transitions, captures and editor tools.
+
 ## One frame, end to end
 
 ```
@@ -73,6 +75,7 @@ below it is presentation and may be skipped, interpolated or degraded.
 | [Engine modules](./modules.md)          | How a host subsystem plugs in, `order`, services           |
 | [Assets and the manifest](./assets.md)  | `assets.json`, string ids, handles, loaders                |
 | [The wasm boundary](./wasm-boundary.md) | The WIT world, the JS shapes, direct vs wasm mode          |
+| [Gameplay building blocks](./gameplay.md) | Timers, tweens, zones, health, bags, quests, waves and turns |
 | [ECS and game code](./ecs.md)           | `defineGame`, bitecs, tick order, zero allocation          |
 | [Gaussian splats](./splats.md)          | The four GPU buffers, sorting, slots, the fork             |
 | [Splat characters](./characters.md)     | Rig, decoders, lift, rig backends, expression spaces       |

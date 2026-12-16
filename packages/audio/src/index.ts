@@ -63,6 +63,45 @@ export type {
 } from './engine';
 
 /**
+ * The music player's contract: streamed tracks, playlists, sample-locked
+ * stems and a beat clock on the AudioContext clock. `engine.music` is one.
+ *
+ * @example
+ * ```ts
+ * import { createAudioEngine } from 'gameable/audio';
+ *
+ * const engine = createAudioEngine();
+ * engine.music.play({ tracks: [{ url: 'music/theme.ogg' }], grid: { bpm: 120 }, fadeMs: 2000 });
+ * const nextBar = engine.music.nextGridTime('bar');
+ * ```
+ */
+export { createMusicPlayer } from './music';
+export type {
+  BeatGrid,
+  BeatTick,
+  MusicPlayer,
+  MusicPlayerOptions,
+  PlayMusicArgs,
+  Quantize,
+  StreamedTrack,
+} from './music';
+
+/**
+ * Bus effects and the distance low-pass: presets, overrides and the curve.
+ *
+ * @example
+ * ```ts
+ * import { createAudioEngine, FX_PRESETS } from 'gameable/audio';
+ *
+ * const engine = createAudioEngine();
+ * engine.setBusFx('sfx', { preset: 'cave' }, 500);
+ * console.log(FX_PRESETS.includes('underwater')); // true
+ * ```
+ */
+export { DEFAULT_DISTANCE_LOWPASS, FX_PRESETS } from './fx';
+export type { BusFx, DistanceLowpass, FxPreset } from './fx';
+
+/**
  * `audio(options)` is the `'audio'` `EngineModule`. Its `init` returns the
  * engine — so the registry publishes it as the `'audio'` service — and installs
  * the one-time pointerdown/keydown listener that unlocks the context. Its
@@ -97,6 +136,24 @@ export { audio } from './module';
  * ```
  */
 export type { AudioModule, AudioModuleOptions } from './module';
+
+/**
+ * Sound on the first touch, on every phone: the session type under the
+ * silent switch, the silent loop for older phones, the resume inside the tap,
+ * and again after a call or the lock screen suspended the context. The module
+ * arms it for you; use it alone on a context of your own.
+ *
+ * @example
+ * ```ts
+ * import { createAudioUnlock } from 'gameable/audio';
+ *
+ * const unlock = createAudioUnlock(new AudioContext());
+ * console.log(unlock.running); // false until the first touch
+ * unlock.dispose();
+ * ```
+ */
+export { createAudioUnlock, isAppleTouchDevice } from './unlock';
+export type { AudioUnlock, AudioUnlockOptions } from './unlock';
 
 /*
  * Merge the audio service into the engine's typed service table, so

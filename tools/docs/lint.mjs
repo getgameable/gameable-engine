@@ -14,6 +14,7 @@
  * 8. `llms*.txt` freshness: regenerate into a temp directory and diff.
  * 9. Size budgets for the generated bundles, with each bundle's headroom and a
  *    warning for any with less than 5% of its budget left.
+ * 10. Game-file addresses in code examples are relative, with explicit opt-outs.
  *
  * `docs/api/` is generated (TypeDoc, gitignored) and the link check walks it, so
  * this script generates it first when it is missing. That is the same ordering
@@ -37,7 +38,9 @@ import {
   packageNames,
   ROOT,
 } from './gen-llms.mjs';
+import { ACTOR_OUTPUTS, generateActors } from './gen-actors.mjs';
 import { publishLlms } from './publish-llms.mjs';
+import { rootPathProblems } from './root-paths.mjs';
 
 /** Headings every package README must carry, in order. */
 const README_HEADINGS = [
@@ -295,6 +298,24 @@ function checkBundles() {
       );
     }
     for (const warning of headroomWarnings(report)) console.warn(`  warning: ${warning}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** Regenerate catalog artifacts in isolation; stale schemas and references fail together. */
+async function checkActors() {
+  const tmp = mkdtempSync(join(tmpdir(), 'gameable-actor-docs-'));
+  try {
+    await generateActors(tmp);
+    for (const name of ACTOR_OUTPUTS) {
+      if (
+        !existsSync(join(ROOT, name)) ||
+        readFileSync(join(ROOT, name), 'utf8') !== readFileSync(join(tmp, name), 'utf8')
+      ) {
+        fail(name, 'missing or stale; run `npm run docs:llms` and commit the result');
+      }
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -590,6 +611,21 @@ function checkSchemas() {
   }
 }
 
+/** Check game-file addresses in guides, template READMEs and generated bundles. */
+function checkRootPaths() {
+  const files = [
+    // docs/api is TypeDoc output from doc comments (gameUrl's own examples use '/x' on purpose); not a guide.
+    ...walk('docs', /\.md$/).filter((f) => !f.startsWith('docs/api/')),
+    ...packageNames().map((name) => `packages/${name}/README.md`),
+    ...templateNames().map((name) => `templates/${name}/README.md`),
+    ...readdirSync(ROOT).filter((name) => /^llms.*\.txt$/.test(name)),
+  ];
+  for (const file of files) {
+    if (!existsSync(join(ROOT, file))) continue;
+    failures.push(...rootPathProblems(file, readFileSync(join(ROOT, file), 'utf8')));
+  }
+}
+
 console.log('docs:lint');
 ensureApiDocs();
 try {
@@ -605,6 +641,12 @@ checkRecipeIndex();
 checkSnippets();
 checkTodos();
 checkSchemas();
+checkRootPaths();
+try {
+  await checkActors();
+} catch (err) {
+  fail('actor catalog', err instanceof Error ? err.message : String(err));
+}
 
 try {
   checkBundles();

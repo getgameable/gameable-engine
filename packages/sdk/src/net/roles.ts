@@ -37,10 +37,19 @@ export { AUTHORITY_SENDER, MAX_PLAYER_ID };
 /** The `net` block of `game-config.options`, validated. */
 export interface NetConfig {
   role: NetRole;
+  /** True for Play Solo’s in-page authority; false for online rooms. */
+  soloRoom: boolean;
   /** The player this page belongs to on a client; 0 elsewhere. */
   localPlayer: number;
   /** The highest player id a slot is made for (slots `0..maxPlayers`). */
   maxPlayers: number;
+  /**
+   * Whether this client page actually predicts its own character body
+   * (`features.multiplayer.predict`, carried through the client loop's own
+   * `predict` option). False on the authority and in solo, and false on a
+   * client whose page declares the feature but never passes it to its loop.
+   */
+  predict: boolean;
 }
 
 /**
@@ -91,7 +100,13 @@ export function parseNetOptions(options: string | undefined, seats?: number): Ne
  * @throws {Error} Naming the bad value, when the options are malformed.
  */
 function parseOptions(options: string | undefined): NetConfig {
-  const out: NetConfig = { role: 'solo', localPlayer: 0, maxPlayers: DEFAULT_MAX_PLAYERS };
+  const out: NetConfig = {
+    role: 'solo',
+    soloRoom: false,
+    localPlayer: 0,
+    maxPlayers: DEFAULT_MAX_PLAYERS,
+    predict: false,
+  };
   if (options === undefined) return out;
   let parsed: unknown;
   try {
@@ -105,7 +120,14 @@ function parseOptions(options: string | undefined): NetConfig {
   if (typeof block !== 'object') {
     throw new Error(`game-config.options net must be an object, got ${JSON.stringify(block)}`);
   }
-  const net = block as { role?: unknown; localPlayer?: unknown; maxPlayers?: unknown };
+  const net = block as {
+    role?: unknown;
+    localPlayer?: unknown;
+    maxPlayers?: unknown;
+    predict?: unknown;
+    soloRoom?: unknown;
+  };
+  if (typeof net.predict === 'boolean') out.predict = net.predict;
   const role = net.role;
   if (role === 'authority' || role === 'client') out.role = role;
   else if (role !== undefined && role !== 'solo') {
@@ -113,6 +135,7 @@ function parseOptions(options: string | undefined): NetConfig {
       `game-config.options net.role must be "solo", "authority" or "client", got ${JSON.stringify(role)}`,
     );
   }
+  out.soloRoom = out.role === 'authority' && net.soloRoom === true;
   if (isId(net.maxPlayers)) out.maxPlayers = Math.min(net.maxPlayers, MAX_PLAYER_ID);
   if (out.role === 'client' && isId(net.localPlayer) && net.localPlayer <= MAX_PLAYER_ID) {
     out.localPlayer = net.localPlayer;

@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "WorldText",
+      "name": "houseSign",
+      "position": [-6, 2, 0],
+      "props": {
+        "text": "House"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "shopSign",
+      "position": [6, 2, 0],
+      "props": {
+        "text": "Shop"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "pierSign",
+      "position": [0, 2, -8],
+      "props": {
+        "text": "Pier"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "boardSign",
+      "position": [0, 2.5, 0],
+      "props": {
+        "text": "E: choose a job"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "wardrobeSign",
+      "position": [-6, 2.5, 0],
+      "props": {
+        "text": "E: change outfit"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "merchantSign",
+      "position": [6, 2.5, 0],
+      "props": {
+        "text": "E: sell fish"
+      }
+    },
+    {
+      "class": "WorldText",
+      "name": "stallSign",
+      "position": [8, 2.5, 1],
+      "props": {
+        "text": "E: cook a meal"
+      }
+    }
+  ]
+}

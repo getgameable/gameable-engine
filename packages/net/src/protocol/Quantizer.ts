@@ -18,7 +18,7 @@ const LANE_MAX = 511;
 /** Lane units per unit of a quaternion component. */
 const LANE_SCALE = LANE_MAX / Math.SQRT1_2;
 /** The identity rotation's word: w (index 3) dropped, the rest zero. */
-const IDENTITY = (3 << 30) >>> 0;
+const IDENTITY = 3 << 30;
 
 /**
  * Position and rotation quantisation for the rows codec.
@@ -70,54 +70,7 @@ export class Quantizer {
    * @returns The unsigned 32-bit word.
    */
   packQuat(x: number, y: number, z: number, w: number): number {
-    const length = Math.sqrt(x * x + y * y + z * z + w * w);
-    if (!Number.isFinite(length) || length === 0) return IDENTITY;
-    let dropped = 3;
-    let largest = Math.abs(w);
-    if (Math.abs(x) > largest) {
-      dropped = 0;
-      largest = Math.abs(x);
-    }
-    if (Math.abs(y) > largest) {
-      dropped = 1;
-      largest = Math.abs(y);
-    }
-    if (Math.abs(z) > largest) {
-      dropped = 2;
-      largest = Math.abs(z);
-    }
-    const sign = (dropped === 0 ? x : dropped === 1 ? y : dropped === 2 ? z : w) < 0 ? -1 : 1;
-    const k = sign / length;
-    // The three kept components, in ascending index order, and the dropped one.
-    const a = (dropped === 0 ? y : x) * k;
-    const b = (dropped <= 1 ? z : y) * k;
-    const c = (dropped <= 2 ? w : z) * k;
-    const d = largest / length;
-    const fa = Math.floor(a * LANE_SCALE);
-    const fb = Math.floor(b * LANE_SCALE);
-    const fc = Math.floor(c * LANE_SCALE);
-    let best = Infinity;
-    let word = IDENTITY;
-    for (let m = 0; m < 8; m += 1) {
-      const la = clampLane(fa + (m & 1));
-      const lb = clampLane(fb + ((m >> 1) & 1));
-      const lc = clampLane(fc + ((m >> 2) & 1));
-      const qa = la / LANE_SCALE;
-      const qb = lb / LANE_SCALE;
-      const qc = lc / LANE_SCALE;
-      const rebuilt = Math.sqrt(Math.max(0, 1 - qa * qa - qb * qb - qc * qc));
-      const error = Math.max(
-        Math.abs(qa - a),
-        Math.abs(qb - b),
-        Math.abs(qc - c),
-        Math.abs(rebuilt - d),
-      );
-      if (error < best) {
-        best = error;
-        word = ((dropped << 30) | ((la & 0x3ff) << 20) | ((lb & 0x3ff) << 10) | (lc & 0x3ff)) >>> 0;
-      }
-    }
-    return word;
+    return packQuatWord(x, y, z, w) >>> 0;
   }
 
   /**
@@ -196,4 +149,66 @@ export function packQuat(x: number, y: number, z: number, w: number): number {
  */
 export function unpackQuat(packed: number, out: Float32Array, offset: number): void {
   shared.unpackQuat(packed, out, offset);
+}
+
+/**
+ * Encode the same bits as packQuat, kept signed until DataView writes them.
+ * Returning an unsigned value above V8's small-integer range boxes one number
+ * per row when this large encoder cannot be inlined into the codec.
+ *
+ * @param x Quaternion x.
+ * @param y Quaternion y.
+ * @param z Quaternion z.
+ * @param w Quaternion w.
+ * @returns Signed 32-bit word; setUint32 writes its unchanged bit pattern.
+ */
+export function packQuatWord(x: number, y: number, z: number, w: number): number {
+  const length = Math.sqrt(x * x + y * y + z * z + w * w);
+  if (!Number.isFinite(length) || length === 0) return IDENTITY;
+  let dropped = 3;
+  let largest = Math.abs(w);
+  if (Math.abs(x) > largest) {
+    dropped = 0;
+    largest = Math.abs(x);
+  }
+  if (Math.abs(y) > largest) {
+    dropped = 1;
+    largest = Math.abs(y);
+  }
+  if (Math.abs(z) > largest) {
+    dropped = 2;
+    largest = Math.abs(z);
+  }
+  const sign = (dropped === 0 ? x : dropped === 1 ? y : dropped === 2 ? z : w) < 0 ? -1 : 1;
+  const k = sign / length;
+  // The three kept components, in ascending index order, and the dropped one.
+  const a = (dropped === 0 ? y : x) * k;
+  const b = (dropped <= 1 ? z : y) * k;
+  const c = (dropped <= 2 ? w : z) * k;
+  const d = largest / length;
+  const fa = Math.floor(a * LANE_SCALE);
+  const fb = Math.floor(b * LANE_SCALE);
+  const fc = Math.floor(c * LANE_SCALE);
+  let best = Infinity;
+  let word = IDENTITY;
+  for (let m = 0; m < 8; m += 1) {
+    const la = clampLane(fa + (m & 1));
+    const lb = clampLane(fb + ((m >> 1) & 1));
+    const lc = clampLane(fc + ((m >> 2) & 1));
+    const qa = la / LANE_SCALE;
+    const qb = lb / LANE_SCALE;
+    const qc = lc / LANE_SCALE;
+    const rebuilt = Math.sqrt(Math.max(0, 1 - qa * qa - qb * qb - qc * qc));
+    const error = Math.max(
+      Math.abs(qa - a),
+      Math.abs(qb - b),
+      Math.abs(qc - c),
+      Math.abs(rebuilt - d),
+    );
+    if (error < best) {
+      best = error;
+      word = (dropped << 30) | ((la & 0x3ff) << 20) | ((lb & 0x3ff) << 10) | (lc & 0x3ff);
+    }
+  }
+  return word;
 }

@@ -1,0 +1,226 @@
+{
+  "$schema": "https://engine.gameable.com/schemas/level.schema.json",
+  "format": 1,
+  "actors": [
+    {
+      "name": "navigation",
+      "class": "NavigationBounds",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [11.4, 3, 11.4],
+        "cellSize": 0.5,
+        "agentRadius": 0.4,
+        "build": "flat"
+      }
+    },
+    {
+      "name": "floor",
+      "class": "MeshActor",
+      "position": [0, -0.25, 0],
+      "props": {
+        "asset": "cube-muted",
+        "scale": [24, 0.5, 24],
+        "collision": "block",
+        "halfExtents": [12.0, 0.25, 12.0]
+      }
+    },
+    {
+      "name": "north",
+      "class": "MeshActor",
+      "position": [0, 0.6, -12],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [24, 1.2, 0.5],
+        "collision": "block",
+        "halfExtents": [12.0, 0.6, 0.25]
+      }
+    },
+    {
+      "name": "northNav",
+      "class": "NavigationModifier",
+      "position": [0, 0, -12],
+      "props": {
+        "halfExtents": [12.4, 3, 0.65]
+      }
+    },
+    {
+      "name": "south",
+      "class": "MeshActor",
+      "position": [0, 0.6, 12],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [24, 1.2, 0.5],
+        "collision": "block",
+        "halfExtents": [12.0, 0.6, 0.25]
+      }
+    },
+    {
+      "name": "southNav",
+      "class": "NavigationModifier",
+      "position": [0, 0, 12],
+      "props": {
+        "halfExtents": [12.4, 3, 0.65]
+      }
+    },
+    {
+      "name": "west",
+      "class": "MeshActor",
+      "position": [-12, 0.6, 0],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [0.5, 1.2, 24],
+        "collision": "block",
+        "halfExtents": [0.25, 0.6, 12.0]
+      }
+    },
+    {
+      "name": "westNav",
+      "class": "NavigationModifier",
+      "position": [-12, 0, 0],
+      "props": {
+        "halfExtents": [0.65, 3, 12.4]
+      }
+    },
+    {
+      "name": "east",
+      "class": "MeshActor",
+      "position": [12, 0.6, 0],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [0.5, 1.2, 24],
+        "collision": "block",
+        "halfExtents": [0.25, 0.6, 12.0]
+      }
+    },
+    {
+      "name": "eastNav",
+      "class": "NavigationModifier",
+      "position": [12, 0, 0],
+      "props": {
+        "halfExtents": [0.65, 3, 12.4]
+      }
+    },
+    {
+      "name": "divider",
+      "class": "MeshActor",
+      "position": [0, 0.75, 0],
+      "props": {
+        "asset": "cube-dark",
+        "scale": [0.8, 1.5, 8],
+        "collision": "block",
+        "halfExtents": [0.4, 0.75, 4.0]
+      }
+    },
+    {
+      "name": "dividerNav",
+      "class": "NavigationModifier",
+      "position": [0, 0, 0],
+      "props": {
+        "halfExtents": [0.8, 3, 4.4]
+      }
+    },
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [-6, 0.922, 8]
+    },
+    {
+      "name": "guardian1",
+      "class": "ClickGuardian",
+      "position": [-6, 1, 1]
+    },
+    {
+      "name": "guardian1Brain",
+      "class": "ClickGuardianBrain",
+      "position": [-6, 1, 1],
+      "props": {
+        "possessOnSpawn": "guardian1"
+      }
+    },
+    {
+      "name": "guardian2",
+      "class": "ClickGuardian",
+      "position": [-6, 1, -7]
+    },
+    {
+      "name": "guardian2Brain",
+      "class": "ClickGuardianBrain",
+      "position": [-6, 1, -7],
+      "props": {
+        "possessOnSpawn": "guardian2"
+      }
+    },
+    {
+      "name": "guardian3",
+      "class": "ClickGuardian",
+      "position": [6, 1, 2]
+    },
+    {
+      "name": "guardian3Brain",
+      "class": "ClickGuardianBrain",
+      "position": [6, 1, 2],
+      "props": {
+        "possessOnSpawn": "guardian3"
+      }
+    },
+    {
+      "name": "guardian4",
+      "class": "ClickGuardian",
+      "position": [6, 1, -7]
+    },
+    {
+      "name": "guardian4Brain",
+      "class": "ClickGuardianBrain",
+      "position": [6, 1, -7],
+      "props": {
+        "possessOnSpawn": "guardian4"
+      }
+    },
+    {
+      "name": "chest",
+      "class": "ClickChest",
+      "position": [8, 0.3, -9]
+    },
+    {
+      "name": "chestNav",
+      "class": "NavigationModifier",
+      "position": [8, 0, -9],
+      "props": {
+        "halfExtents": [0.9, 3, 0.75]
+      }
+    },
+    {
+      "name": "exit",
+      "class": "MeshActor",
+      "position": [9, 0.1, 9],
+      "props": {
+        "asset": "cube-mint",
+        "scale": [2, 0.2, 2],
+        "collision": "block",
+        "halfExtents": [1.0, 0.1, 1.0]
+      }
+    },
+    {
+      "name": "destination",
+      "class": "MeshActor",
+      "position": [0, -20, 0],
+      "props": {
+        "asset": "cube-mint",
+        "scale": [0.5, 0.06, 0.5],
+        "collision": "none",
+        "halfExtents": [0.25, 0.03, 0.25]
+      }
+    },
+    {
+      "name": "hover",
+      "class": "MeshActor",
+      "position": [0, -20, 0],
+      "props": {
+        "asset": "cube-pink",
+        "scale": [2.6, 0.04, 2.6],
+        "collision": "none",
+        "halfExtents": [0.75, 0.02, 0.75]
+      }
+    }
+  ]
+}

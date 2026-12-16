@@ -27,8 +27,6 @@ import { Matrix4, Object3D, PerspectiveCamera, Quaternion, Vector3 } from 'three
  * only the four members both plücker implementations touch. It is REUSED across
  * frames (no allocation on the inference path), so treat the result as valid only
  * until the next update() call.
- *
- * Ported from aos-threejs-poc/src/ogs/render/localFrameCamera.ts @ cdd63b10
  */
 export class LocalFrameCamera {
   fov = 50;

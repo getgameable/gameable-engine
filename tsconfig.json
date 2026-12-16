@@ -35,6 +35,9 @@
       "path": "./packages/create-gameable"
     },
     {
+      "path": "./packages/game-host"
+    },
+    {
       "path": "./packages/gameable"
     },
     {
@@ -69,6 +72,24 @@
     },
     {
       "path": "./packages/wasm-host"
+    },
+    {
+      "path": "./packages/world"
+    },
+    {
+      "path": "./packages/xr"
+    },
+    {
+      "path": "./packages/bundle"
+    },
+    {
+      "path": "./packages/presentation"
+    },
+    {
+      "path": "./packages/vfx"
+    },
+    {
+      "path": "./packages/screens"
     }
   ]
 }

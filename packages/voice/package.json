@@ -1,10 +1,12 @@
 {
   "name": "@gameable/voice",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "MIT",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "exports": {
     ".": {
@@ -15,10 +17,15 @@
   },
   "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "peerDependencies": {
-    "@gameable/core": "0.0.0"
+    "@gameable/core": "^0.2.0"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@gameable/core": "0.2.0"
+  }
 }

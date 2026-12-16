@@ -9,8 +9,6 @@
 //
 // Cost is one microtask hop per op. Runs `fn` whether the prior op resolved or
 // rejected, so one failure cannot wedge the queue.
-//
-// Ported from aos-threejs-poc/src/lib/ortGate.js @ cdd63b10
 
 let ortGate: Promise<unknown> = Promise.resolve();
 

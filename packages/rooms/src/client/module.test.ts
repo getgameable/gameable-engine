@@ -53,7 +53,7 @@ async function connectionFor(href: string, options = {}): Promise<ColyseusConnec
 
 describe('roomsEndpoint', () => {
   it('is the page origin /services/rooms/, https to wss and http to ws', () => {
-    expect(roomsEndpoint('https://play.example/mystery/?room=KQTX')).toBe(
+    expect(roomsEndpoint('https://play.example/race/?room=KQTX')).toBe(
       'wss://play.example/services/rooms/',
     );
     expect(roomsEndpoint('http://play.example:8080/x')).toBe(

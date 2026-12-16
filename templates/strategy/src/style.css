@@ -1,0 +1,175 @@
+/* Gameable tokens — the palette of the Gameable studio.
+   Verbatim; see STYLE.md before adding anything here. */
+:root {
+  --canvas: #141519;
+  --s1: #1c1d22;
+  --s2: #24252b;
+  --border: #2e2f36;
+  --text: #f2f2f4;
+  --muted: #9a9ba3;
+  --dim: #5f6069;
+  --mint: #74ecc6;
+  --onmint: #0e1f1a;
+  --pink: #ff7ab8;
+  --mint-tint: rgba(116, 236, 198, 0.12);
+  --glass: rgba(28, 29, 34, 0.6);
+  --glow: 0 12px 30px rgba(255, 122, 184, 0.45);
+  --float: 0 30px 80px rgba(0, 0, 0, 0.55);
+  --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--canvas);
+  color: var(--text);
+  font: 500 14px var(--font);
+}
+#canvas,
+#orders {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#orders {
+  pointer-events: none;
+}
+.gm-card {
+  background: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.glass {
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+}
+button,
+label {
+  pointer-events: auto;
+  font: 600 13px var(--font);
+}
+button {
+  cursor: pointer;
+  color: var(--text);
+}
+button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 3px;
+}
+.gm-btn,
+.gm-cta {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--s2);
+}
+.gm-cta {
+  background: var(--mint);
+  color: var(--onmint);
+  box-shadow: var(--glow);
+}
+.briefing {
+  position: absolute;
+  top: 96px;
+  left: 28px;
+  pointer-events: auto;
+}
+h1 {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.status {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+#portraits {
+  position: absolute;
+  bottom: 28px;
+  left: 28px;
+  display: flex;
+  gap: 10px;
+}
+.portrait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 64px;
+}
+.portrait strong {
+  color: var(--mint);
+  font-size: 22px;
+}
+.portrait.on {
+  border-color: var(--mint);
+  background: var(--mint-tint);
+}
+.portrait.active {
+  outline: 2px solid var(--pink);
+}
+.help {
+  position: absolute;
+  left: 28px;
+  bottom: 146px;
+  max-width: 680px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+#status {
+  position: fixed;
+  top: 28px;
+  left: 28px;
+  color: var(--pink);
+  background: var(--s1);
+  padding: 14px 16px;
+  border-radius: 16px;
+}
+[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .help {
+    bottom: 130px;
+    left: 14px;
+    right: 14px;
+    max-height: 90px;
+    overflow: auto;
+  }
+  #portraits {
+    bottom: 14px;
+    left: 14px;
+    gap: 4px;
+  }
+  .portrait {
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+  .status {
+    right: 14px;
+    top: 14px;
+  }
+}

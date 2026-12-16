@@ -15,8 +15,7 @@
 // provably reads finished output; next frame's overwrite is ordered after the
 // previous copy. Nothing here maps a buffer or waits.
 //
-// Ported from aos-threejs-poc/src/lib/orl/OrlGpuDeform.js @ cdd63b10, with two
-// changes: `deform` RECORDS into a caller-supplied encoder instead of submitting its
+// Two things have changed: `deform` RECORDS into a caller-supplied encoder instead of submitting its
 // own, so a whole character's geometry half is ONE submission across every branch;
 // and both uniforms are uploaded only when their bytes changed, so a still character
 // costs no `writeBuffer` at all.

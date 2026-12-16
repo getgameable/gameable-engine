@@ -1,11 +1,10 @@
-// Ported from aos-threejs-poc/packages/avataros-character-runtime/src/sm.js @ cdd63b10
 /**
  * sm — the locomotion / conversational state machine runtime.
  *
- * Ported from the POC's `smRuntime.js` plus the `stateMachine` branch of
+ * It used to be `smRuntime.js` plus the `stateMachine` branch of
  * `GraphEvaluator.js` (`evaluateNode` + `updateSMTransitions`).
  *
- * Key differences from the app version, kept from the POC's own port notes:
+ * Key differences from that earlier version:
  *
  *  - no global `smRuntime` singleton — state lives in `rt.sm.get(node.id)`, so
  *    two characters can share one graph;
@@ -42,7 +41,7 @@ import {
   strList,
 } from './types';
 
-/** The crossfade length the POC hard-coded in `smRuntime`, in milliseconds. */
+/** The crossfade length `smRuntime` used to hard-code, in milliseconds. */
 export const SM_TRANSITION_MS = 300;
 
 /**
@@ -307,8 +306,8 @@ export function evalSMState(
  * The `stateMachine` node handler, for injection into the dispatcher.
  *
  * @returns A handler that drives transitions then evaluates the current state,
- *   in that order — the same frame order the POC's `updateSMTransitions`
- *   before `evaluateGraph` produced.
+ *   in that order — the same frame order that `updateSMTransitions`
+ *   before `evaluateGraph` used to produce.
  */
 export function createSMHandler(): NodeHandler {
   return function handleStateMachine(node, rt, acc, masterWeight, handlers): void {

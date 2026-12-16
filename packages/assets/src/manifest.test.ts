@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   findEntry,
@@ -57,6 +57,51 @@ describe('parseManifest', () => {
     expect(manifest.version).toBe(1);
   });
 
+  it('accepts a video entry (a cutscene) with its poster', () => {
+    const manifest = parseManifest({
+      version: 1,
+      baseUrl: '/assets/',
+      assets: [
+        {
+          id: 'kael-falls',
+          type: 'video',
+          src: 'cutscenes/kael-falls.mp4',
+          poster: 'cutscenes/kael-falls.jpg',
+        },
+        { id: 'intro', type: 'video', src: 'cutscenes/intro.mp4' },
+      ],
+    });
+    expect(manifest.assets[0].poster).toBe('cutscenes/kael-falls.jpg');
+    expect(manifest.assets[1].poster).toBeUndefined();
+    expect(resolveAssetUrl(manifest, 'kael-falls')).toBe('/assets/cutscenes/kael-falls.mp4');
+  });
+
+  it("accepts a splat entry's baked lighting", () => {
+    const manifest = parseManifest({
+      version: 1,
+      assets: [{ id: 'arena', type: 'splat', src: 'arena.spz', bakedLighting: 'arena.light.bin' }],
+    });
+    expect(manifest.assets[0].bakedLighting).toBe('arena.light.bin');
+  });
+
+  it("accepts a splat entry's shadow sources", () => {
+    const manifest = parseManifest({
+      version: 1,
+      assets: [
+        { id: 'arena', type: 'splat', src: 'arena.spz', shadowSources: 'arena.shadows.json' },
+      ],
+    });
+    expect(manifest.assets[0].shadowSources).toBe('arena.shadows.json');
+  });
+
+  it("accepts a splat entry's light probe grid", () => {
+    const manifest = parseManifest({
+      version: 1,
+      assets: [{ id: 'arena', type: 'splat', src: 'arena.spz', lightProbes: 'arena.probes.json' }],
+    });
+    expect(manifest.assets[0].lightProbes).toBe('arena.probes.json');
+  });
+
   it('defaults baseUrl to the empty string and honours the option fallback', () => {
     expect(parseManifest({ version: 1, assets: [] }).baseUrl).toBe('');
     expect(parseManifest({ version: 1, assets: [] }, { baseUrl: '/x/' }).baseUrl).toBe('/x/');
@@ -101,6 +146,24 @@ describe('parseManifest', () => {
     [{ id: 'a', type: 'splat', src: 'a.spz', nope: 1 }, 'assets[0].nope'],
     [{ id: 'a', type: 'character', src: 'a.json' }, 'assets[0].rig'],
     [{ id: 'a', type: 'audio', src: 'a.ogg', rig: { backend: 'orl' } }, 'assets[0].rig'],
+    [{ id: 'a', type: 'video', src: 'a.mp4', rig: { backend: 'orl' } }, 'assets[0].rig'],
+    [{ id: 'a', type: 'audio', src: 'a.ogg', poster: 'a.jpg' }, 'assets[0].poster'],
+    [{ id: 'a', type: 'video', src: 'a.mp4', poster: '' }, 'assets[0].poster'],
+    [
+      { id: 'a', type: 'gltf', src: 'a.glb', bakedLighting: 'a.light.bin' },
+      'assets[0].bakedLighting',
+    ],
+    [{ id: 'a', type: 'splat', src: 'a.spz', bakedLighting: '' }, 'assets[0].bakedLighting'],
+    [
+      { id: 'a', type: 'gltf', src: 'a.glb', shadowSources: 'a.shadows.json' },
+      'assets[0].shadowSources',
+    ],
+    [{ id: 'a', type: 'splat', src: 'a.spz', shadowSources: '' }, 'assets[0].shadowSources'],
+    [
+      { id: 'a', type: 'gltf', src: 'a.glb', lightProbes: 'a.probes.json' },
+      'assets[0].lightProbes',
+    ],
+    [{ id: 'a', type: 'splat', src: 'a.spz', lightProbes: '' }, 'assets[0].lightProbes'],
     [{ id: 'a', type: 'splat', src: 'a.spz', tags: ['x', 'x'] }, 'assets[0].tags[1]'],
     [
       { id: 'a', type: 'gltf', src: 'a.glb', collider: { shape: 'box' } },
@@ -160,6 +223,35 @@ describe('parseManifest', () => {
         assets: [{ id: 'a', type: 'character', src: 'a.json', rig: { backend: 'gnm' } }],
       }),
     ).toThrow(/is required when backend is "gnm"/);
+  });
+
+  it("takes a character's look (the studio's shapes, the two blends) and refuses the lab's trained shape or an unknown name", () => {
+    const entry = (look: unknown) => ({
+      version: 1,
+      assets: [
+        {
+          id: 'a',
+          type: 'character',
+          src: 'a/character.json',
+          rig: { backend: 'aosrig-splat', look },
+        },
+      ],
+    });
+    expect(
+      parseManifest(entry({ pointShape: 'studio', blend: 'stored' })).assets[0].rig!.look,
+    ).toEqual({ pointShape: 'studio', blend: 'stored' });
+    expect(parseManifest(entry({ blend: 'linear' })).assets[0].rig!.look).toEqual({
+      blend: 'linear',
+    });
+    expect(parseManifest(entry({ pointShape: 'size-aware' })).assets[0].rig!.look).toEqual({
+      pointShape: 'size-aware',
+    });
+    expect(() => parseManifest(entry({ pointShape: 'trained' }))).toThrow(
+      /engine, studio, full-opacity, size-aware/,
+    );
+    expect(() => parseManifest(entry({ blend: 'srgb' }))).toThrow(/stored, linear/);
+    expect(() => parseManifest(entry({ shape: 'studio' }))).toThrow(/unknown property/);
+    expect(() => parseManifest(entry('studio'))).toThrow(/must be an object/);
   });
 
   it('names every backend when one is unknown', () => {
@@ -266,6 +358,75 @@ describe('resolveAssetUrl', () => {
   });
 });
 
+describe('browser manifest URLs', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    'https://cdn.test/games/g/1.0.0/site/index.html',
+    'https://sandbox.test/game/',
+    'https://cdn.test/play/abc123/index.html',
+  ])('resolves the site root against the document at %s', (baseURI) => {
+    vi.stubGlobal('document', { baseURI });
+    const src = 'characters/a/character.json';
+    const manifest = parseManifest({
+      version: 1,
+      baseUrl: '/',
+      assets: [{ id: 'a', type: 'character', src, rig: { backend: 'orl' } }],
+    });
+    expect(resolveAssetUrl(manifest, 'a')).toBe(new URL(src, baseURI).href);
+  });
+
+  it.each([
+    ['https://assets.test/models/', 'https://assets.test/models/characters/a/character.json'],
+    ['/other/', 'https://cdn.test/games/g/1.0.0/site/other/characters/a/character.json'],
+    ['./x/', 'https://cdn.test/games/g/1.0.0/site/x/characters/a/character.json'],
+    ['./', 'https://cdn.test/games/g/1.0.0/site/characters/a/character.json'],
+    [undefined, 'https://cdn.test/games/g/1.0.0/site/characters/a/character.json'],
+  ])('preserves browser resolution for baseUrl %s', (baseUrl, expected) => {
+    const baseURI = 'https://cdn.test/games/g/1.0.0/site/index.html';
+    vi.stubGlobal('document', { baseURI });
+    const manifest = parseManifest({
+      version: 1,
+      baseUrl,
+      assets: [
+        {
+          id: 'a',
+          type: 'character',
+          src: 'characters/a/character.json',
+          rig: { backend: 'orl' },
+        },
+      ],
+    });
+    expect(new URL(resolveAssetUrl(manifest, 'a'), baseURI).href).toBe(expected);
+  });
+
+  it('resolves game-root sources and preserves absolute sources', () => {
+    vi.stubGlobal('document', { baseURI: 'https://cdn.test/games/g/site/index.html' });
+    expect(joinUrl('/', '/shared/a.glb')).toBe('https://cdn.test/games/g/site/shared/a.glb');
+    expect(joinUrl('/', 'https://assets.test/a.glb')).toBe('https://assets.test/a.glb');
+    expect(joinUrl('/', '//assets.test/a.glb')).toBe('//assets.test/a.glb');
+  });
+
+  it('keeps Node root-relative resolution unchanged', () => {
+    vi.stubGlobal('document', undefined);
+    expect(joinUrl('/', 'characters/a/character.json')).toBe('/characters/a/character.json');
+  });
+
+  it('uses the document directory when an omitted baseUrl defaults to /', async () => {
+    vi.stubGlobal('document', { baseURI: 'https://cdn.test/games/g/1.0.0/site/index.html' });
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ version: 1, assets: [{ id: 'a', type: 'gltf', src: 'a.glb' }] }),
+        ),
+      );
+    const manifest = await loadManifest('/assets.json', { fetch });
+    expect(manifest.baseUrl).toBe('https://cdn.test/games/g/1.0.0/site/');
+    expect(resolveAssetUrl(manifest, 'a')).toBe('https://cdn.test/games/g/1.0.0/site/a.glb');
+  });
+});
+
 describe('loadManifest', () => {
   it('defaults baseUrl to the manifest directory', async () => {
     const fakeFetch = (() =>
@@ -314,5 +475,55 @@ describe('findEntry: per-manifest memo', () => {
     expect(Object.isFrozen(first.assets)).toBe(true);
     expect(findEntry(first, 'missing')).toBeUndefined();
     expect(findEntry(first, 'a')).toBe(findEntry(first, 'a'));
+  });
+});
+
+describe('rig.motion: how one character moves', () => {
+  const entry = (motion: unknown): unknown => ({
+    version: 1,
+    assets: [
+      {
+        id: 'char.hero',
+        type: 'character',
+        src: 'hero/character.json',
+        rig: { backend: 'aosrig-splat', motion },
+      },
+    ],
+  });
+
+  it('takes false (this character by the clips, as before) or the path of its own set', () => {
+    expect(parseManifest(entry(false)).assets[0].rig?.motion).toBe(false);
+    expect(parseManifest(entry('motion.bin')).assets[0].rig?.motion).toBe('motion.bin');
+    expect(parseManifest(entry(undefined)).assets[0].rig?.motion).toBeUndefined();
+  });
+
+  it('refuses true (the system is on by default: there is nothing to turn on) and other kinds', () => {
+    expect(() => parseManifest(entry(true))).toThrow(/rig\.motion/);
+    expect(() => parseManifest(entry(3))).toThrow(/rig\.motion/);
+  });
+});
+
+describe("rig.height: a character's real height", () => {
+  const entry = (height: unknown): unknown => ({
+    version: 1,
+    assets: [
+      {
+        id: 'char.max',
+        type: 'character',
+        src: 'max/character.json',
+        rig: { backend: 'aosrig-splat', ...(height === undefined ? {} : { height }) },
+      },
+    ],
+  });
+
+  it('takes metres, and nothing when absent', () => {
+    expect(parseManifest(entry(1.88)).assets[0].rig?.height).toBe(1.88);
+    expect(parseManifest(entry(undefined)).assets[0].rig?.height).toBeUndefined();
+  });
+
+  it('refuses a height that is not metres of a person (a string, zero, centimetres)', () => {
+    expect(() => parseManifest(entry('1.88'))).toThrow(/rig\.height/);
+    expect(() => parseManifest(entry(0))).toThrow(/rig\.height/);
+    expect(() => parseManifest(entry(188))).toThrow(/rig\.height/);
   });
 });

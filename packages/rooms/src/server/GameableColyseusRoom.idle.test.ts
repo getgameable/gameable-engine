@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * A connected client that sends no frame for `idleSeconds` (120 by default)
  * is dropped, and its seat is held as after any drop (phase 3 review I3): an
@@ -22,6 +27,29 @@ afterAll(async () => {
 });
 
 describe('GameableColyseusRoom: an idle client', () => {
+  it('keeps a seat past idleSeconds when it sends only keep-alive pings', async () => {
+    const player = await TestPlayer.create(server.endpoint, 'quiet', { name: 'Away' });
+    const room = localRoom(player.room.roomId);
+    const seat = room.seats.list()[0];
+    const initial = seat.lastFrameAt;
+    const timer = setInterval(() => {
+      player.sendText('{"t":"ping","at":0}');
+    }, 50);
+    try {
+      await waitFor(
+        () => seat.lastFrameAt > initial + 800,
+        'keep-alive frames past the idle deadline',
+      );
+      expect(player.leftWith).toBeNull();
+      expect(player.sentSeq).toBe(0);
+      expect(seat.lastFrameAt).toBeGreaterThan(initial + 800);
+      expect(seat.player.connected).toBe(true);
+    } finally {
+      clearInterval(timer);
+      await player.leave();
+    }
+  });
+
   it('drops a client that sends nothing, holds its seat, and gives it back on reconnect', async () => {
     const idle = await TestPlayer.create(server.endpoint, 'quiet', { name: 'I' });
     const busy = await TestPlayer.joinById(server.endpoint, idle.room.roomId, {

@@ -12,6 +12,7 @@
  * allocates.
  */
 import { KEY_WORDS } from './keycodes';
+import { createTouchState, resetTouchState, type TouchState } from './touch';
 
 /**
  * Keyboard modifier bits, in `input-mods` flag order.
@@ -152,10 +153,16 @@ export interface InputState {
   mods: number;
   /** Pointer state. */
   mouse: MouseState;
-  /** Gamepad slots, preallocated and stable. */
+  /** Gamepad slots, preallocated and stable. The last one is the touch pad's while a finger is down. */
   gamepads: GamepadState[];
   /** The capture target has focus; treat input as neutral when false. */
   focused: boolean;
+  /**
+   * Fingers on the screen, beside what they mirror into the keys, the pointer
+   * block and the touch pad (`touch.ts`). Host-side only: the guest reads the
+   * mirrors.
+   */
+  touch: TouchState;
 }
 
 /** Default number of preallocated gamepad slots. */
@@ -207,6 +214,7 @@ export function createInputState(gamepadSlots = DEFAULT_GAMEPAD_SLOTS): InputSta
     },
     gamepads,
     focused: false,
+    touch: createTouchState(),
   };
 }
 
@@ -383,6 +391,11 @@ export function clearEdges(state: InputState): void {
     pad.pressed = 0;
     pad.released = 0;
   }
+  const { touch } = state;
+  touch.dx = 0;
+  touch.dy = 0;
+  touch.pinch = 1;
+  touch.turn = 0;
 }
 
 /**
@@ -411,4 +424,5 @@ export function resetInputState(state: InputState): void {
     pad.buttons = 0;
     pad.axes.fill(0);
   }
+  resetTouchState(state.touch);
 }

@@ -2,7 +2,18 @@
  * The server adapter's options, sinks, per-player output and input source.
  * The world record's own shapes are in `recordTypes.ts`, re-exported here.
  */
-import type { CameraState, ExchangeCmd, InputState, SendCmd } from '@gameable/sdk';
+import type {
+  AssetId,
+  CameraState,
+  Entity,
+  ExchangeCmd,
+  InputState,
+  MachineTuning,
+  RideCmd,
+  SendCmd,
+  ThingCmd,
+  WorldEvent,
+} from '@gameable/sdk';
 
 export type {
   AnimRecord,
@@ -90,9 +101,166 @@ export type WarnSink = (message: string) => void;
  * const adapter = createServerAdapter(physics, { maxBodies: 16384, warn: log.warn });
  * ```
  */
+/**
+ * Where the `thing` command goes on an authority that holds a made world (`openHeadlessWorld` of
+ * `gameable/world/server` is one): what the script asks of a loose thing, by its place in the world's list.
+ *
+ * @example
+ * ```ts
+ * import type { ThingDoor } from 'gameable/host/server';
+ *
+ * const door: ThingDoor = { thing: (action, thing, x, y, z) => console.log(action, thing, x, y, z) };
+ * ```
+ */
+export interface ThingDoor {
+  thing(action: ThingCmd['action'], thing: number, x: number, y: number, z: number): void;
+  /**
+   * Sit an entity on a thing's seat, or take whoever sits there off with entity 0 (`ride`). Without it the server
+   * warns once and ignores the command.
+   *
+   * @param thing The thing's place in the world's list.
+   * @param entity The rider's entity, or 0.
+   * @param options The seat's own fields, as the command carries them (a page's drawing uses them; a world may not).
+   * @returns False when the thing has no seat.
+   */
+  ride?(thing: number, entity: number, options: Omit<RideCmd, 'thing' | 'entity'>): boolean;
+  /**
+   * How a thing that drives is driven for the game (`machine`): its handling for the engine's own driving layer
+   * and the conditions the game's rules set. Without it the server warns once and ignores the command.
+   *
+   * @param thing The thing's place in the world's list.
+   * @param tuning The handling and the conditions, the timed effects and the place, as the command carries them.
+   * @returns False when the thing does not drive.
+   */
+  machine?(thing: number, tuning: MachineTuning): boolean;
+  /**
+   * After each physics step: what the page's world bridge tells a script (`loaded` with the list once, then
+   * `moved` and `hit`), each a `world-event` the server sends on.
+   *
+   * @param push Told each event; the record may be reused by the door after the call.
+   */
+  notices?(push: (event: WorldEvent) => void): void;
+  /**
+   * After a physics step: where every rider's entity now is (on its thing's base, turned as the seat is); the
+   * server writes each onto the entity. `snap` on a seat's first step: the entity is put there, not glided.
+   *
+   * @param write Told each rider.
+   */
+  riders?(
+    write: (
+      entity: number,
+      x: number,
+      y: number,
+      z: number,
+      qx: number,
+      qy: number,
+      qz: number,
+      qw: number,
+      snap: boolean,
+    ) => void,
+  ): void;
+}
+
+/**
+ * Where the riders' commands go on an authority that holds the riders' bodies (`createRiderDoor` of
+ * `gameable/characters/server` is one): a rider thrown off (`eject-character`), a blow on its body
+ * (`hit-character`), and the body brought up (`recover-character`).
+ */
+export interface RiderDoor {
+  /**
+   * Throw a rider off its seat, moving as what it rode moved.
+   *
+   * @returns False for an entity on no seat or with no body of its own.
+   */
+  eject(
+    entity: Entity,
+    linear: readonly [number, number, number],
+    angular: readonly [number, number, number],
+    centre: readonly [number, number, number] | null,
+    bundle: AssetId | undefined,
+  ): boolean;
+  /**
+   * A blow on a thrown body.
+   *
+   * @returns False for an entity with no thrown body (a rider on its feet is drawn on the page).
+   */
+  hit(
+    entity: Entity,
+    at: readonly [number, number, number],
+    direction: readonly [number, number, number],
+    strength: number | 'small' | 'big' | 'shot' | 'big-shot',
+  ): boolean;
+  /**
+   * Bring a thrown rider up where it lies.
+   *
+   * @returns Where its entity stands now, or null for an entity with no thrown body.
+   */
+  recover(entity: Entity): {
+    readonly position: readonly [number, number, number];
+    readonly rotation: readonly [number, number, number, number];
+  } | null;
+  /**
+   * After each physics step: every thrown rider's entity where its hips are, and the bodies that came to rest
+   * this step (the `anim-event` `fell` on the clip `ragdoll`).
+   */
+  thrown(
+    write: (
+      entity: number,
+      x: number,
+      y: number,
+      z: number,
+      qx: number,
+      qy: number,
+      qz: number,
+      qw: number,
+    ) => void,
+    say: (entity: number, name: 'fell') => void,
+  ): void;
+  /**
+   * A move from the seat (`seated-move`), its moments said through `moves`.
+   *
+   * @returns False (`failed` said with its reason) for a rider on no seat or a move the set has not.
+   */
+  seatedMove?(
+    entity: Entity,
+    ask: {
+      readonly move: string;
+      readonly side: 'either' | 'left' | 'right';
+      readonly hands: 'performed' | 'follow' | 'hold';
+      readonly rate: number;
+      readonly hold: boolean;
+      readonly target?: readonly [number, number, number];
+    },
+  ): boolean;
+  /** A move stopped (`stop-seated-move`). */
+  stopSeatedMove?(entity: Entity): boolean;
+  /** Where a move is aimed now (`seated-target`); null takes the target away. */
+  seatedTarget?(entity: Entity, target: readonly [number, number, number] | null): void;
+  /** After each physics step: the moves' moments (the `motion-event`s the page's bridge sends). */
+  moves?(
+    say: (
+      entity: number,
+      said: {
+        readonly kind: 'started' | 'contact' | 'release' | 'done' | 'failed';
+        readonly name: string;
+        readonly reason: string;
+        readonly limb: number;
+        readonly point: readonly [number, number, number];
+        readonly velocity: readonly [number, number, number];
+        readonly facing: number;
+        readonly amount: number;
+      },
+    ) => void,
+  ): void;
+}
+
 export interface ServerAdapterOptions {
   /** Body ids the body-to-entity table holds before it first grows. Defaults to 4096. */
   maxBodies?: number;
+  /** Where the `thing` command goes; without it the server warns once and ignores it (a made world's things are a page's). */
+  things?: ThingDoor;
+  /** Where the riders' commands go (a thrown rider's body); without it the server warns once and ignores them. */
+  riders?: RiderDoor;
   /** Where the one-time warnings go. Defaults to `console.warn`. */
   warn?: WarnSink;
   /**

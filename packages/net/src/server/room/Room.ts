@@ -52,7 +52,14 @@ export class Room {
     this.leaveAfterMs = options.leaveAfterMs ?? 600_000;
     this.seats = new SeatTable(options.text);
     this.wire = new RoomWire(this.ports);
-    this.door = new RoomDoor(this.game, this.ports, this.seats, this.wire, seatCount(options), this.code);
+    this.door = new RoomDoor(
+      this.game,
+      this.ports,
+      this.seats,
+      this.wire,
+      seatCount(options),
+      this.code,
+    );
     this.clock = new RoomClock(this.ports, 1000 / (options.tickHz ?? 60), () => {
       this.tick();
     });
@@ -93,6 +100,8 @@ export class Room {
       if (seat === undefined && !this.door.isAdmitting(conn)) this.door.hello(conn, parsed.msg);
     } else if (seat === undefined) {
       this.ports.log('room.unseated', { conn });
+    } else if (parsed.msg.t === 'look') {
+      this.door.setLook(seat, parsed.msg.look);
     } else if (parsed.msg.t === 'msg') {
       this.game.message(seat.id, parsed.msg.name, JSON.stringify(parsed.msg.payload));
     } else {

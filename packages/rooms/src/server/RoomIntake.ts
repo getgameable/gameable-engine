@@ -10,6 +10,7 @@ import type { Seat } from './SeatMap.js';
 export type TextOutcome =
   | { kind: 'msg'; name: string; payload: string }
   | { kind: 'ping'; at: number }
+  | { kind: 'look'; look: string | null }
   | { kind: 'bad'; reason: string }
   | { kind: 'budget'; verdict: Exclude<TextVerdict, 'pass'> };
 
@@ -30,7 +31,7 @@ export interface IntakeCounts {
  * and text frames arrive apart. Each frame spends one token of the seat's
  * budget for its channel first (a refused frame still costs), then goes
  * through the parser: an input frame is coalesced into the seat
- * (`RoomPlayer.absorb`); a text frame must be a `msg` or a `ping`. Anything
+ * (`RoomPlayer.absorb`); a text frame must be a `look`, `msg` or `ping`. Anything
  * else (an unknown `t`, a `hello`, bad JSON, the wrong channel) is refused
  * and counted (room-wide in `counts`, per player in `seat.text.counts`),
  * never handed to the game. An input `budget` means the room should drop the
@@ -92,6 +93,7 @@ export class RoomIntake {
     const msg = frame.msg;
     if (msg.t === 'hello') return this.refuse(seat, 'hello'); // the join options carry the name
     this.counts.text += 1;
+    if (msg.t === 'look') return { kind: 'look', look: msg.look };
     if (msg.t === 'ping') return { kind: 'ping', at: msg.at };
     return { kind: 'msg', name: msg.name, payload: JSON.stringify(msg.payload) };
   }

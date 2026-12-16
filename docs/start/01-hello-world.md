@@ -9,7 +9,8 @@ FPS and connects Voxy microphone input to the character's spoken replies.
 
 Follow [Install](./01-install.md) to set up the engine checkout with Node 24+
 and `npm install`. You also need a finished character in the Gameable studio
-and a WebGPU-enabled browser. This character format requires WebGPU in both
+and a current browser. The character draws with WebGPU where the browser has it,
+and on the WebGL2 fallback (a phone or tablet without WebGPU) otherwise, in both
 direct and wasm mode.
 
 The hosted [hello-world example](https://engine.gameable.com/play/wasm-hello/)
@@ -57,10 +58,18 @@ npm run import:character -w examples/wasm-hello -- "/absolute/path/to/extracted-
 On Windows, `"C:/Users/you/Downloads/my-character"` works in cmd and Git Bash.
 The importer checks the descriptor's file hashes and copies the export,
 including notices, into `examples/wasm-hello/public/characters/greeter/`.
-Importing again replaces the bundled demo there. These files are tracked with
-Git LFS so clean deployment checkouts include the character. Vite copies them
-into production builds, so retain
-the export's notices and distribution restrictions when sharing a build.
+Importing again replaces the character there. Vite copies these files into
+production builds, so retain the export's notices and distribution restrictions
+when sharing a build.
+
+To add another beside it, name a folder:
+
+```sh
+npm run import:character -w examples/wasm-hello -- "/absolute/path/to/extracted-character" my-character
+```
+
+That one loads with `?character=my-character` on the URL; without it the page
+loads `greeter`.
 
 ## 3. Run hello world
 

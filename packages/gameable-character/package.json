@@ -26,9 +26,9 @@
     "three": ">=0.186.0 <0.187.0"
   },
   "devDependencies": {
-    "@gameable/animation": "0.0.0",
-    "@gameable/character": "0.0.0",
-    "@gameable/core": "0.0.0",
-    "@gameable/splat": "0.0.0"
+    "@gameable/animation": "*",
+    "@gameable/character": "*",
+    "@gameable/core": "*",
+    "@gameable/splat": "*"
   }
 }

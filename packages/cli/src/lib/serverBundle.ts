@@ -33,7 +33,10 @@ export interface ServerBundleOptions {
  * @returns True when the bundle was written; false (and nothing written) for a game without `features.multiplayer`.
  * @throws {Error} When the game cannot be loaded, its seats or send rate are bad, or a collider file is missing.
  */
-export async function writeServerBundle(gameDir: string, options: ServerBundleOptions = {}): Promise<boolean> {
+export async function writeServerBundle(
+  gameDir: string,
+  options: ServerBundleOptions = {},
+): Promise<boolean> {
   const { definition, physics } = await loadGameModule(gameDir);
   const maxPlayers = roomSeats(definition);
   if (maxPlayers === undefined) return false;

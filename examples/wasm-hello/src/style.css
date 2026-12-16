@@ -135,6 +135,15 @@ button:disabled {
 #fps {
   color: var(--mint);
 }
+.shadow-info {
+  position: fixed;
+  top: 72px;
+  right: 28px;
+  margin: 0;
+  font: 500 12px/1.5 var(--mono);
+  color: var(--muted);
+  white-space: pre;
+}
 .load-status {
   position: fixed;
   top: 28px;

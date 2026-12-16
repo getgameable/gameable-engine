@@ -35,3 +35,19 @@ docs/public/play/
 # Published copies of the committed LLM bundles (VitePress config generates these).
 docs/public/llms*.txt
 docs/public/llms/
+docs/public/schemas/
+
+# Generated legal texts and temporary manifests for independent archives
+packages/*/LICENSE
+packages/*/THIRD_PARTY_NOTICES.md
+packages/*/package.json.workspace
+
+/packages/gameable/runtime-composition.json
+
+# Resumable local publication archives and outcomes
+.release/
+
+# examples/play storage.integration.test.ts makes a game dir here; a run that dies leaves it behind
+.storage-game-*/
+# the fight pack as text: regenerated from a game's clips (Fight Lab tools/export_fight_pack.ts); the engine ships the binary
+docs/public/sets/*.motion.json

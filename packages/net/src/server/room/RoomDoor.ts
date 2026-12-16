@@ -2,7 +2,8 @@
  * `RoomDoor` — how a connection gets a seat: version, admission, a new seat
  * or a resumed one, and the welcome.
  */
-import { PROTOCOL_VERSION } from '../../protocol/constants.js';
+import { PROTOCOL_VERSION, VERSION_REFUSAL_MESSAGE } from '../../protocol/constants.js';
+import { normaliseLook } from '../../protocol/look.js';
 import type { ClientText } from '../../protocol/types.js';
 import type { RoomGame } from './RoomGame.js';
 import type { RoomPlayer } from './RoomPlayer.js';
@@ -87,7 +88,7 @@ export class RoomDoor {
    */
   hello(conn: string, hello: Hello): void {
     if (hello.v !== PROTOCOL_VERSION) {
-      this.refuse(conn, 'version', `server speaks ${String(PROTOCOL_VERSION)}`);
+      this.refuse(conn, 'version', VERSION_REFUSAL_MESSAGE);
       return;
     }
     if (hello.seat !== undefined) {
@@ -100,7 +101,7 @@ export class RoomDoor {
     }
     const verdict = this.game.admit?.(hello.name, hello.token);
     if (verdict === undefined) {
-      this.seat(conn, hello.name, hello.token);
+      this.seat(conn, hello.name, hello.token, hello.look);
       return;
     }
     this.admitting.add(conn);
@@ -109,13 +110,31 @@ export class RoomDoor {
         if (!this.admitting.delete(conn) || this.shut) return;
         if (refusal !== null) this.refuse(conn, 'room', refusal);
         else if (this.seats.size >= this.maxPlayers) this.refuse(conn, 'full');
-        else this.seat(conn, hello.name, hello.token);
+        else this.seat(conn, hello.name, hello.token, hello.look);
       })
       .catch((error: unknown) => {
         if (!this.admitting.delete(conn) || this.shut) return;
         this.ports.log('room.admit-failed', { conn, error: String(error) });
         this.refuse(conn, 'room', 'admission failed');
       });
+  }
+
+  /**
+   * Change a seated player's character and reuse the roster broadcast.
+   *
+   * @param seat The sender's seat.
+   * @param value The requested URL, or null for the default.
+   */
+  setLook(seat: RoomPlayer, value: string | null): void {
+    const look = normaliseLook(value);
+    if (value !== null && look === undefined) {
+      if (!seat.lookWarned) this.ports.log('room.invalid-look', { player: seat.id });
+      seat.lookWarned = true;
+      return;
+    }
+    if (seat.look === look) return;
+    seat.look = look;
+    this.announce();
   }
 
   /** @param except A seat not to tell (it was just welcomed with the list). */
@@ -131,11 +150,18 @@ export class RoomDoor {
    * @param conn The connection.
    * @param name The newcomer's name.
    * @param token The `hello` token, logged as present or not, never kept.
+   * @param look The `hello` character URL.
    */
-  private seat(conn: string, name: string, token: string | undefined): void {
-    const seat = this.seats.add(newSeatSecret(() => this.ports.random()), name, conn, this.ports.now());
+  private seat(conn: string, name: string, token: string | undefined, look: unknown): void {
+    const seat = this.seats.add(
+      newSeatSecret(() => this.ports.random()),
+      name,
+      conn,
+      this.ports.now(),
+    );
+    seat.look = normaliseLook(look);
     this.ports.log('room.join', { player: seat.id, token: token !== undefined });
-    this.game.join(seat.id, name, null);
+    this.game.join(seat.id, seat.name, null);
     this.welcome(seat);
   }
 
@@ -147,7 +173,8 @@ export class RoomDoor {
   private resume(conn: string, id: number, secret: string): void {
     const seat = this.seats.byId(id);
     const equal =
-      seat !== undefined && (this.ports.equalSecrets?.(seat.secret, secret) ?? seat.secret === secret);
+      seat !== undefined &&
+      (this.ports.equalSecrets?.(seat.secret, secret) ?? seat.secret === secret);
     if (seat === undefined || !equal) {
       this.refuse(conn, 'seat');
       return;
@@ -168,7 +195,16 @@ export class RoomDoor {
     const snapshot = this.game.snapshotFor(seat.id);
     const entity = this.game.entityOf?.(seat.id) ?? 0;
     const players = this.seats.summaries();
-    this.wire.welcome(conn, seat.id, entity, seat.secret, this.game.frame, snapshot, players, this.code);
+    this.wire.welcome(
+      conn,
+      seat.id,
+      entity,
+      seat.secret,
+      this.game.frame,
+      snapshot,
+      players,
+      this.code,
+    );
     this.announce(seat);
   }
 

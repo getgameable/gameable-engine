@@ -1,3 +1,4 @@
+import type { PlatformingOptions } from './platforming';
 /** Camera-relative movement and presentation, with all continuous state guest-side. */
 import {
   driveThirdPerson,
@@ -32,15 +33,21 @@ interface Seat {
  * Call reset in game init; update from a guest system. Tuning comes from ctx.rules:
  * walkSpeed, runSpeed, acceleration, deceleration, jumpSpeed, landingSeconds,
  * moveTurnRate, idleTurnRate, idleTurnThreshold and camera pitch/distance/height.
+ * `canJump: false` (or `jumpSpeed: 0`) turns jumping off: Space does nothing.
  *
  * `update` drives the single player: `ctx.player` from `ctx.input`, with
  * `ctx.camera`. `updatePlayers` drives a room on its authority: each player's
  * own entity (`PlayerHandle.entity`, so a `possess` moves the controller too)
  * from that player's own input, with that player's own camera. Each seat has
  * its own state, made the first time the seat is seen and reset whenever the
- * seat's entity changes (a join, a respawn, a possess).
+ * seat's entity changes (a join, a respawn, a possess). Body setup preserves
+ * look; a room camera resets only when its spawn generation is acknowledged.
+ * `updateLocal` drives
+ * a page's own prediction body from its local player's input and camera,
+ * using that body's entity to reset the seat state.
  *
  * @param clips Optional complete base-layer clip mapping, configured once.
+ * @param platforming Opt-in double jump, dash, wall jump, coyote time and buffering for physics characters.
  * @returns Persistent state, reset and update functions.
  * @example
  * ```ts
@@ -50,13 +57,23 @@ interface Seat {
  * else controller.updatePlayers(ctx);
  * ```
  */
-export function createThirdPersonController(clips?: ThirdPersonClips) {
+export function createThirdPersonController(
+  clips?: ThirdPersonClips,
+  platforming?: PlatformingOptions,
+) {
+  if (platforming) {
+    for (const [name, value] of Object.entries(platforming)) {
+      if (typeof value === 'number' && (!Number.isFinite(value) || value < 0))
+        throw new Error(`Invalid platforming option: ${name}`);
+    }
+  }
   const locomotionState = makeLocomotionState();
   const bodyClips = clips
     ? [clips.idle, clips.walk, clips.run, clips.rise, clips.fall, clips.land]
     : [];
   const rig: Rig = {
     clips: bodyClips,
+    platforming,
     weights: new Float32Array(bodyClips.length),
     follow: { yaw: 0, pitch: 0, distance: 4.5, height: 0.55 },
   };
@@ -105,19 +122,39 @@ export function createThirdPersonController(clips?: ThirdPersonClips) {
   }
 
   /**
+   * Drive a local body from this page's player input and camera, with its own seat state.
+   * The player camera already integrates the mouse, just as on the authority.
+   *
+   * @param ctx The client frame context.
+   * @param entity The page's own body; 0 drives nothing.
+   * @param freeze True to hold the body still.
+   * @example
+   * ```ts
+   * controller.updateLocal(ctx, ownBody);
+   * ```
+   */
+  function updateLocal(ctx: GameContext, entity: number, freeze = false): void {
+    const player = ctx.localPlayer;
+    if (player === null || entity === 0) return;
+    const seat = seatFor(ctx, player, entity);
+    driveThirdPerson(ctx, entity, player.input, player.camera, seat.state, rig, freeze);
+  }
+
+  /**
    * @param ctx The frame context.
-   * @param player A player with an entity.
+   * @param player Whose input and camera.
+   * @param entity The driven body, defaulting to the player's entity.
    * @returns Their seat, reset if their entity changed since the last step.
    */
-  function seatFor(ctx: GameContext, player: PlayerHandle): Seat {
+  function seatFor(ctx: GameContext, player: PlayerHandle, entity = player.entity): Seat {
     let seat = seats[player.id];
     if (seat === undefined) {
       seat = { state: makeLocomotionState(), entity: 0 };
       seats[player.id] = seat;
     }
-    if (seat.entity !== player.entity) {
-      resetLocomotionState(seat.state, player.camera, ctx.rules);
-      seat.entity = player.entity;
+    if (seat.entity !== entity) {
+      resetLocomotionState(seat.state, player.camera, ctx.rules, false);
+      seat.entity = entity;
     }
     return seat;
   }
@@ -130,5 +167,5 @@ export function createThirdPersonController(clips?: ThirdPersonClips) {
     return seats[player]?.state;
   }
 
-  return { state: locomotionState, reset, update, updatePlayers, stateOf };
+  return { state: locomotionState, reset, update, updatePlayers, updateLocal, stateOf };
 }

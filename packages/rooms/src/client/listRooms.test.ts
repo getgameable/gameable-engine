@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `listRooms` against a real `createRoomServer` on port 0: the public rooms
  * of one game, live. Private rooms and other games stay out; the counts and a

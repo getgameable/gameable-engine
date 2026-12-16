@@ -22,10 +22,9 @@
  * are asserted in `tests/game.test.ts`, and nothing in this file changes when
  * the rig arrives.
  */
-import { Transform, character, hasComponent, type GameContext } from 'gameable';
+import { Transform, actors, character, type GameContext } from 'gameable';
 
-import { Guide } from '../prefabs';
-import { eachActor, type Actor } from './actors';
+import { eachPlayer, type PlayerView } from './players';
 import {
   FACES,
   PHASE_ANSWER,
@@ -135,7 +134,7 @@ export function dialogueOf(player: number): DialogueState | undefined {
  * @param who A player.
  * @returns Their conversation.
  */
-export function dialogueFor(who: Actor): DialogueState {
+export function dialogueFor(who: Pick<PlayerView, 'id' | 'entity'>): DialogueState {
   return dialogues.of(who);
 }
 
@@ -146,14 +145,13 @@ export function dialogueFor(who: Actor): DialogueState {
  * @param npc The NPC entity.
  * @returns A key into {@link scripts}.
  */
-export function scriptOf(ctx: GameContext, npc: number): string {
-  // `hasComponent` is bitecs', re-exported by the SDK: a bitmask test, not a
-  // search. An NPC without the `Guide` tag is the wanderer.
-  return hasComponent(ctx.world, npc, Guide) ? 'guide' : 'wanderer';
+export function scriptOf(_ctx: GameContext, npc: number): string {
+  const actor = actors.of(npc);
+  return actor && 'script' in actor.props ? String(actor.props.script) : 'wanderer';
 }
 
 /**
- * Start a conversation. Called by `src/systems/interact.ts`.
+ * Start a conversation. Called by the Npc actor.
  *
  * @param ctx The frame context.
  * @param npc The NPC to talk to.
@@ -234,7 +232,7 @@ export function endDialogue(state: DialogueState = dialogueState): void {
  * @param who The player.
  * @returns Nothing.
  */
-function advance(ctx: GameContext, who: Actor): void {
+function advance(ctx: GameContext, who: PlayerView): void {
   const state = dialogues.of(who);
   if (!state.active) return;
   // `interact` consumed this frame's `E` to start the conversation; one press
@@ -265,7 +263,8 @@ function advance(ctx: GameContext, who: Actor): void {
     return;
   }
 
-  if (!who.input.pressed('E')) return;
+  // E, or a tap on a touch screen.
+  if (!who.input.pressed('E') && !who.input.pressed('Tap')) return;
 
   if (state.phase === PHASE_ANSWER) {
     endDialogue(state);
@@ -293,5 +292,5 @@ function advance(ctx: GameContext, who: Actor): void {
  * @returns Nothing.
  */
 export function dialogueSystem(ctx: GameContext): void {
-  eachActor(ctx, advance);
+  eachPlayer(ctx, advance);
 }

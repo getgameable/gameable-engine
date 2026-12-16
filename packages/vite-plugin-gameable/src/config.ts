@@ -3,6 +3,7 @@
  * configuration, pure functions of the options and the Vite command, so they
  * are testable without starting a dev server.
  */
+import type { GameableTalkOptions } from './talk';
 
 /** Which sandbox the app should build. */
 export type GameableMode = 'direct' | 'wasm';
@@ -17,6 +18,15 @@ export interface GameableOptions {
    * `GAMEABLE_WASM=1`, then `wasm` for `vite build` and `direct` for `vite dev`.
    */
   mode?: GameableMode;
+  /** Install the engine page runtime. Defaults to true. */
+  runtime?: boolean;
+  /** Static content checking during production builds. Defaults to 'error'. */
+  check?: 'error' | 'warn' | 'off';
+  /**
+   * How to report root-absolute published file addresses during builds. Defaults to 'error'
+   * for a relative base (`--base ./`, how sites are published) and 'warn' for an absolute one.
+   */
+  rootPaths?: 'error' | 'warn' | 'off';
   /**
    * Directory holding the `jco transpile` output, relative to the Vite root.
    * Defaults to `build/guest`, which is where `scripts/build-guest.mjs` writes.
@@ -47,6 +57,13 @@ export interface GameableOptions {
    * runtimes `jolt-physics` and `onnxruntime-web` are always excluded.
    */
   exclude?: readonly string[];
+  /**
+   * Talking characters: the conversation relay inside the dev and preview servers. `true` finds every
+   * `src/<id>.story.yaml` and uploads it to the conversation service (again when it is saved); an object names more.
+   * Needs `GAMEABLE_API_KEY` in `.env.local` or the environment. The page connects with `talkingCharacters()` from
+   * `gameable/conversation`.
+   */
+  talk?: boolean | GameableTalkOptions;
 }
 
 /**

@@ -3,27 +3,26 @@
 // bilinear validity, then RECOMPOSE the covariance in scene space and write it
 // straight into the splat sink's storage buffers at this branch's slot offset.
 //
-// Rewritten from aos-threejs-poc/src/ogs/inference/wgsl/lift_pass2.wgsl @ cdd63b10.
-// What changed and why:
+// What changed from the earlier lift, and why:
 //
 //  * THE ATOMIC COMPACTION IS GONE. Each texel owns a FIXED slot
 //    (`params.slot_offset + s`), so index -> splat never changes across frames and
 //    three's CountingSort keeps its map valid. A compacted order reshuffles every
 //    lift and tears the sort during camera motion. Culled texels write opacity 0
 //    rather than being dropped, so the branch's slot count is constant.
-//  * THE QUANTISED PACKING IS GONE. The POC emitted its renderer's packed words —
+//  * THE QUANTISED PACKING IS GONE. This used to emit the renderer's packed words —
 //    fp16 centres, a log-encoded scale and an octahedral quaternion — and read them
 //    back to the CPU. three stores the covariance directly, so that whole round trip
 //    (eigendecompose -> quat -> quantise -> shader rebuild) becomes recomposing Σ
 //    here, and nothing quantises anything any more.
-//  * WORLD SCALE AND ROTATION ARE BAKED IN. The POC placed the splats by scaling
-//    and rotating the SplatMesh; there is no per-branch mesh here, so the lift
+//  * WORLD SCALE AND ROTATION ARE BAKED IN. The splats used to be placed by scaling
+//    and rotating the SplatMesh; there is no per-branch mesh now, so the lift
 //    writes scene-space centres and covariances. The plücker camera inverts the
-//    same rotation (see ../inference/plucker.ts), exactly as the POC does.
+//    same rotation (see ../inference/plucker.ts), as it always has.
 //
 // WHAT DID NOT CHANGE: every clamp. The eigendecomposition, `sqrt(max(1e-12, λ))`,
 // the non-finite drop, the bilinear-validity threshold and the opacity-mask cull
-// are the POC's, line for line — they are what makes this lift the same model.
+// are unchanged, line for line — they are what makes this lift the same model.
 //
 // OUTPUT LAYOUT — three r186 `createStorageBuffers`, see ../splatSink.ts:
 //   center[i]       vec4<f32>  xyz = centre (scene metres), w = 1

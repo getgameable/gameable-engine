@@ -1,48 +1,12 @@
-/**
- * The game.
- *
- * **This is the file to edit.** Everything else in `src/` is scenery: the
- * prefabs say what things are made of, the systems say what they do, and this
- * file says which of them exist, where, and with what numbers.
- *
- * The declarative fields (`assets`, `world`, `player`) are sugar over built-in
- * systems, so two games that declare the same thing behave identically.
- * `rules` is handed straight back as `ctx.rules`, which is where every tuning
- * number in this template comes from — change one there and nothing else has
- * to know.
- *
- * The whole file runs **inside the wasm guest**. It may not touch the DOM,
- * fetch anything, or ask for the time; the only way out is a command in
- * `frame-output`, and the facades on `ctx` build those for you.
- */
+/** The FPS rules; actor placements live in src/level.json. */
 import { defineGame, Health, type GameContext } from 'gameable';
 
-import { arenaSpawns } from './arena';
+import { levels } from './levels';
 import { resetHud, updateHud } from './hud';
-import {
-  EnemyPrefab,
-  ENEMY_CENTRE,
-  ENEMY_COLOUR,
-  EYE_OFFSET,
-  MedkitPrefab,
-  MEDKIT_COLOUR,
-  PlayerPrefab,
-  PLAYER_CENTRE,
-  tint,
-} from './prefabs';
+import { EYE_OFFSET, PlayerPrefab } from './prefabs';
 import { enemyAI, resetEnemyAI } from './systems/enemyAI';
 import { pickups, resetPickups } from './systems/pickups';
 import { resetWeapon, weapon } from './systems/weapon';
-
-/** Where the player starts, lifted so the capsule's feet are on the floor. */
-const PLAYER_SPAWN: readonly number[] = [
-  arenaSpawns.player.position[0],
-  arenaSpawns.player.position[1] + PLAYER_CENTRE,
-  arenaSpawns.player.position[2],
-];
-
-/** Reused spawn vector: `init` runs once, but the rule is the rule. */
-const at = { x: 0, y: 0, z: 0 };
 
 /**
  * Walk the player, in the direction the camera is facing.
@@ -74,16 +38,25 @@ function movePlayer(ctx: GameContext): void {
 }
 
 export default defineGame({
+  actions: {
+    fire: { keys: ['LMB'], gamepad: [7], touch: 'button:FIRE' },
+    reload: { keys: ['R'], gamepad: [2], touch: 'button:RELOAD' },
+  },
   // Optional engine features this game opts into; the page resolves each by name.
-  features: { characters: true },
+  // `vfx` brings particles (`ctx.vfx.burst`) and the post look: a soft bloom, so hot sparks
+  // glow, and a light vignette. Splats are never bright enough to bloom.
+  features: { characters: true, vfx: { post: { bloom: 0.5, vignette: 0.2 } } },
   // Manifest ids, resolved once during init. Never a path, never a URL.
   assets: ['env.arena', 'char.enemy', 'sfx.shot', 'sfx.hit', 'sfx.pickup', 'sfx.step'],
 
   world: { gravity: -9.81, maxEntities: 512 },
 
+  levels,
+  startLevel: 'main',
+
   player: {
     prefab: PlayerPrefab,
-    spawn: PLAYER_SPAWN,
+    spawn: 'playerStart',
     camera: 'firstPerson',
     eyeHeight: EYE_OFFSET,
     sensitivity: 0.0022,
@@ -116,24 +89,10 @@ export default defineGame({
     resetPickups();
     resetHud();
 
-    for (const spawn of arenaSpawns.enemies) {
-      at.x = spawn.position[0];
-      at.y = spawn.position[1] + ENEMY_CENTRE;
-      at.z = spawn.position[2];
-      tint(ctx.spawn(EnemyPrefab, at), ENEMY_COLOUR[0], ENEMY_COLOUR[1], ENEMY_COLOUR[2]);
-    }
-
-    for (const spawn of arenaSpawns.pickups) {
-      at.x = spawn.position[0];
-      at.y = spawn.position[1];
-      at.z = spawn.position[2];
-      tint(ctx.spawn(MedkitPrefab, at), MEDKIT_COLOUR[0], MEDKIT_COLOUR[1], MEDKIT_COLOUR[2]);
-    }
-
     // The host grabs pointer lock on the first click; asking here makes the
     // very first frame consistent between the browser and the test harness.
     ctx.hud.invalidate();
-    console.log(`arena ready: ${String(arenaSpawns.enemies.length)} enemies`);
+    console.log('arena ready');
   },
 
   // Run in order, once per fixed step, after the built-ins.

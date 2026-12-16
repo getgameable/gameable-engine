@@ -127,9 +127,16 @@ export class WorldRecord extends EntityTable {
    * @param state State name.
    * @param grounded Whether it stands on something.
    * @param velocity Its velocity; a change past 0.05 m/s on any axis is a change.
+   * @param facing Optional held world yaw, or undefined to release it.
    */
-  setCharacterState(entity: Entity, state: string, grounded: boolean, velocity?: Vec3): void {
-    this.writeCharacter(entity, undefined, state, grounded, velocity);
+  setCharacterState(
+    entity: Entity,
+    state: string,
+    grounded: boolean,
+    velocity?: Vec3,
+    facing?: number,
+  ): void {
+    this.writeCharacter(entity, undefined, state, grounded, velocity, facing);
   }
 
   /**
@@ -185,6 +192,7 @@ export class WorldRecord extends EntityTable {
    * @param state Locomotion state.
    * @param grounded Whether it stands on something.
    * @param velocity Its velocity, or `undefined` for rest (a `spawn-character`).
+   * @param facing Optional held world yaw.
    */
   private writeCharacter(
     entity: Entity,
@@ -192,6 +200,7 @@ export class WorldRecord extends EntityTable {
     state: string,
     grounded: boolean,
     velocity: Vec3 | undefined,
+    facing?: number,
   ): void {
     const record = this.records.get(entity);
     if (record === undefined) return;
@@ -200,7 +209,13 @@ export class WorldRecord extends EntityTable {
     const vz = velocity?.z ?? 0;
     const c = record.character;
     if (c === null) {
-      record.character = { bundle: bundle ?? 0, state, grounded, velocity: { x: vx, y: vy, z: vz } };
+      record.character = {
+        bundle: bundle ?? 0,
+        state,
+        grounded,
+        velocity: { x: vx, y: vy, z: vz },
+        facing,
+      };
     } else {
       const next = bundle ?? c.bundle;
       const v = c.velocity;
@@ -208,10 +223,18 @@ export class WorldRecord extends EntityTable {
         Math.abs(v.x - vx) > VELOCITY_TOLERANCE ||
         Math.abs(v.y - vy) > VELOCITY_TOLERANCE ||
         Math.abs(v.z - vz) > VELOCITY_TOLERANCE;
-      if (c.bundle === next && c.state === state && c.grounded === grounded && !moved) return;
+      if (
+        c.bundle === next &&
+        c.state === state &&
+        c.grounded === grounded &&
+        c.facing === facing &&
+        !moved
+      )
+        return;
       c.bundle = next;
       c.state = state;
       c.grounded = grounded;
+      c.facing = facing;
       if (moved) {
         v.x = vx;
         v.y = vy;

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "baseUrl": "/",
+  "assets": [
+    {
+      "id": "char.hero",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    },
+    {
+      "id": "char.guide",
+      "type": "character",
+      "src": "@aosrig/aosrig_v0.glb",
+      "tags": ["character"],
+      "rig": {
+        "backend": "skinned"
+      }
+    },
+    {
+      "id": "sfx.key",
+      "type": "audio",
+      "src": "@placeholder/pickup.wav",
+      "tags": ["sfx"]
+    },
+    {
+      "id": "sfx.door",
+      "type": "audio",
+      "src": "@placeholder/hit.wav",
+      "tags": ["sfx"]
+    },
+    {
+      "id": "sfx.talk",
+      "type": "audio",
+      "src": "@placeholder/shot.wav",
+      "tags": ["sfx"]
+    },
+    {
+      "id": "sfx.step",
+      "type": "audio",
+      "src": "@placeholder/step.wav",
+      "tags": ["sfx"]
+    },
+    {
+      "id": "cube-dark",
+      "type": "gltf",
+      "src": "cube-dark.gltf"
+    },
+    {
+      "id": "cube-mint",
+      "type": "gltf",
+      "src": "cube-mint.gltf"
+    },
+    {
+      "id": "cube-white",
+      "type": "gltf",
+      "src": "cube-white.gltf"
+    }
+  ]
+}

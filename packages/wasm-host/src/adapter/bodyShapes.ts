@@ -184,7 +184,10 @@ export function toJoltBody(args: AddBodyCmd, kind: GuestShapeKind): BodyArgs {
     restitution: args.restitution,
     linearDamping: args.linearDamping,
     angularDamping: args.angularDamping,
+    overlapMask: args.overlapMask === undefined ? undefined : layerBits(args.overlapMask),
     flags: {
+      queryOnly: args.flags.queryOnly,
+      physicsOnly: args.flags.physicsOnly,
       reportContacts: args.flags.reportContacts,
       sensor: args.flags.sensor,
       noSleep: args.flags.noSleep,

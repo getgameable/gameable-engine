@@ -152,10 +152,18 @@ describe('createClientLoop over loopback, against a real room', () => {
     await both(page, 1);
     sandbox.output.commands = [];
     expect(sandbox.inits).toHaveLength(1);
+    // A headless client has no view: it sends no initial resize (never a 0 x 0 one).
+    expect(sandbox.events[0].filter((event) => event.tag === 'resized')).toEqual([]);
     expect(JSON.parse(sandbox.inits[0].options ?? '{}')).toEqual({
-      net: { role: 'client', localPlayer: 0, maxPlayers: 4 },
+      net: { role: 'client', localPlayer: 0, maxPlayers: 4, predict: false },
     });
     await both(page, 4);
+    expect(
+      sandbox.events
+        .slice(1)
+        .flat()
+        .some((event) => event.tag === 'resized'),
+    ).toBe(false);
     // The guest's `send` reached the authority as a msg frame.
     expect(server.inbound.get('c1')?.texts.some((t) => t.t === 'msg' && t.name === 'ping')).toBe(
       true,
@@ -260,8 +268,10 @@ describe('createClientLoop over loopback, against a real room', () => {
     expect(inputSeqs(server, 'c2')[0]).toBe(1);
     expect(page.net.ack).toBeLessThan(ackBefore);
     expect(page.deaths).toEqual([]);
-    // The old world was taken down before the welcome's was built.
-    expect(page.adapter.log).toContain('despawn');
-    expect(spawned(page, 'player')).toBe(2);
+    // The fresh welcome names the same entities with the same renderables, so
+    // the reconnect reconciles instead of wiping the world: nothing is
+    // despawned, and the player is not spawned a second time.
+    expect(page.adapter.log).not.toContain('despawn');
+    expect(spawned(page, 'player')).toBe(1);
   }, 60_000);
 });

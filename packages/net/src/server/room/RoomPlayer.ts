@@ -28,6 +28,10 @@ import { TextLimit, type TextLimitOptions } from '../inbound/TextLimit.js';
  * ```
  */
 export class RoomPlayer {
+  /** The player's public character URL, kept across reconnects. */
+  look: string | undefined;
+  /** Whether this seat has already been warned about an invalid look. */
+  lookWarned = false;
   /** The input waiting for the next tick, coalesced. */
   readonly pending: MutableInputSnapshot = {
     down: new Uint32Array(KEY_WORDS),
@@ -35,6 +39,7 @@ export class RoomPlayer {
     released: new Uint32Array(KEY_WORDS),
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
     mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: false,
   };
   /** The newest input `seq` in `pending`. */
@@ -79,7 +84,12 @@ export class RoomPlayer {
 
   /** @returns The seat as the `players` frame lists it. */
   summary(): PlayerSummary {
-    return { id: this.id, name: this.name, connected: this.connected };
+    return {
+      id: this.id,
+      name: this.name,
+      connected: this.connected,
+      ...(this.look === undefined ? {} : { look: this.look }),
+    };
   }
 
   /**
@@ -109,6 +119,11 @@ export class RoomPlayer {
     mouse.buttons = frame.mouse.buttons;
     mouse.pressed |= frame.mouse.pressed;
     mouse.released |= frame.mouse.released;
+    into.control.yaw = frame.control.yaw;
+    into.control.pitch = frame.control.pitch;
+    into.control.moveX = frame.control.moveX;
+    into.control.moveY = frame.control.moveY;
+    into.control.spawn = frame.control.spawn;
     into.focused = frame.focused;
     this.pendingSeq = seq;
     this.hasPending = true;
@@ -131,6 +146,8 @@ export class RoomPlayer {
     pending.mouse.buttons = 0;
     const mods = pending.mods;
     mods.shift = mods.ctrl = mods.alt = mods.meta = mods.capsLock = mods.numLock = false;
+    pending.control.moveX = 0;
+    pending.control.moveY = 0;
     pending.focused = false;
     this.hasPending = true;
     this.neutral = true;

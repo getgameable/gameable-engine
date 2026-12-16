@@ -84,48 +84,94 @@
       #error.visible {
         display: block;
       }
-      /* Made with Gameable — keep the badge clear of the viewport controls. */
-      .brand {
+      /* ?lighting: the arena lighting panel, a glass card top-right. */
+      #lighting {
         position: fixed;
+        top: 28px;
         right: 28px;
-        bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+        width: 290px;
+        box-sizing: border-box;
+        max-height: calc(100% - 146px - env(safe-area-inset-bottom, 0px));
+        overflow: auto;
+        scrollbar-width: thin;
         display: flex;
-        align-items: center;
-        gap: 12px;
+        flex-direction: column;
+        gap: 8px;
         padding: 14px 16px;
         background: var(--glass);
         backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
         border: 1px solid var(--border);
         border-radius: 16px;
-        color: var(--text);
-        text-decoration: none;
         z-index: 10;
       }
-      .brand img {
-        transform: rotate(-8deg);
+      #lighting .caps {
+        margin-top: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
       }
-      .brand small {
-        display: block;
+      #lighting .chips {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      #lighting .hint {
+        margin-left: auto;
         font-size: 12px;
-        color: var(--muted);
+        color: var(--dim);
       }
-      .brand strong {
-        display: block;
-        font-size: 22px;
-        font-weight: 800;
-        letter-spacing: -0.035em;
-        line-height: 1.2;
+      #lighting .gm-chip {
+        padding: 7px 12px;
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        font: 700 12px/1 var(--font);
+        cursor: pointer;
       }
-      .brand:focus-visible {
+      #lighting .gm-chip:hover {
+        border-color: #3a3b44;
+      }
+      #lighting .gm-chip.on {
+        background: var(--mint);
+        border-color: var(--mint);
+        color: var(--onmint);
+      }
+      #lighting .gm-chip:focus-visible,
+      #lighting input:focus-visible {
         outline: 2px solid var(--pink);
         outline-offset: 3px;
       }
-      @media (max-width: 760px) {
-        .brand {
-          right: 14px;
-          bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-          padding: 10px 14px;
-        }
+      #lighting .row {
+        display: grid;
+        grid-template-columns: 84px 1fr 40px;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      #lighting input[type='range'] {
+        width: 100%;
+        accent-color: var(--mint);
+      }
+      #lighting output {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        color: var(--dim);
+      }
+      #lighting input[type='color'] {
+        width: 40px;
+        height: 28px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(20, 21, 25, 0.6);
+        cursor: pointer;
       }
       @media (max-width: 760px) {
         .aos-hud__bars {
@@ -144,14 +190,7 @@
       &middot; R reload
     </div>
     <div id="error"></div>
-    <a
-      class="brand gm-card glass"
-      href="https://engine.gameable.com/"
-      aria-label="Made with Gameable — engine documentation"
-    >
-      <img src="%BASE_URL%brand/icon-mint.png" width="40" height="40" alt="" />
-      <span><small>Made with</small><strong>Gameable</strong></span>
-    </a>
+    <!-- The "Made with Gameable" badge is the engine's own (createBadge, in src/main.ts). -->
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

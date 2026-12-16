@@ -1,0 +1,5 @@
+# World packages are hundreds of MB and are never committed: set GAMEABLE_WORLDS_DIR to a folder
+# of them, or drop them here.
+public/worlds/
+# The same for a studio character's exported package (GAMEABLE_CHARACTERS_DIR, or dropped here).
+public/characters/

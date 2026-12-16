@@ -100,6 +100,9 @@ fails with `cannot enter component instance` — so the sandbox latches a `dead`
 flag on the first failure, returns an inert frame, and leaves it to the host to
 build a new sandbox.
 
+A compiled game is never handed a case it was compiled without: the host leaves
+it out and warns once.
+
 ## Building the guest
 
 Three steps, all absolute forward-slashed paths.

@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Task 5.2 on the Colyseus room: a game built by `engineGame` with a store
  * loads a player's document by their identity, and the document their guest

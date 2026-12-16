@@ -1,0 +1,18 @@
+{
+  "name": "@gameable/example-splat-bake",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The bake editor: light a splat, then write its baked lighting (.light.bin) for a game's assets.json.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

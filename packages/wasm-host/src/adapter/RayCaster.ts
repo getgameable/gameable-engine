@@ -6,13 +6,13 @@ import type { QueryFilter, RayHit, Vec3 } from '@gameable/sdk';
 
 import { layerBits } from './bodyShapes';
 
+type NativeQueryFilter = NonNullable<Parameters<PhysicsService['castShape']>[6]>;
+
 /**
  * How many times a raycast is re-cast past an excluded body before giving up.
  *
- * Jolt's closest-hit collector has no notion of "skip this entity", so the
- * ray is restarted a hair past the unwanted hit. Two retries covers a
- * character standing inside its own capsule and touching one other excluded
- * body; more than that and the game should be using a layer mask.
+ * All owned bodies are filtered natively. Retries support physics implementations
+ * that do not apply the ownership predicate.
  */
 const EXCLUDE_RETRIES = 3;
 
@@ -42,10 +42,20 @@ export class RayCaster {
   private readonly castOrigin: [number, number, number] = [0, 0, 0];
   private readonly castDirection: [number, number, number] = [0, 0, 0];
 
+  private excludedEntity = 0;
+  private readonly nativeFilter: NativeQueryFilter = {
+    acceptBody: (body) =>
+      this.excludedEntity === 0 || this.entityOfBody(body) !== this.excludedEntity,
+  };
+
   /**
    * @param entityOfBody The body-to-entity map hits report through.
+   * @param bodyOfEntity The root body of an excluded entity.
    */
-  constructor(private readonly entityOfBody: (body: number) => number) {}
+  constructor(
+    private readonly entityOfBody: (body: number) => number,
+    private readonly bodyOfEntity?: (entity: number) => number | undefined,
+  ) {}
 
   /**
    * Cast one ray, retrying past an excluded entity.
@@ -65,6 +75,12 @@ export class RayCaster {
     filter: QueryFilter,
   ): RayHit | null {
     const mask = layerBits(filter.layers);
+    const native = this.nativeFilter;
+    this.excludedEntity = filter.excludeEntity ?? 0;
+    native.ignoreBody =
+      filter.excludeBody ??
+      (filter.excludeEntity ? this.bodyOfEntity?.(filter.excludeEntity) : undefined);
+    native.ignoreSensors = filter.solidOnly;
     const length = Math.hypot(direction.x, direction.y, direction.z) || 1;
     const dx = direction.x / length;
     const dy = direction.y / length;
@@ -87,7 +103,7 @@ export class RayCaster {
       castDirection[0] = dx;
       castDirection[1] = dy;
       castDirection[2] = dz;
-      const found = live.raycast(castOrigin, castDirection, remaining, mask);
+      const found = live.raycast(castOrigin, castDirection, remaining, mask, native);
       if (found === null) return null;
       const entity = this.entityOfBody(found.body);
       const excluded =

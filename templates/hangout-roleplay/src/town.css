@@ -1,0 +1,61 @@
+.town {
+  position: fixed;
+  top: 28px;
+  right: 28px;
+  max-width: 330px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--s1);
+  color: var(--text);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.town h1 {
+  font-size: 22px;
+  font-weight: 800;
+}
+.town p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.town output {
+  display: block;
+  margin-bottom: 12px;
+}
+.town button {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--s2);
+  color: var(--text);
+  padding: 8px 12px;
+  cursor: pointer;
+  font: 600 13px var(--font);
+}
+.town button[data-play] {
+  background: var(--mint);
+  color: var(--onmint);
+}
+.town button:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: 3px;
+}
+.town-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.town progress {
+  accent-color: var(--mint);
+  width: 100%;
+}
+@media (max-width: 760px) {
+  .town {
+    top: 16px;
+    right: 16px;
+    max-width: 260px;
+    max-height: 45vh;
+    overflow: auto;
+  }
+}

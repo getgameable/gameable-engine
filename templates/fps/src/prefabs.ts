@@ -9,7 +9,7 @@
  * changes what you see as well as what you hit. A prefab with a `character`
  * draws a real rig instead, standing on the same body's feet.
  */
-import { activeRuntime, Enemy, Pickup, Player, prefab } from 'gameable';
+import { activeRuntime, Enemy, Player, prefab } from 'gameable';
 
 /** Player capsule radius, metres. */
 export const PLAYER_RADIUS = 0.35;
@@ -76,20 +76,6 @@ export const EnemyPrefab = prefab({
   },
   health: 40,
   components: [Enemy],
-});
-
-/** A medkit: a small green box you walk into. */
-export const MedkitPrefab = prefab({
-  name: 'medkit',
-  body: {
-    shape: 'box',
-    dims: [MEDKIT_HALF, MEDKIT_HALF, MEDKIT_HALF],
-    kind: 'fixed',
-    layer: { pickup: true },
-    mask: { player: true },
-    flags: { sensor: true },
-  },
-  components: [Pickup],
 });
 
 /**

@@ -53,6 +53,8 @@ export interface SimulateResult {
   commandTags: string[][];
   /** Every HUD payload that crossed, with the frame it crossed on. */
   hud: { frame: number; json: string }[];
+  /** Every UI payload that crossed, with its frame. */
+  ui: { frame: number; json: string }[];
   /** Transform row counts per frame. */
   transformRows: number[];
   /** Outputs, when `keepOutputs` is set. */
@@ -86,6 +88,7 @@ export function simulate(guest: Tickable, options: SimulateOptions): SimulateRes
     hash: 0x811c9dc5,
     commandTags: [],
     hud: [],
+    ui: [],
     transformRows: [],
     outputs: [],
   };
@@ -107,6 +110,7 @@ export function simulate(guest: Tickable, options: SimulateOptions): SimulateRes
     result.commandTags.push(out.commands.map((c) => c.tag));
     result.transformRows.push(out.transforms.length / 12);
     if (out.hud !== undefined) result.hud.push({ frame, json: out.hud });
+    if (out.ui !== undefined) result.ui.push({ frame, json: out.ui });
     if (options.keepOutputs) result.outputs.push(out);
     options.onOutput?.(frame, out);
 

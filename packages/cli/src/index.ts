@@ -86,3 +86,7 @@ export {
   threeVersions,
 } from './commands/doctor.js';
 export type { CheckResult, CheckStatus, DoctorDeps } from './commands/doctor.js';
+
+export { checkCommand } from './commands/check.js';
+
+export { testCommand } from './commands/test.js';

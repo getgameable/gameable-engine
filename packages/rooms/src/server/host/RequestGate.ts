@@ -5,8 +5,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { IncomingMessage } from 'node:http';
 
+import { PROTOCOL_VERSION, VERSION_REFUSAL_MESSAGE } from '@gameable/net';
 import { type AuthContext, matchMaker, ServerError } from '@colyseus/core';
 
+import { VERSION_REFUSED_CODE } from '../RoomAdmission.js';
 import { AddressLimits, type GateLimits } from './AddressLimits.js';
 import { clientIpOf, PEER_HEADER } from './clientIp.js';
 import type { OriginPolicy } from './origins.js';
@@ -41,13 +43,41 @@ function holdsSeat(roomId: string, token: unknown): boolean {
 
 /**
  * @param roomId The room a `joinById` names.
- * @param game The game the page says it runs.
+ * @param options The game identity the page requests.
+ * @param mode Whether joining by id, resuming a token, or matching a code.
  * @throws {ServerError} Colyseus's own "not found" when no room has that id, or its game is another.
  */
-async function sameGame(roomId: string, game: unknown): Promise<void> {
+async function sameGame(
+  roomId: string,
+  options: Record<string, unknown>,
+  mode: 'join' | 'reconnect' | 'code' = 'join',
+): Promise<void> {
   const listings = await matchMaker.query({ roomId });
-  if (listings.length === 0 || listings[0].name !== game)
+  if (listings.length === 0) {
+    if (mode === 'code') return; // preserve catalog code misses and their existing error
     throw new ServerError(NO_SUCH_ROOM, `room "${roomId}" not found`);
+  }
+  const listing = listings[0];
+  const metadata = listing.metadata as { version?: string } | undefined;
+  // Token-only SDK resumes stay in their saved room; an explicit identity must match.
+  if (mode !== 'join' && metadata?.version === undefined) return;
+  if (
+    mode === 'reconnect' &&
+    options.gameId === undefined &&
+    options.game === undefined &&
+    options.version === undefined
+  )
+    return;
+  if (listing.name !== (options.gameId ?? options.game))
+    throw new ServerError(NO_SUCH_ROOM, `room "${roomId}" not found`);
+  if (metadata?.version !== undefined) {
+    options.version ??= metadata.version;
+    if (options.version !== metadata.version)
+      throw new ServerError(
+        409,
+        `room requires game version ${metadata.version}; requested ${String(options.version)}`,
+      );
+  }
 }
 
 /** What `holdsSeat` asks a local room (`GameableColyseusRoom.holdsSeat`). */
@@ -85,6 +115,8 @@ interface SeatHolder {
  */
 export class RequestGate {
   readonly limits: AddressLimits;
+  /** Normalize a request and register a stored game before matchmaking, after origin checks. */
+  prepare?: (method: string, roomName: string, options: Record<string, unknown>) => Promise<void>;
   private readonly scope = new AsyncLocalStorage<string>();
   private original: PropertyDescriptor | null = null;
   private warnedForwarded = false;
@@ -148,21 +180,38 @@ export class RequestGate {
    * @param request The upgrade request (its URL is built from the client's Host header).
    * @returns A refusal, or undefined to let the upgrade through.
    */
-  checkUpgrade(request: Request): Response | undefined {
+  async checkUpgrade(request: Request): Promise<Response | undefined> {
     const headers = request.headers;
-    if (!this.policy.allows(headers.get('origin'))) return new Response(null, { status: FORBIDDEN });
+    if (!this.policy.allows(headers.get('origin')))
+      return new Response(null, { status: FORBIDDEN });
     // The path the socket asked for, from the raw request line: Request.url trusts the Host header.
     const url = new URL(headers.get(PATH_HEADER) ?? '/', 'http://raw');
     const sessionId = url.searchParams.get('sessionId');
     const roomId = ROOM_PATH.exec(url.pathname)?.[1] ?? null;
     if (sessionId === null && roomId === null) return undefined; // Colyseus's ping utility: no lookup
     const room = roomId === null ? undefined : matchMaker.getLocalRoomById(roomId);
+    if (
+      room?.roomName !== LOBBY_ROOM &&
+      url.searchParams.has('reconnectionToken') &&
+      url.searchParams.get('v') !== String(PROTOCOL_VERSION)
+    )
+      return new Response(VERSION_REFUSAL_MESSAGE, { status: VERSION_REFUSED_CODE });
     const token = url.searchParams.get('reconnectionToken') ?? undefined;
-    // A reserved seat always passes: someone else's guesses never lock a player out.
-    if (room !== undefined && sessionId !== null && room.hasReservedSeat(sessionId, token)) return undefined;
-    const key = this.keyOf(headers);
-    if (!this.limits.canLookup(key)) return new Response(null, { status: TOO_MANY });
-    this.limits.missed(key);
+    // A reserved seat skips lookup quotas: guesses cannot lock its player out.
+    if (!(room !== undefined && sessionId !== null && room.hasReservedSeat(sessionId, token))) {
+      const key = this.keyOf(headers);
+      if (!this.limits.canLookup(key)) return new Response(null, { status: TOO_MANY });
+      this.limits.missed(key);
+    }
+    // A client can consume a reservation or reconnect directly over WebSocket.
+    // Recheck moderation here too, including reservations made before removal.
+    if (room !== undefined) {
+      try {
+        await this.prepare?.('joinById', room.roomId, {});
+      } catch {
+        return new Response('This game is unavailable.', { status: FORBIDDEN });
+      }
+    }
     return undefined;
   }
 
@@ -185,20 +234,36 @@ export class RequestGate {
     auth: AuthContext | undefined,
     call: () => Promise<unknown>,
   ): Promise<unknown> {
-    if (auth === undefined) return call(); // the server's own call: no request
+    if (auth === undefined) {
+      await this.prepare?.(method, roomName, options);
+      return call();
+    } // the server's own call: no request
     if (!this.policy.allows(auth.headers.get('origin')))
       throw new ServerError(FORBIDDEN, 'this page origin may not use the room server');
     const key = this.keyOf(auth.headers);
     options[PEER_OPTION] = key;
+    if (method === 'reconnect') {
+      const room = matchMaker.getLocalRoomById(roomName) as { roomName: string } | undefined;
+      if (room?.roomName !== LOBBY_ROOM && options.v !== PROTOCOL_VERSION)
+        throw new ServerError(VERSION_REFUSED_CODE, VERSION_REFUSAL_MESSAGE);
+    }
     if (roomName === LOBBY_ROOM && !this.limits.canJoinLobby(key))
       throw new ServerError(TOO_MANY, 'this address holds the most lobby sockets it may');
     // A held seat's own token always passes, unmetered: someone else's guesses never lock a player out.
-    if (method === 'reconnect' && holdsSeat(roomName, options.reconnectionToken)) return this.scope.run(key, call);
+    if (method === 'reconnect' && holdsSeat(roomName, options.reconnectionToken)) {
+      await sameGame(roomName, options, 'reconnect');
+      await this.prepare?.(method, roomName, options);
+      return this.scope.run(key, call);
+    }
     const lookup = LOOKUPS.has(method) || options.code !== undefined;
     if (lookup && !this.limits.canLookup(key))
       throw new ServerError(TOO_MANY, 'too many failed room lookups; wait and try again');
     try {
-      if (method === 'joinById') await sameGame(roomName, options.game);
+      if (method === 'joinById' || method === 'reconnect')
+        await sameGame(roomName, options, method === 'reconnect' ? 'reconnect' : 'join');
+      if ((method === 'join' || method === 'joinOrCreate') && typeof options.code === 'string')
+        await sameGame(options.code, options, 'code');
+      await this.prepare?.(method, roomName, options);
       return await this.scope.run(key, call);
     } catch (error) {
       const code = (error as { code?: unknown }).code;

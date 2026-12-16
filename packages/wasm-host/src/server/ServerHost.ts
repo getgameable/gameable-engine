@@ -19,7 +19,8 @@ export type ServerHostOptions = HostQueriesOptions;
 /** The part of a {@link ServerAdapter} the host reads: its body-to-entity map. */
 export interface ServerHostAdapter {
   /** The world record whose body table hits report through. */
-  readonly world: Pick<ServerAdapter['world'], 'entityOfBody'>;
+  readonly world: Pick<ServerAdapter['world'], 'entityOfBody'> &
+    Partial<Pick<ServerAdapter['world'], 'entities'>>;
 }
 
 /**
@@ -48,7 +49,10 @@ export class ServerHost extends HostQueries {
     options: ServerHostOptions = {},
   ) {
     const world = adapter.world;
-    super(physics, (body) => world.entityOfBody(body), assets, options);
+    super(physics, (body) => world.entityOfBody(body), assets, {
+      ...options,
+      bodyOfEntity: (entity) => world.entities?.get(entity)?.body,
+    });
   }
 }
 

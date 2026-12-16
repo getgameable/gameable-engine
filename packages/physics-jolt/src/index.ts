@@ -48,6 +48,7 @@ export {
 export { type LayerOptions } from './layers.js';
 
 export {
+  compoundShapeFromHulls,
   convexHullFromPoints,
   meshShapeFromGeometry,
   type ConvexHullOptions,
@@ -62,14 +63,45 @@ export {
 } from './module.js';
 
 export {
+  clampToRange,
+  RAGDOLL_MATERIAL,
+  RAGDOLL_SOFT,
+  RAGDOLL_STEPS,
+  segmentDistance,
+  type Ragdoll,
+  type RagdollLimit,
+  type RagdollPart,
+  type RagdollShape,
+  type RagdollSpec,
+} from './ragdoll.js';
+
+export { MONOWHEEL, type Monowheel, type MonowheelSpec, type MonowheelWheel } from './monowheel.js';
+
+export {
+  MOTORCYCLE_WHEEL_STRIDE,
+  type Motorcycle,
+  type MotorcycleSpec,
+  type MotorcycleWheel,
+} from './vehicle.js';
+
+export {
   BODY_STRIDE,
+  RAGDOLL_ID_BASE,
   RAY_HIT_STRIDE,
   RAY_STRIDE,
   createContactRecord,
   createPhysicsWorld,
+  type JointKind,
+  type JointAxisMode,
+  type MotorMode,
+  type JointSpring,
+  type JointAxis,
+  type JointArgs,
+  type QueryShape,
   type BodyArgs,
   type BodyFlags,
   type BodyKind,
+  type CharacterStepMotion,
   type ContactPhase,
   type ContactRecord,
   type GroundState,

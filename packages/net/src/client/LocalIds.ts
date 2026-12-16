@@ -20,6 +20,9 @@ import { TRANSFORM_STRIDE, type CameraState, type Command, type GameEvent } from
 /** Added to a client guest's sound ids. */
 export const LOCAL_SOUND_BASE = 0x40000000;
 
+/** Added to nonzero client effect handles (effects have their own handle namespace). */
+export const LOCAL_EFFECT_BASE = 0x40000000;
+
 type Tag = Command['tag'];
 
 /** Pooled copies of one command tag. */
@@ -89,6 +92,14 @@ export class LocalIds {
    */
   map(command: Command): Command | null {
     switch (command.tag) {
+      case 'set-spot-light':
+      case 'add-vehicle':
+      case 'set-vehicle-input':
+      case 'reset-vehicle':
+      case 'remove-vehicle':
+      case 'add-joint':
+      case 'remove-joint':
+      case 'set-joint-motor':
       case 'add-body':
       case 'remove-body':
       case 'set-body-transform':
@@ -96,6 +107,26 @@ export class LocalIds {
       case 'apply-impulse':
       case 'set-body-enabled':
       case 'move-character':
+      case 'hit-character':
+      case 'recover-character':
+      case 'fight-state':
+      case 'fight-hit':
+      case 'fight-fall':
+      case 'fight-get-up':
+      case 'fight-camera':
+      case 'thing':
+      case 'set-character-motion':
+      case 'walk-character-to':
+      case 'stop-character-walk':
+      case 'do-character-action':
+      case 'cancel-character-action':
+      case 'face-character':
+      case 'seated-move':
+      case 'stop-seated-move':
+      case 'seated-target':
+      case 'eject-character':
+      case 'ride':
+      case 'machine':
         return null;
       case 'despawn': {
         const out = this.copy(command) as typeof command;
@@ -108,6 +139,13 @@ export class LocalIds {
         out.val.entity = this.entity(command.val.entity);
         out.val.parent =
           command.val.parent === undefined ? undefined : this.entity(command.val.parent);
+        return out;
+      }
+      case 'effect': {
+        const out = this.copy(command) as typeof command;
+        out.val.effect = command.val.effect === 0 ? 0 : LOCAL_EFFECT_BASE + command.val.effect;
+        out.val.entity =
+          command.val.entity === undefined ? undefined : this.entity(command.val.entity);
         return out;
       }
       case 'play-sound': {

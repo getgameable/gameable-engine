@@ -4,9 +4,10 @@
  * (`ctx.player`, `ctx.input`, `ctx.camera`) or for each player of a room
  * (their entity, input and camera). Allocates nothing.
  */
-import { Health, Transform, Velocity, hasComponent } from './ecs';
-import { TRANSFORM_FLAGS, markMoved } from './packing';
-import { character } from './character';
+import { Health, Velocity, hasComponent } from './ecs';
+import { makePlatformingState, stepPlatforming, type PlatformingOptions } from './platforming';
+import { present } from './thirdPersonPresentation';
+import { driveCharacterMovement } from './thirdPersonCharacter';
 import type { camera } from './camera';
 import type { GameContext } from './defineGame';
 import type { input } from './input';
@@ -26,6 +27,7 @@ export type LocomotionState = ReturnType<typeof makeLocomotionState>;
 export interface Rig {
   /** Base-layer clip ids, or empty for the animator's own blend. */
   readonly clips: readonly string[];
+  readonly platforming?: PlatformingOptions;
   /** Scratch weights, one per clip. */
   readonly weights: Float32Array;
   /** Scratch follow options. */
@@ -36,6 +38,7 @@ export interface Rig {
 export function makeLocomotionState() {
   return {
     state: IDLE,
+    platforming: makePlatformingState(),
     speed: 0,
     grounded: false,
     airborne: 0,
@@ -56,24 +59,32 @@ export function makeLocomotionState() {
  * @param state The state.
  * @param view The camera whose look it owns.
  * @param rules `ctx.rules`, for `cameraPitch`.
+ * @param resetLook Whether this is the game init reset, rather than body setup.
  */
 export function resetLocomotionState(
   state: LocomotionState,
   view: typeof camera,
   rules: GameContext['rules'],
+  resetLook = true,
 ): void {
   state.state = IDLE;
   state.speed = 0;
   state.grounded = false;
   state.airborne = 0;
-  state.yaw = view.look.yaw = 0;
+  if (resetLook) {
+    view.look.yaw = 0;
+    view.look.pitch = Number(rules.cameraPitch ?? -0.25);
+  }
+  state.yaw = view.look.yaw;
   // The model is +Z-forward. At camera yaw zero, travel forward is -Z.
   state.facing = Math.PI;
-  state.pitch = view.look.pitch = Number(rules.cameraPitch ?? -0.25);
+  state.pitch = view.look.pitch;
   state.vx = state.vz = 0;
   state.turning = false;
   state.descending = false;
   state.landing = 0;
+  const p = state.platforming;
+  p.coyote = p.buffer = p.jumps = p.cooldown = p.burst = p.x = p.z = p.wallLock = 0;
 }
 
 /**
@@ -93,6 +104,18 @@ function wrap(angle: number): number {
 function approachAngle(from: number, to: number, step: number): number {
   const delta = wrap(to - from);
   return wrap(from + Math.max(-step, Math.min(step, delta)));
+}
+
+/**
+ * Whether the shared controller may jump under these rules. `canJump: false`, or a `jumpSpeed` of 0 or less, turns
+ * jumping off (a top-down or turn-based game walks only). The jump request itself is never sent then: the host
+ * answers any request with its own default speed, so a speed of 0 alone would still lift the body.
+ *
+ * @param rules `ctx.rules`.
+ * @returns True when Space (or a double tap) may jump.
+ */
+export function canJump(rules: Readonly<Record<string, unknown>>): boolean {
+  return rules.canJump !== false && Number(rules.jumpSpeed ?? 6) > 0;
 }
 
 /**
@@ -147,15 +170,49 @@ export function driveThirdPerson(
   // Camera is on +Z at yaw zero. W travels away from it; D travels right.
   const targetX = ((mx * cos - my * sin) / length) * speed;
   const targetZ = ((-mx * sin - my * cos) / length) * speed;
-  const dx = targetX - state.vx;
-  const dz = targetZ - state.vz;
-  const change = Math.hypot(dx, dz);
-  const acceleration = Number(
-    moving ? (ctx.rules.acceleration ?? 10) : (ctx.rules.deceleration ?? 14),
+  const cm = driveCharacterMovement(
+    ctx,
+    hero,
+    keys,
+    state,
+    frozen,
+    targetX,
+    targetZ,
+    speed,
+    running,
+    walkSpeed,
+    runSpeed,
   );
-  const blend = change > 0 ? Math.min(1, (acceleration * ctx.dt) / change) : 1;
-  state.vx = frozen ? 0 : state.vx + dx * blend;
-  state.vz = frozen ? 0 : state.vz + dz * blend;
+  if (cm) {
+    present(
+      hero,
+      state,
+      cm.cm.velocity.y,
+      cm.baseSpeed,
+      (cm.baseSpeed * runSpeed) / Math.max(walkSpeed, Number.EPSILON),
+      rig,
+    );
+    return;
+  }
+  // The speed eases to the one asked (up at `acceleration`, down at `deceleration`); the
+  // way is the one asked, at once. A reversal is a turn at speed, not a stop and a start:
+  // a velocity eased through zero reads as "stand" to the movement system, which answers
+  // with a stop take before the start the other way.
+  const have = Math.hypot(state.vx, state.vz);
+  const want = moving ? speed : 0;
+  const rate = Number(
+    want > have ? (ctx.rules.acceleration ?? 10) : (ctx.rules.deceleration ?? 14),
+  );
+  const next = have + Math.max(-rate * ctx.dt, Math.min(rate * ctx.dt, want - have));
+  if (frozen || next <= 0) state.vx = state.vz = 0;
+  // (a pace of 0 with speed left over eases down along the way it goes: no 0/0)
+  else if (moving && speed > 0) {
+    state.vx = (targetX / speed) * next;
+    state.vz = (targetZ / speed) * next;
+  } else {
+    state.vx = (state.vx / have) * next;
+    state.vz = (state.vz / have) * next;
+  }
   if (!moving && Math.hypot(state.vx, state.vz) < STILL_SPEED) state.vx = state.vz = 0;
 
   const vy = Velocity.y[hero] ?? 0;
@@ -167,7 +224,17 @@ export function driveThirdPerson(
   if (!wasGrounded && state.grounded) state.landing = Number(ctx.rules.landingSeconds ?? 0.18);
   else state.landing = Math.max(0, state.landing - ctx.dt);
 
-  const wantsJump = !frozen && keys.pressed('Space') && state.grounded;
+  // Space, or a double tap on a touch screen; never in a game that turns jumping off.
+  const jumpSpeed = Number(ctx.rules.jumpSpeed ?? 6);
+  const launch = rig.platforming
+    ? stepPlatforming(ctx, hero, keys, state, rig.platforming, frozen)
+    : 0;
+  const wantsJump =
+    !rig.platforming &&
+    canJump(ctx.rules) &&
+    !frozen &&
+    (keys.pressed('Space') || keys.pressed('DoubleTap')) &&
+    state.grounded;
   if (wantsJump) {
     state.airborne = Number(ctx.rules.jumpLockFrames ?? 3);
     state.grounded = false;
@@ -177,9 +244,9 @@ export function driveThirdPerson(
   ctx.physics.moveCharacter(
     hero,
     state.vx,
-    wantsJump ? Number(ctx.rules.jumpSpeed ?? 6) : 0,
+    launch || (wantsJump ? jumpSpeed : rig.platforming && vy > 0 ? vy : 0),
     state.vz,
-    wantsJump,
+    wantsJump || launch > 0,
   );
 
   state.speed = Math.hypot(state.vx, state.vz);
@@ -233,46 +300,4 @@ function turn(ctx: GameContext, state: LocomotionState, frozen: boolean): void {
   } else {
     state.turning = false;
   }
-}
-
-/**
- * Publish the facing and tell the animator what the body is doing.
- *
- * @param hero The entity.
- * @param state Its state.
- * @param vy Its vertical speed.
- * @param walkSpeed The walk speed rule.
- * @param runSpeed The run speed rule.
- * @param rig Clips and scratch.
- */
-function present(
-  hero: number,
-  state: LocomotionState,
-  vy: number,
-  walkSpeed: number,
-  runSpeed: number,
-  rig: Rig,
-): void {
-  const half = state.facing * 0.5;
-  Transform.qx[hero] = Transform.qz[hero] = 0;
-  Transform.qy[hero] = Math.sin(half);
-  Transform.qw[hero] = Math.cos(half);
-  // Physics owns the capsule transform and does not dirty guest output rows.
-  // Publish our visual facing explicitly, including when standing still.
-  markMoved(hero, TRANSFORM_FLAGS.ROTATION);
-  character.setState(hero, state.state, state.vx, vy, state.vz, state.grounded);
-  if (rig.clips.length === 0) return;
-  // One explicit base layer blends the generated gait and collision-driven jump phases.
-  const w = rig.weights;
-  w.fill(0);
-  if (!state.grounded) w[state.descending ? 4 : 3] = 1;
-  else if (state.landing > 0) w[5] = 1;
-  else if (state.speed <= walkSpeed) {
-    w[1] = Math.min(1, state.speed / walkSpeed);
-    w[0] = 1 - w[1];
-  } else {
-    w[2] = Math.min(1, (state.speed - walkSpeed) / (runSpeed - walkSpeed));
-    w[1] = 1 - w[2];
-  }
-  character.setClipWeights(hero, rig.clips, w);
 }

@@ -10,10 +10,11 @@
  *
  * So `GPUAdapter.prototype.requestDevice` is patched at boot, before anything
  * creates a device. The patch is **additive**: it raises
- * `maxStorageBuffersPerShaderStage` and never lowers it, merges the caller's
- * descriptor rather than replacing it, and is a no-op on hosts without WebGPU.
- *
- * Ported from `aos-threejs-poc/src/lib/webgpuLimits.js`.
+ * `maxStorageBuffersPerShaderStage`, and the largest storage binding and buffer
+ * to what the adapter itself has (a streaming place's spherical-harmonics buffer
+ * for six million gaussians is 166 MB, over WebGPU's default 128 MiB), never
+ * lowers anything, merges the caller's descriptor rather than replacing it, and
+ * is a no-op on hosts without WebGPU.
  */
 
 /** Storage buffers per shader stage the engine asks for. The WebGPU default is 8. */
@@ -54,6 +55,11 @@ export interface WebGPUPatchOptions {
    */
   readonly timestampQuery?: boolean;
   /**
+   * Ask for the adapter's own `maxStorageBufferBindingSize` and `maxBufferSize` instead of
+   * WebGPU's defaults (128 MiB and 256 MiB). Defaults to true: a desktop card has gigabytes.
+   */
+  readonly largeBuffers?: boolean;
+  /**
    * Prototype to patch. Defaults to the global `GPUAdapter.prototype`.
    *
    * Tests pass a fake here; production never sets it.
@@ -67,6 +73,8 @@ interface PatchState {
   maxStorageBuffersPerShaderStage: number;
   /** Whether any caller asked for `timestamp-query`. */
   timestampQuery: boolean;
+  /** Whether to ask for the adapter's largest buffers. */
+  largeBuffers: boolean;
 }
 
 /**
@@ -113,6 +121,7 @@ export function initWebGPUPatches(options: WebGPUPatchOptions = {}): boolean {
   const wanted =
     options.maxStorageBuffersPerShaderStage ?? DEFAULT_MAX_STORAGE_BUFFERS_PER_SHADER_STAGE;
   const wantsTimestamps = options.timestampQuery ?? false;
+  const wantsLargeBuffers = options.largeBuffers ?? true;
 
   const holder = proto as PatchableAdapterPrototype & { [PATCH_STATE]?: PatchState };
   const existing = holder[PATCH_STATE];
@@ -122,6 +131,7 @@ export function initWebGPUPatches(options: WebGPUPatchOptions = {}): boolean {
       wanted,
     );
     existing.timestampQuery ||= wantsTimestamps;
+    existing.largeBuffers ||= wantsLargeBuffers;
     return true;
   }
 
@@ -134,6 +144,7 @@ export function initWebGPUPatches(options: WebGPUPatchOptions = {}): boolean {
   const state: PatchState = {
     maxStorageBuffersPerShaderStage: wanted,
     timestampQuery: wantsTimestamps,
+    largeBuffers: wantsLargeBuffers,
   };
 
   proto.requestDevice = function patchedRequestDevice(
@@ -158,6 +169,15 @@ export function initWebGPUPatches(options: WebGPUPatchOptions = {}): boolean {
       }
     }
     requiredLimits.maxStorageBuffersPerShaderStage = Math.max(alreadyRequested, want);
+    if (state.largeBuffers) {
+      const limits = this.limits as Partial<GPUSupportedLimits> | undefined;
+      for (const key of ['maxStorageBufferBindingSize', 'maxBufferSize'] as const) {
+        const adapterLimit = limits?.[key];
+        if (typeof adapterLimit === 'number' && adapterLimit > (requiredLimits[key] ?? 0)) {
+          requiredLimits[key] = adapterLimit;
+        }
+      }
+    }
 
     let requiredFeatures = descriptor?.requiredFeatures;
     if (state.timestampQuery && this.features.has('timestamp-query')) {

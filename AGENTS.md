@@ -27,6 +27,15 @@ SDK). `packages/gameable/entries.mjs` is the table.
   `npm run gen -w packages/gameable` writes the rest, and the test suite fails
   until it is there.
 
+## Look the game up first
+
+Asked for a game ("make a mario kart", "a maze where ghosts chase you")? Before you pick a template, run
+`npx gameable games find "<the request>"`. It prints the best three of the researched game cards (`games/INDEX.md`;
+each card is `games/<id>.md`) with scores, the template, its status and `weakMatch`. Status `exists`: start from that
+template. `port` or `planned`: start from its base template and build the card's rules, controls, HUD and look with
+the actors and components in its `build_with`. On `weakMatch` or `unsupported`, build from the closest card and say
+what the request needs that no card covers. Never ship a trademarked name, character or art.
+
 ## Read this before writing a game
 
 If you are building a game, do **not** read the whole repository. Read one
@@ -37,6 +46,11 @@ bundle:
 - `llms-visit.txt` — a character's page.
 - `llms-multiplayer.txt` — rooms and Play Solo.
 - `llms-character.txt` — splat characters in a game.
+- `llms-audio.txt` — music, effects and rhythm.
+- `llms-strategy.txt` — tower defense or RTS.
+- `llms-race.txt` — obstacle races and wheeled circuit racing.
+- `llms-ui.txt` — menus, cards, trivia, shops.
+- `llms-actors.txt` — actors, components, premade actors, level files and the game framework.
 
 They are generated, committed and size-budgeted. `llms.txt` is the index and
 `llms-full.txt` is the core corpus (360 KB cap) if you genuinely need it: everything
@@ -44,6 +58,21 @@ except the topic bundles' pages (rooms, splat characters), which it points to.
 
 Then: copy a template, edit `src/game.ts`, run `npm run dev`, follow one recipe.
 That is the whole path.
+
+## Build with the engine's actors first
+
+Check `llms-actors.txt` before writing systems: WheeledVehicle + vehicleMovement,
+createCircuitRace + CheckpointVolume lap gates, VehicleGripVolume, bindVehicleInput,
+AIController followRacingLine/chaseVehicle and cameraArm. Compose these pieces;
+see [Racing and vehicles](docs/recipes/racing-and-vehicles.md).
+
+## Starting play
+
+A title screen registers Play with `onStart` from `gameable/host`; its button
+calls `startGame({ reason: 'player' })`. Guest latches use `ctx.started` or the
+`start` event. Capture/playtest call `window.__gameable.startGame()` with their
+reason. Keep pointer lock and audio optional; skip pointer lock for capture.
+See [Start a game](docs/recipes/start-a-game.md).
 
 ## Commands
 
@@ -117,31 +146,35 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
     repository itself still develops and tests against the exact pin.
 14. **Placeholder assets are CC0 only** and capped at 12 MB. Anything with
     attribution requirements does not go in `gameable/placeholder`.
+15. **Game code turns and aims with the SDK, never its own math**: `setYaw`, `faceToward`,
+    `yawRotation`, `camera.lookAt`. Templates and recipes show the helpers, not quaternions.
 
 ## Repository map
 
-| Path                                                      | What                                                      |
-| --------------------------------------------------------- | --------------------------------------------------------- |
-| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry    |
-| `packages/sdk`                                            | The only import game code needs; owns the key table       |
-| `packages/wasm-host`                                      | Component loading, host bindings, direct mode             |
-| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork       |
-| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator |
-| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head) |
-| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                              |
-| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                   |
-| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers             |
-| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                 |
-| `templates/visit`                                         | A character's page: the studio exporter's inputs in       |
-| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                  |
-| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser       |
-| `wit/`                                                    | The `gameable:engine` WIT world                           |
-| `docs/`                                                   | VitePress source: how to use the engine, nothing else     |
-| `adr/`                                                    | Decision records: why the engine is the way it is         |
-| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules        |
-| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                |
-| `tools/eslint/`                                           | Local hard-rule plugin                                    |
-| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                           |
+| Path                                                      | What                                                         |
+| --------------------------------------------------------- | ------------------------------------------------------------ |
+| `packages/core`                                           | Engine, loop, module registry, cameras, asset registry       |
+| `packages/sdk`                                            | The only import game code needs; owns the key table          |
+| `packages/wasm-host`                                      | Component loading, host bindings, direct mode                |
+| `packages/splat`                                          | Splat loading plus the `AnimatedGaussianSplat` fork          |
+| `packages/character`, `animation`                         | Splat avatars (ORL and GNM rigs) and the layered animator    |
+| `packages/assets-aosrig`                                  | The `aosrig_v0` sample character GLB (MHR body, GNM head)    |
+| `packages/physics-jolt`, `input`, `audio`, `assets*`      | Host modules                                                 |
+| `packages/world`                                          | Made worlds: a world package loaded and made playable        |
+| `packages/xr`                                             | Headsets and phones' room views: Enter VR, View in your room |
+| `packages/cli`, `create-gameable`, `vite-plugin-gameable` | Tooling                                                      |
+| `packages/test-harness`                                   | Mock host, record/replay, determinism helpers                |
+| `templates/fps`, `templates/third-person`                 | The two shipped scaffolds                                    |
+| `templates/visit`                                         | A character's page: the studio exporter's inputs in          |
+| `examples/`, `fixtures/`                                  | Viewers, a Rust guest, and smoke content                     |
+| `tests/boundary`, `tests/e2e`                             | The real component in node; Playwright in a browser          |
+| `wit/`                                                    | The `gameable:engine` WIT world                              |
+| `docs/`                                                   | VitePress source: how to use the engine, nothing else        |
+| `adr/`                                                    | Decision records: why the engine is the way it is            |
+| `STYLE.md`                                                | The Gameable look: tokens, type, components, rules           |
+| `tools/docs/`                                             | `gen-llms.mjs`, `lint.mjs`, `bundles.json`                   |
+| `tools/eslint/`                                           | Local hard-rule plugin                                       |
+| `tools/llm-eval/`                                         | The small-model scoreboard (M6)                              |
 
 ## Conventions
 
@@ -154,7 +187,7 @@ with forward-slashed paths, because Windows paths break shell-string pipelines.
 - Commit messages: `type: summary`, imperative, lowercase type.
 - **Anything with a look follows `STYLE.md`** — the Gameable
   tokens (dark canvas, mint accent, pink for errors, Plus Jakarta Sans, pills
-  and 16px cards) copied from the `aos-gameable-cc` frontend. Docs theme,
+  and 16px cards) copied from the Gameable studio. Docs theme,
   template shells, the HUD, overlays and error banners all use them. Do not
   invent a colour, radius or font.
 

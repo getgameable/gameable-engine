@@ -1,13 +1,6 @@
 /**
- * Turning a template's workspace dependencies into something a standalone game
- * can install.
- *
- * Templates are workspace members, so they declare `"gameable": "*"`
- * (or `workspace:*`, if npm ever grows the protocol). Neither resolves outside
- * the monorepo. A scaffolded game gets either a published semver range or, when
- * `create-gameable` is being run from a checkout of the engine itself, a
- * `file:` link straight back at `packages/gameable`, so a change to the engine shows up
- * in the game without a publish.
+ * Resolve template dependencies to exact release pins, checkout links, or npm
+ * archives. Each scoped package has its own version in the release manifest.
  */
 import { relativeSpecifier, toPosix } from './paths.js';
 
@@ -16,10 +9,12 @@ export type LinkMode = 'file' | 'semver' | 'packed';
 
 /** Everything {@link engineDependency} needs to decide. */
 export interface VersionContext {
-  /** Published range, or `file:` links back into a checkout. */
+  /** Registry pins, checkout links, or packed archives. */
   readonly mode: LinkMode;
-  /** The version to publish against, in `semver` mode. */
+  /** Legacy umbrella version for callers without a release manifest. */
   readonly version: string;
+  /** Exact versions from the release manifest. */
+  readonly versions?: Readonly<Partial<Record<string, string>>>;
   /** The engine repository root, required in `file` mode. */
   readonly repoRoot?: string;
   /** Directory containing npm-pack tarballs, required in packed mode. */
@@ -32,25 +27,23 @@ export interface VersionContext {
 const WORKSPACE_SPECS = new Set(['0.0.0', '*', 'workspace:*', 'workspace:^', 'workspace:~']);
 
 /**
- * Is this the engine package?
- *
- * Templates depend on the one published package, `gameable`; the workspace
- * packages behind it (`@gameable/*`) are bundled into it and never installed
- * on their own.
+ * Recognise scoped engine packages and the compatibility umbrella.
  *
  * @param name A dependency name.
- * @returns True for `gameable`.
+ * @returns Whether this dependency belongs to the engine.
  */
 export function isEnginePackage(name: string): boolean {
-  return name === 'gameable';
+  return (
+    name === 'gameable' ||
+    (name.startsWith('@gameable/') && !name.startsWith('@gameable/template-'))
+  );
 }
 
 /**
  * The version specifier a generated game should use for one dependency.
  *
- * Anything that is not the engine package, and the engine pinned to a real
- * version, is left exactly as the template wrote it. Pinning is a hard rule
- * here, not a preference.
+ * Third-party pins and explicit legacy umbrella versions are preserved.
+ * Scoped dependencies use the release manifest's exact package versions.
  *
  * @param name The dependency name.
  * @param spec What the template declared.
@@ -60,19 +53,30 @@ export function isEnginePackage(name: string): boolean {
 export function engineDependency(name: string, spec: string, ctx: VersionContext): string {
   if (!isEnginePackage(name)) return spec;
 
+  if (ctx.mode === 'semver' && ctx.versions !== undefined && ctx.versions[name] === undefined) {
+    throw new Error(
+      `No release version for ${name}; this template requires a checkout or supplied archives`,
+    );
+  }
+  const pin =
+    ctx.versions?.[name] ??
+    (name === 'gameable' ? ctx.version : spec === '0.0.0' ? spec : undefined);
+  const version = name !== 'gameable' ? (pin ?? spec) : WORKSPACE_SPECS.has(spec) ? pin : spec;
+  if (version === undefined || (WORKSPACE_SPECS.has(version) && version !== '0.0.0'))
+    throw new Error(`No release version for ${name}`);
+
   if (ctx.mode === 'packed') {
     if (ctx.packagesDir === undefined) throw new Error('packed mode requires packagesDir');
-    const version = WORKSPACE_SPECS.has(spec) ? ctx.version : spec;
-    const archive = `gameable-${version}.tgz`;
+    const archive = `${name.replace('@', '').replace('/', '-')}-${version}.tgz`;
     return `file:${relativeSpecifier(toPosix(ctx.gameDir), `${toPosix(ctx.packagesDir)}/${archive}`)}`;
   }
-  if (!WORKSPACE_SPECS.has(spec)) return spec;
+  if (name === 'gameable' && !WORKSPACE_SPECS.has(spec)) return spec;
 
   if (ctx.mode === 'file' && ctx.repoRoot !== undefined) {
-    return `file:${relativeSpecifier(toPosix(ctx.gameDir), `${toPosix(ctx.repoRoot)}/packages/gameable`)}`;
+    return `file:${relativeSpecifier(toPosix(ctx.gameDir), `${toPosix(ctx.repoRoot)}/packages/${name.replace('@gameable/', '')}`)}`;
   }
 
-  return ctx.version;
+  return version;
 }
 
 /**
@@ -125,6 +129,23 @@ export function gamePackageJson(
   delete rewritten.files;
   delete rewritten.workspaces;
   delete rewritten.publishConfig;
+  if (ctx.mode === 'packed' && ctx.versions !== undefined) {
+    // Archive dependencies still declare registry versions for their own
+    // dependencies. Keep those transitive edges inside the supplied pack set.
+    const overrides = { ...(rewritten.overrides as Record<string, unknown> | undefined) };
+    for (const name of Object.keys(ctx.versions)) {
+      if (!isEnginePackage(name)) continue;
+      overrides[name] = engineDependency(name, '*', ctx);
+    }
+    for (const block of ['dependencies', 'devDependencies', 'optionalDependencies']) {
+      for (const [name, spec] of Object.entries(
+        (rewritten[block] ?? {}) as Record<string, string>,
+      )) {
+        if (isEnginePackage(name)) overrides[name] = spec;
+      }
+    }
+    rewritten.overrides = overrides;
+  }
   // The game is the author's own work: the engine's licence is not theirs to inherit.
   delete rewritten.license;
   return {

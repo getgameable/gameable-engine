@@ -112,7 +112,7 @@ npm run build:guest
 componentize resolves them itself, after the bundle. It then prints
 `OK Successfully written .../build/game.wasm`, and `jco transpile` lists nine
 `.core*.wasm` files plus `game.js`. Load it with
-`createSandbox({ mode: 'wasm', guestModuleUrl, getCoreModule, host })` and the
+`createSandbox({ mode: 'wasm', guestModuleUrl, getCoreBytes, getCoreModule, host })` and the
 first `tick` should return the same `frame-output` hash as `mode: 'direct'`.
 
 ## See also

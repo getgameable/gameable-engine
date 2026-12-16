@@ -2,8 +2,15 @@
  * The core corpus (`llms-full.txt`'s files, in their fixed order) and the
  * preamble every engine bundle opens with.
  */
-import { exists, ordered, packageNames, templateNames } from './files.mjs';
+import { exists, ordered, packageNames, read, templateNames } from './files.mjs';
 import { topicConcepts, topicPackages, topicRecipes } from './topics.mjs';
+
+// Actor pages live only in their task bundle; keep its file list in bundles.json.
+const ACTOR_PAGES = new Set(
+  JSON.parse(read('tools/docs/bundles.json')).bundles['llms-actors.txt'].files.filter((f) =>
+    f.startsWith('docs/'),
+  ),
+);
 
 /**
  * Packages for apps outside the engine, whose guide ships as its own standalone bundle: left
@@ -45,7 +52,9 @@ export function corpusPackageNames() {
  * @returns {string[]} The concept pages the core corpus and the index list, in reading order.
  */
 export function corpusConcepts() {
-  return ordered('docs/concepts', /\.md$/, CONCEPT_ORDER, ['README.md', ...topicConcepts()]);
+  return ordered('docs/concepts', /\.md$/, CONCEPT_ORDER, ['README.md', ...topicConcepts()]).filter(
+    (f) => !ACTOR_PAGES.has(f),
+  );
 }
 
 /**
@@ -75,7 +84,7 @@ export function corpusFiles() {
     ...ordered('docs/recipes', /\.md$/, ['index.md'], topicRecipes()),
     'docs/troubleshooting.md',
     'docs/glossary.md',
-  ].filter(exists);
+  ].filter((f) => exists(f) && !ACTOR_PAGES.has(f));
 }
 
 /**
@@ -89,8 +98,6 @@ export function corpusFiles() {
  */
 export function preamble() {
   const templates = templateNames();
-  const list =
-    templates.length > 0 ? templates.map((t) => `templates/${t}`).join(' or ') : 'a template';
   return [
     '# How to use these files',
     '',
@@ -98,7 +105,7 @@ export function preamble() {
     '',
     '1. Read AGENTS.md, the first file below. Its numbered rules are enforced by',
     '   ESLint and `npm run check`, not advice.',
-    `2. Copy ${list}, or run`,
+    '2. Copy the template `templates/ROUTING.md` picks for the game, or run',
     `   \`npm create gameable my-game -- --template ${templates[0] ?? 'fps'}\`.`,
     '3. Edit `src/game.ts` and `src/prefabs.ts` — plus `src/systems/*.ts` and',
     '   `src/assets.json` when a recipe says so. **Never edit `packages/*`**: if a',

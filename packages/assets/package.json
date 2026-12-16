@@ -1,6 +1,6 @@
 {
   "name": "@gameable/assets",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "assets.json manifest loader and registry for splats, glTF, characters and audio.",
@@ -22,9 +22,13 @@
     "three": ">=0.186.0 <0.187.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   }
 }

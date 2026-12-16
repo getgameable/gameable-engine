@@ -7,7 +7,12 @@
  * with `--games <dir>`.
  */
 import { color, mark } from '../lib/colors.js';
-import { DEFAULT_PORT, resolveServeOptions, type ServeOptions, ServeUsageError } from '../serve/options.js';
+import {
+  DEFAULT_PORT,
+  resolveServeOptions,
+  type ServeOptions,
+  ServeUsageError,
+} from '../serve/options.js';
 import { type ServeHandle, startServe } from '../serve/startServe.js';
 
 /** One screen of help. */
@@ -22,6 +27,10 @@ ${color.bold('gameable serve')} — the room server for a multiplayer game
   --trust-proxy <n>    proxies in front whose X-Forwarded-For counts (default 0;
                        nginx alone: 1; Traefik then nginx: 2; env TRUST_PROXY)
   --games <dir>        serve every built game in <dir>/<name>/dist
+  --bundles <baseUrl>  HTTP(S) bundle storage (acquisition only; room routing follows separately)
+  --bundle-cache <dir> verified bundle cache (default .gameable/bundles)
+  --guest-frame-ms <n> per-frame watchdog deadline (default 3000; GAMEABLE_GUEST_FRAME_MS)
+  --guest-memory-mib <n> per-guest memory cap (default 256; GAMEABLE_GUEST_MEMORY_MIB)
   --max-rooms <n>      rooms this process holds at once (default 8; --direct: 1)
   --seed <n>           one seed for every room (default: a fresh one per room)
 
@@ -37,7 +46,11 @@ served under its package.json name without the npm scope; /health answers JSON.
  * @param joltWasm Jolt's wasm file, when it is not in node_modules (the container).
  * @returns The process exit code: 0 after a signal, 1 when the server could not start.
  */
-export async function serveCommand(argv: readonly string[], cwd: string, joltWasm?: string): Promise<number> {
+export async function serveCommand(
+  argv: readonly string[],
+  cwd: string,
+  joltWasm?: string,
+): Promise<number> {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log(SERVE_HELP);
     return 0;
@@ -60,7 +73,9 @@ export async function serveCommand(argv: readonly string[], cwd: string, joltWas
   }
   console.log('');
   console.log(`  ${color.bold('gameable serve')} ${color.gray(options.mode)}`);
-  console.log(`  ${color.cyan(`ws://${options.host}:${String(handle.port)}/`)}  ${color.gray('/health')}`);
+  console.log(
+    `  ${color.cyan(`ws://${options.host}:${String(handle.port)}/`)}  ${color.gray('/health')}`,
+  );
   for (const line of handle.about) console.log(`  ${color.gray(line)}`);
   console.log(`  ${color.gray(`origins: ${options.origins.join(', ')}`)}`);
   console.log('');
@@ -78,7 +93,8 @@ function startFailure(error: unknown, options: ServeOptions): string {
   if (code === 'EADDRINUSE') {
     return `port ${String(options.port)} is already in use on ${options.host}: stop what holds it, or pass --port`;
   }
-  if (code === 'EACCES') return `binding ${options.host}:${String(options.port)} was refused (EACCES)`;
+  if (code === 'EACCES')
+    return `binding ${options.host}:${String(options.port)} was refused (EACCES)`;
   return error instanceof Error ? error.message : String(error);
 }
 

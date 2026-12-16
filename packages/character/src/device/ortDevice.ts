@@ -34,7 +34,7 @@ export interface OrtDeviceAttachment {
  * cross-device buffer. If a future ORT drops the device setter, the fallback is
  * the one below — `gpuBufferIo: false`, every decoder output downloaded to a CPU
  * `Float32Array` and re-uploaded by the lift. That costs one round trip per
- * decode and is correct; it is the POC's own demote path
+ * decode and is correct; it is the demote path this used to take
  * (`DecoderSession.setDownloadOutputs`).
  *
  * Never throws: a character that cannot share the device still renders, slower.

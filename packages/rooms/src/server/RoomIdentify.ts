@@ -3,6 +3,7 @@
  * `Identities` asked with the join's device token and session, and the
  * seat's name that follows from the answer.
  */
+import { normaliseLook } from '@gameable/net';
 import type { Identities, IdentityAuth, PlayerIdentity } from '@gameable/net/server';
 
 import { type GameableJoinOptions, displayName } from './RoomAdmission.js';
@@ -24,6 +25,8 @@ const MAX_TOKEN = 4096;
 export interface SeatAuth {
   /** The seat's name: the portal's for a signed-in player, else the typed one. */
   readonly name: string;
+  /** The checked character URL. */
+  readonly look?: string;
   /** Who the player is, or null in a room without `Identities`. */
   readonly identity: PlayerIdentity | null;
   /** A fresh device token for the page (`IDENTITY_TYPE`), or null. */
@@ -64,7 +67,8 @@ export function joinAuth(options: GameableJoinOptions, headers: Headers | undefi
  *
  * The name rule: a signed-in (portal) player's seat carries the portal's
  * name, whatever the page typed; a guest keeps the typed name, capped to
- * 32 characters (`displayName`).
+ * 32 characters (`displayName`); a guest who typed nothing is named
+ * `Player N` once seated (`SeatTable.add`).
  *
  * @param identities The room's identities, or null.
  * @param options The join options.
@@ -83,8 +87,12 @@ export async function identifyJoin(
   options: GameableJoinOptions,
   headers: Headers | undefined,
 ): Promise<SeatAuth> {
-  if (identities === null) return { name: displayName(options.name), identity: null, minted: null };
+  const look = normaliseLook(options.look);
+  const appearance = look === undefined ? {} : { look };
+  if (identities === null) {
+    return { name: displayName(options.name), identity: null, minted: null, ...appearance };
+  }
   const { identity, minted } = await identities.identify(joinAuth(options, headers));
   const name = identity.kind === 'portal' ? identity.name : displayName(options.name);
-  return { name, identity, minted };
+  return { name, identity, minted, ...appearance };
 }

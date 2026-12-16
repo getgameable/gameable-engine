@@ -31,6 +31,7 @@ function source(player: PlayerRowSource | null, count = 1): RowSource {
 
 const body: PlayerRowSource = {
   entity: 12,
+  spawn: 65535,
   position: new Float32Array([3.25, 1.0625, -7.5]),
   velocity: new Float32Array([4, -0.5, 0]),
   flags: PlayerRowFlag.GROUNDED,
@@ -75,6 +76,7 @@ describe('rows frame: the player trailer', () => {
     const got = sink.players[0];
     expect(got.entity).toBe(12);
     expect(got.seq).toBe(41);
+    expect(got.spawn).toBe(65535);
     expect(Array.from(got.position)).toEqual([3.25, 1.0625, -7.5]);
     expect(Array.from(got.velocity)).toEqual([4, -0.5, 0]);
     expect(got.flags).toBe(PlayerRowFlag.GROUNDED);
@@ -130,7 +132,7 @@ describe('rows frame: the player trailer', () => {
     ).toBeNull();
     expect(
       bad((b) => {
-        b[written - 1] = 0x80;
+        b[at + 33] = 0x80;
       }),
     ).toBeNull();
     expect(

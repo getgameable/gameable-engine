@@ -9,8 +9,6 @@
 //   - imageDataToOpacityMask — PURE (RGBA8 bytes -> OpacityMask). Unit-tested.
 //   - loadOpacityMaskImage   — browser loader (Image -> canvas readback ->
 //     imageDataToOpacityMask). DOM-only; called at authoring time.
-//
-// Ported from aos-threejs-poc/src/ogs/inference/opacityMask.ts @ cdd63b10
 
 import type { OpacityMask } from '../types.js';
 

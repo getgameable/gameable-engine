@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "action-rpg",
+  "title": "Ember Court",
+  "description": "A cast-led action RPG: combo combat, mana skills, equipment and an arena shop.",
+  "genres": ["action-rpg", "brawler", "soulslike", "action", "combat"],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "melee",
+    "combo",
+    "combos",
+    "skills",
+    "mana",
+    "equipment",
+    "inventory",
+    "upgrades",
+    "shop",
+    "tokens",
+    "waves",
+    "boss",
+    "loot",
+    "arena",
+    "dark fantasy",
+    "abilities",
+    "builds",
+    "elemental",
+    "brawler",
+    "progression"
+  ],
+  "examplePrompts": [
+    "Build a solo action RPG with melee combos, mana skills and equipment upgrades.",
+    "Survive arena waves and buy stronger weapons between boss fights."
+  ],
+  "limits": [
+    "Legacy page template: edit src/game.ts rules; no JSON settings are currently editable.",
+    "Custom assets and host UI require changes beyond the script.",
+    "Local saveVersion 1 stores the game snapshot in localStorage; incompatible versions start fresh.",
+    "Arena adaptation only: no open world, quests, mounts, invasions or frame-based duel simulation."
+  ],
+  "notSupported": [
+    "Generic player parity with the template-specific host page",
+    "Multiplayer without adapting the script",
+    "Side-view six-button fighting games",
+    "Large open worlds and online battlegrounds"
+  ],
+  "exclude": ["public/characters"]
+}

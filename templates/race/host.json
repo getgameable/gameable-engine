@@ -1,0 +1,4 @@
+{
+  "owned": ["src/instance.ts", "src/main.ts", "src/racePage.ts"],
+  "retired": ["src/bootRace.ts", "src/clientSandbox.ts", "src/pageErrors.ts", "src/raceLifetime.ts"]
+}

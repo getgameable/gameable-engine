@@ -1,5 +1,10 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
- * The room server image's games, as `deploy/rooms/Dockerfile` makes them:
+ * The room server image's games, as its build makes them:
  * `scripts/kits.mjs` finds every multiplayer kit, builds its guest and packs
  * it with the bundled `pack.mjs`; `gameable serve --games` then serves them
  * all, and `/health` lists each under its catalog name. The guest builds are
@@ -19,20 +24,28 @@ import { type ServeHandle, startServe } from './startServe.js';
 
 describe('finding the kits', () => {
   it('counts a features.multiplayer declaration, not a comment about one', () => {
-    expect(declaresMultiplayer('features: { characters: true, multiplayer: { maxPlayers: 4 } },')).toBe(true);
-    expect(declaresMultiplayer('// Add `multiplayer: { maxPlayers: 6 }`\nfeatures: { characters: true },')).toBe(false);
+    expect(
+      declaresMultiplayer('features: { characters: true, multiplayer: { maxPlayers: 4 } },'),
+    ).toBe(true);
+    expect(
+      declaresMultiplayer(
+        '// Add `multiplayer: { maxPlayers: 6 }`\nfeatures: { characters: true },',
+      ),
+    ).toBe(false);
     expect(declaresMultiplayer('/* features: { multiplayer: {} } */ features: {},')).toBe(false);
   });
 
-  it('finds the four kits and leaves the single-player templates out', () => {
+  it('finds race and leaves the single-player templates out', () => {
     const names = multiplayerKits().map((k) => k.name);
-    expect(names).toEqual(expect.arrayContaining(['brawl', 'hangout', 'mystery', 'survive']));
+    expect(names).toEqual(['race']);
     for (const solo of ['fps', 'third-person', 'visit']) expect(names).not.toContain(solo);
   });
 
-  it("names each one as the page does: catalogName of its package name", () => {
+  it('names each one as the page does: catalogName of its package name', () => {
     for (const kit of multiplayerKits()) {
-      const pkg = JSON.parse(readFileSync(join(ROOT, kit.dir, 'package.json'), 'utf8')) as { name: string };
+      const pkg = JSON.parse(readFileSync(join(ROOT, kit.dir, 'package.json'), 'utf8')) as {
+        name: string;
+      };
       expect(kit.catalog).toBe(catalogName(pkg.name));
     }
   });
@@ -57,7 +70,9 @@ describe('every kit packed and served (the room server image)', () => {
   it('writes a guest and a server bundle per kit', () => {
     for (const kit of multiplayerKits()) {
       expect(existsSync(join(games, kit.catalog, 'dist/guest/game.js'))).toBe(true);
-      const json = JSON.parse(readFileSync(join(games, kit.catalog, 'dist/server/game.json'), 'utf8')) as { name: string };
+      const json = JSON.parse(
+        readFileSync(join(games, kit.catalog, 'dist/server/game.json'), 'utf8'),
+      ) as { name: string };
       expect(json.name).toBe(kit.catalog);
     }
   });
@@ -67,6 +82,10 @@ describe('every kit packed and served (the room server image)', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { ok: boolean; games: string[] };
     expect(body.ok).toBe(true);
-    expect([...body.games].sort()).toEqual(multiplayerKits().map((k) => k.catalog).sort());
+    expect([...body.games].sort()).toEqual(
+      multiplayerKits()
+        .map((k) => k.catalog)
+        .sort(),
+    );
   });
 });

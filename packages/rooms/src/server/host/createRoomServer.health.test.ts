@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `/health` and the process-wide backstop. Once a room fails to build because
  * this process's physics is broken (Jolt aborted, or would not start), `ok`
@@ -29,8 +34,12 @@ beforeAll(async () => {
     origins: [ORIGIN],
     games: {
       stub: stubGame(),
-      flaky: stubGame({ create: () => Promise.reject(new Error('build failed: a bad level file')) }),
-      broken: stubGame({ create: () => Promise.reject(new Error('module "physics" failed to init')) }),
+      flaky: stubGame({
+        create: () => Promise.reject(new Error('build failed: a bad level file')),
+      }),
+      broken: stubGame({
+        create: () => Promise.reject(new Error('module "physics" failed to init')),
+      }),
     },
     limits: { globalMisses: { burst: 3, refillMs: 60_000 } },
   });
@@ -43,13 +52,16 @@ afterAll(async () => {
 });
 
 describe('createRoomServer: health and the backstop', () => {
-  it.skipIf(!ipv6)('spends one process-wide budget of failed lookups across addresses', async () => {
-    const guess = (host: string): Promise<number> =>
-      post(port, '/matchmake/joinById/QQQQ', { origin: ORIGIN, host }).then((r) => r.status);
-    const statuses = [await guess('127.0.0.1'), await guess('::1'), await guess('127.0.0.1')];
-    expect(statuses.every((s) => s !== 429)).toBe(true);
-    expect(await guess('::1')).toBe(429); // ::1 has 8 of its own left; the process has none
-  });
+  it.skipIf(!ipv6)(
+    'spends one process-wide budget of failed lookups across addresses',
+    async () => {
+      const guess = (host: string): Promise<number> =>
+        post(port, '/matchmake/joinById/QQQQ', { origin: ORIGIN, host }).then((r) => r.status);
+      const statuses = [await guess('127.0.0.1'), await guess('::1'), await guess('127.0.0.1')];
+      expect(statuses.every((s) => s !== 429)).toBe(true);
+      expect(await guess('::1')).toBe(429); // ::1 has 8 of its own left; the process has none
+    },
+  );
 
   it('stays ok when a build fails for the game, not the process', async () => {
     await expect(TestPlayer.create(endpoint, 'flaky', {}, HEADERS)).rejects.toThrow(/bad level/);

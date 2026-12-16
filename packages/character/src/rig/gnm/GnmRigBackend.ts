@@ -54,6 +54,8 @@ export class GnmRigBackend implements RigBackend {
   private readonly log: (message: string) => void;
 
   private pack: AosRigPack | null = null;
+  // `releaseBlobs` swapped the pack for its light copy.
+  private blobsReleased = false;
   private device: GPUDevice | null = null;
   // ONE nullable field for the whole pipeline, not seven: they are created together in
   // `buildPipeline` and destroyed together in `dispose`, so a caller that has checked
@@ -126,7 +128,8 @@ export class GnmRigBackend implements RigBackend {
   }
 
   /**
-   * The parsed pack — the topology and UVs a caller may want for a preview mesh.
+   * The parsed pack — the topology and UVs a caller may want for a preview mesh. After
+   * {@link releaseBlobs} it is the light pack: the big blobs are empty.
    *
    * @returns The pack parsed by `init`.
    */
@@ -164,6 +167,7 @@ export class GnmRigBackend implements RigBackend {
     }
     const pack = parseAosRig(bytes);
     this.pack = pack;
+    this.blobsReleased = false;
 
     if (options.expectVerts && pack.vertexCount !== options.expectVerts) {
       throw new Error(
@@ -503,6 +507,8 @@ export class GnmRigBackend implements RigBackend {
    */
   runCpu(controls: Float32Array): Promise<Float32Array> {
     if (!this.pack) throw new Error('GnmRigBackend: init() has not run');
+    if (this.blobsReleased)
+      throw new Error('GnmRigBackend.runCpu: the pack was released (releaseBlobs)');
     const headExt = new Float32Array(this.pack.header.headExt.dim);
     headExt.set(controls.subarray(0, Math.min(controls.length, headExt.length)));
     return Promise.resolve(gnmPose(this.pack, headExt, this.jointWorld));
@@ -510,6 +516,61 @@ export class GnmRigBackend implements RigBackend {
 
   bytes(): number {
     return this.buffers.reduce((total, b) => total + b.size, 0) + (this.pack?.byteLength ?? 0);
+  }
+
+  /**
+   * Let the pack's file go once the head's inputs are made: on a phone four riders held their
+   * head file a second time this way (42 MB a head). Keeps what the frame reads
+   * (the header, the counts, the eye positions, the rest joints and their parents, the basis
+   * scale, the bind transform, the mouth's small lists, whether the bake had a neck seam) as
+   * small copies of their own; the big blobs (neutral, basis, skin, eye weights, faces, quads,
+   * uv, the seam's values) become empty arrays of their type. After it `assets` is that light
+   * pack and `runCpu` throws; the frame (`setControls`, `frameValues`, `encode`, the joints)
+   * runs exactly as before. Call it after the last build step that reads the pack (the head's
+   * inputs, the rest vertices, the mouth). Safe to call twice.
+   *
+   * @returns The bytes of the file no longer held (0 on a second call).
+   * @example
+   * ```ts
+   * const head = createGnmNode(backend.assets, false);
+   * const freed = backend.releaseBlobs(); // 42 MB for a studio head
+   * ```
+   */
+  releaseBlobs(): number {
+    const pack = this.pack;
+    if (!pack || this.blobsReleased) return 0;
+    const light: AosRigPack = {
+      header: pack.header,
+      vertexCount: pack.vertexCount,
+      coeffCount: pack.coeffCount,
+      maxInfluence: pack.maxInfluence,
+      neutral: new Float32Array(0),
+      basis: new Uint32Array(0),
+      basisScale: pack.basisScale.slice(),
+      skinIndex: new Uint16Array(0),
+      skinWeight: new Float32Array(0),
+      eyePositions: pack.eyePositions.slice(),
+      eyeWeights: new Float32Array(0),
+      restWorld: pack.restWorld.slice(),
+      jointParents: pack.jointParents.slice(),
+      bindTransform: pack.bindTransform.slice(),
+      faces: new Uint32Array(0),
+      ...(pack.quads ? { quads: new Uint32Array(0) } : {}),
+      ...(pack.uv ? { uv: new Float32Array(0) } : {}),
+      // present but empty: `fillFrame` and the WGSL blend read only whether the bake had a seam
+      ...(pack.stitchLocal ? { stitchLocal: new Float32Array(0) } : {}),
+      ...(pack.mouth ? { mouth: pack.mouth } : {}),
+      byteLength: 0,
+    };
+    light.byteLength =
+      light.basisScale.byteLength +
+      light.eyePositions.byteLength +
+      light.restWorld.byteLength +
+      light.jointParents.byteLength +
+      light.bindTransform.byteLength;
+    this.pack = light;
+    this.blobsReleased = true;
+    return pack.byteLength;
   }
 
   dispose(): void {

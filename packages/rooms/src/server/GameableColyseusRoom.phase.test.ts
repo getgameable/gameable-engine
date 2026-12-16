@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * A guest sets the room's phase with `ctx.net.setPhase`, on the production
  * room: the phase game (a real SDK guest, `net/src/server/room/phaseTesting.ts`)

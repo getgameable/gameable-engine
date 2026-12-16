@@ -27,7 +27,13 @@ interface SnapshotEntity {
   rotation: number[];
   scale: number[];
   anim: { clip: string; looping: boolean; speed: number } | null;
-  character: { bundle: number; state: string; grounded: boolean; velocity: Vec3 } | null;
+  character: {
+    bundle: number;
+    state: string;
+    grounded: boolean;
+    velocity: Vec3;
+    facing?: number;
+  } | null;
   body?: number;
   bodyShape?: { kind: ShapeKind; halfExtents: Vec3 } | null;
   visual?: {
@@ -75,23 +81,10 @@ function introduce(e: SnapshotEntity, out: Command[]): void {
   });
   const entity = e.entity;
   const character = e.character;
-  if (character !== null && character.bundle !== 0) {
-    const position = vec(e.position);
-    out.push({
-      tag: 'spawn-character',
-      val: { entity, bundle: character.bundle, position, rotation },
-    });
-  }
-  if (e.anim !== null) {
-    const { clip, looping, speed } = e.anim;
-    out.push({ tag: 'set-anim', val: { entity, clip, looping, speed, fadeMs: 0, weight: 1 } });
-  }
-  if (character !== null) {
-    const { state, grounded, velocity } = character;
-    out.push({ tag: 'set-character-state', val: { entity, state, velocity, grounded } });
-  }
+  // Shape first, as pushIntroduction does: a character needs its capsule's foot offset before it attaches,
+  // and an asset-less prop its placeholder before its tint.
   const shape = e.bodyShape;
-  if (e.asset === undefined && character === null && shape != null) {
+  if ((e.asset === undefined || character !== null) && shape != null) {
     out.push({
       tag: 'add-body',
       val: {
@@ -111,6 +104,21 @@ function introduce(e: SnapshotEntity, out: Command[]): void {
         flags: {},
       },
     });
+  }
+  if (character !== null && character.bundle !== 0) {
+    const position = vec(e.position);
+    out.push({
+      tag: 'spawn-character',
+      val: { entity, bundle: character.bundle, position, rotation },
+    });
+  }
+  if (e.anim !== null) {
+    const { clip, looping, speed } = e.anim;
+    out.push({ tag: 'set-anim', val: { entity, clip, looping, speed, fadeMs: 0, weight: 1 } });
+  }
+  if (character !== null) {
+    const { state, grounded, velocity, facing } = character;
+    out.push({ tag: 'set-character-state', val: { entity, state, velocity, grounded, facing } });
   }
   const visual = e.visual;
   if (visual === undefined) return;

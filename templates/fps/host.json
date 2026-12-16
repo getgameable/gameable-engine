@@ -1,0 +1,11 @@
+{
+  "owned": [
+    "src/hostAssets.ts",
+    "src/instance.ts",
+    "src/lightingPanel.ts",
+    "src/main.ts",
+    "src/testHooks.ts",
+    "src/xr.ts"
+  ],
+  "retired": []
+}

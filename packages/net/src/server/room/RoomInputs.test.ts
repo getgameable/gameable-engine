@@ -1,6 +1,9 @@
 import { keyIndex, readKeyBit, writeKeyBit } from '@gameable/sdk/keycodes';
 import { describe, expect, it } from 'vitest';
 
+import { RoomPlayer } from './RoomPlayer.js';
+import { NeutralInput } from '../../client/NeutralInput.js';
+
 import { RoomInputs } from './RoomInputs.js';
 import { blankInput } from './roomTesting.js';
 
@@ -95,4 +98,41 @@ describe('RoomInputs', () => {
     expect(inputs.players()).toEqual([]);
     expect(inputs.seqFor(5)).toBe(0);
   });
+});
+
+it('pairs the latest control with seq through both coalescers, retains it after consumption and releases movement only', () => {
+  const seat = new RoomPlayer(0, 'secret', 'Ana', 'a', 0);
+  const inputs = new RoomInputs();
+  inputs.add(0);
+  const first = blankInput();
+  Object.assign(first.control, { yaw: 1, pitch: 0.25, moveX: 1, moveY: 0.5, spawn: 2 });
+  const latest = blankInput();
+  Object.assign(latest.control, { yaw: -2, pitch: -0.5, moveX: -1, moveY: 1, spawn: 3 });
+  seat.absorb(1, first);
+  seat.absorb(2, latest);
+  expect(seat.pending.control).toEqual(latest.control);
+  expect(seat.pendingSeq).toBe(2);
+  inputs.absorb(0, seat.pendingSeq, seat.pending);
+  seat.consumed();
+  expect(seat.pending.control).toEqual(latest.control);
+  inputs.absorb(0, 3, first);
+  expect(inputs.seqFor(0)).toBe(3);
+  expect(inputs.snapshotFor(0).control).toEqual(first.control);
+  inputs.consumed();
+  inputs.consumed();
+  expect(inputs.appliedFor(0)).toBe(3);
+  expect(inputs.snapshotFor(0).control).toEqual(first.control);
+  // Caller mutation must not change either coalescer's stored controls.
+  latest.control.yaw = 0;
+  expect(seat.pending.control.yaw).toBe(-2);
+  seat.release();
+  expect(seat.pending.control).toEqual({ yaw: -2, pitch: -0.5, moveX: 0, moveY: 0, spawn: 3 });
+  const neutral = new NeutralInput();
+  neutral.remember(3, first);
+  expect(neutral.seq).toBe(3);
+  expect(neutral.snapshot.control).toEqual({ ...first.control, moveX: 0, moveY: 0 });
+  neutral.sent();
+  expect(neutral.snapshot.control).toEqual({ ...first.control, moveX: 0, moveY: 0 });
+  neutral.remember(4, { ...first, control: undefined });
+  expect(neutral.snapshot.control).toEqual({ yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 });
 });

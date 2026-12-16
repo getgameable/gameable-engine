@@ -4,6 +4,7 @@
  * `createEngineRoomGame`.
  */
 import type { HeadlessEngine } from '@gameable/core/headless';
+import type { PhysicsService } from '@gameable/physics-jolt';
 import type { Sandbox, ServerAdapter } from '@gameable/wasm-host/server';
 
 import type { MutableInputSnapshot } from '../../protocol/types.js';
@@ -46,6 +47,8 @@ import { isReservedMessage, phaseIn } from './roomPhase.js';
  * ```
  */
 export class EngineRoomGame extends RoomGame {
+  /** Static floor sources installed before guest init. */
+  floorSources: readonly string[] = [];
   /** Resolves once `dispose` has released the engine. */
   disposed: Promise<void> = Promise.resolve();
   private readonly replicator: Replicator;
@@ -74,6 +77,8 @@ export class EngineRoomGame extends RoomGame {
     private readonly engineNow: number,
     private readonly seats: number,
     private readonly data: RoomData | null = null,
+    /** Called before every step with the physics world and the room's clock (a world's ground by piece). */
+    private readonly stepWorld: ((physics: PhysicsService, nowMs: number) => void) | null = null,
   ) {
     super();
     // The physics world is read for each player's own body: their rows' trailer.
@@ -100,6 +105,7 @@ export class EngineRoomGame extends RoomGame {
    */
   tick(nowMs: number): void {
     this.offset ??= nowMs - this.engineNow;
+    this.stepWorld?.(this.engine.modules.get('physics'), nowMs);
     this.engine.step(nowMs - this.offset);
   }
 

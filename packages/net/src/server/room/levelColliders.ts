@@ -16,7 +16,7 @@ import {
   loadManifest,
   parseManifest,
 } from '@gameable/assets';
-import { parseCollider } from '@gameable/assets-placeholder';
+import { parseCollider } from '@gameable/assets';
 import {
   type BodyArgs,
   loadJolt,
@@ -51,7 +51,9 @@ export interface LevelCollider {
  * @param manifest A manifest URL, a document, or nothing.
  * @returns The validated manifest (an empty one for nothing).
  */
-export async function resolveRoomManifest(manifest: string | object | undefined): Promise<AssetManifest> {
+export async function resolveRoomManifest(
+  manifest: string | object | undefined,
+): Promise<AssetManifest> {
   if (manifest === undefined) return parseManifest({ version: 1, assets: [] });
   if (typeof manifest === 'string') return loadManifest(manifest);
   return parseManifest(manifest);
@@ -106,7 +108,10 @@ export async function addLevelColliders(
       await addOne(world, manifest, collider, firstId + i, options);
     } catch (cause) {
       const reason = cause instanceof Error ? cause.message : String(cause);
-      throw new Error(`level collider of "${id}" (${collider.shape}${srcOf(collider)}): ${reason}`, { cause });
+      throw new Error(
+        `level collider of "${id}" (${collider.shape}${srcOf(collider)}): ${reason}`,
+        { cause },
+      );
     }
   }
 }

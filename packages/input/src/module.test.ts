@@ -135,3 +135,15 @@ describe('input()', () => {
     module.dispose();
   });
 });
+
+it('forwards suspend and resume to the capture', () => {
+  const ctx = context();
+  const module = input();
+  const service: InputService = module.init(ctx);
+  expect(service.suspended).toBe(false);
+  service.suspend();
+  expect(service.suspended).toBe(true);
+  service.resume();
+  expect(service.suspended).toBe(false);
+  module.dispose();
+});

@@ -11,7 +11,6 @@
 // (`./rigGatherFromNames.ts`). This module stays pure and dependency-light: the
 // caller passes the gather in, which also keeps it trivially unit-testable.
 //
-// Ported from aos-threejs-poc/src/ogs/rig/arkitToIsaacRig.js @ cdd63b10
 // (renamed: nothing about it is character-specific).
 
 import { arkitToMh, MH_LEN } from './arkitToMh.js';

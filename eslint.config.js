@@ -14,6 +14,10 @@ const nodeGlobals = {
   TextDecoder: 'readonly',
   TextEncoder: 'readonly',
   fetch: 'readonly',
+  AbortSignal: 'readonly',
+  structuredClone: 'readonly',
+  Response: 'readonly',
+  TextDecoderStream: 'readonly',
   __dirname: 'readonly',
   __filename: 'readonly',
 };
@@ -36,9 +40,17 @@ export default tseslint.config(
       'docs/.vitepress/dist/**',
       'docs/api/**',
       'docs/public/play/**',
-      'examples/wasm-hello/public/characters/greeter/**',
+      'docs/public/games/**',
+      'examples/wasm-hello/public/characters/*/**',
+      'examples/tala-me-this/public/characters/*/**',
+      'examples/world-walk/public/characters/*/**',
+      'examples/tala-me-this/dist-server/**',
+      'templates/visit/public/local/**',
+      'templates/action/public/characters/**',
       'docs/wit/**',
       'packages/*/src/generated/**',
+      'packages/cli/fixtures/**', // test data games the CLI's bundle tests build
+      'deploy/game-api/fixtures/**', // published create-gameable template sources the sandbox tests build
     ],
   },
 
@@ -105,9 +117,10 @@ export default tseslint.config(
     },
   },
 
-  // Root config files are TypeScript but are not part of any package project.
+  // Root config files and repo tool tests are TypeScript but are not part of any package project
+  // (tools/games/*.test.ts: the template catalog/routing tests moved out of the templates).
   {
-    files: ['*.config.ts', 'packages/*/tsdown.config.ts'],
+    files: ['*.config.ts', 'packages/*/tsdown.config.ts', 'tools/**/*.ts'],
     extends: [tseslint.configs.recommended],
     languageOptions: {
       parserOptions: { projectService: false },

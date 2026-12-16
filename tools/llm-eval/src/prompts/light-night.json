@@ -1,0 +1,31 @@
+{
+  "id": "light-night",
+  "title": "Make it night",
+  "template": "fps",
+  "prompt": "Make it night in the arena: dark and moonlit, so the enemies are hard to make out until they come close. Change only how the game looks, not how it plays.",
+  "expectedFiles": ["src/game.ts"],
+  "lookAfter": true,
+  "checks": [
+    {
+      "file": "src/game.ts",
+      "pattern": "\\blighting\\s*:",
+      "note": "the game's own lighting block, in defineGame (the template has one level and it has no block of its own)"
+    },
+    {
+      "file": "*",
+      "pattern": "['\"]?style['\"]?\\s*:\\s*['\"](night|noir)['\"]",
+      "note": "a dark style, not a darker sky written by hand"
+    },
+    {
+      "file": "*",
+      "pattern": "(new\\s+|['\"]class['\"]?\\s*:\\s*['\"])(PointLight|DirectionalLight|AmbientLight|HemisphereLight)\\b",
+      "mode": "absent",
+      "note": "no lights in code or as level actors: the page lights the game from the block"
+    },
+    {
+      "file": "src/game.ts",
+      "pattern": "enemySight\\s*:\\s*14\\b",
+      "note": "the look changed, not the rules"
+    }
+  ]
+}

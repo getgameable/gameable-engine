@@ -8,6 +8,8 @@
  * keeps `gameable/assets` importable — and unit-testable — in Node without
  * dragging the renderer into the module graph.
  */
+import { fetchGameFile } from './fetchGameFile.js';
+import { gameUrl } from './manifest.js';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { WebGPURenderer } from 'three/webgpu';
 
@@ -51,6 +53,29 @@ export interface GltfLoaderHandle {
 }
 
 /**
+ * Let a loaded model's reader drop the file's bytes: three's `GLTFParser` keeps the whole binary
+ * part of a `.glb` (`extensions.KHR_binary_glTF.body`) and every buffer it read (its `cache`) for as
+ * long as the result lives, and the registry keeps results for good: four machines' models held
+ * 52 MB this way on a phone (Roadkill Unhinged). What the model draws keeps what it
+ * needs: three copies each buffer view out of the file as it reads it, and the textures hold their
+ * own images. The reader stays (its `json`, `associations` and plugins), but reading more from it
+ * after the load (`parser.getDependency`) throws for a `.glb`, whose binary part is gone, and
+ * fetches the file again for a `.gltf` with its buffers beside it. Nothing in the engine does.
+ *
+ * @param gltf A model as `GLTFLoader` resolved it.
+ * @returns The same model.
+ */
+export function releaseGltfBytes(gltf: GLTF): GLTF {
+  const parser = gltf.parser as unknown as {
+    extensions?: Record<string, unknown>;
+    cache?: { removeAll?: () => void };
+  };
+  parser.cache?.removeAll?.();
+  if (parser.extensions) delete parser.extensions.KHR_binary_glTF;
+  return gltf;
+}
+
+/**
  * Build the `gltf` asset loader.
  *
  * The underlying `GLTFLoader`, `DRACOLoader` and optional `KTX2Loader` are
@@ -70,7 +95,7 @@ export interface GltfLoaderHandle {
  * ```
  */
 export function createGltfLoader(options: GltfLoaderOptions = {}): GltfLoaderHandle {
-  let loaderPromise: Promise<(url: string) => Promise<GLTF>> | undefined;
+  let loaderPromise: Promise<(url: string, bytes: ArrayBuffer) => Promise<GLTF>> | undefined;
   const disposers: (() => void)[] = [];
 
   /**
@@ -78,7 +103,7 @@ export function createGltfLoader(options: GltfLoaderOptions = {}): GltfLoaderHan
    *
    * @returns A function that loads one URL into a `GLTF`.
    */
-  async function ensure(): Promise<(url: string) => Promise<GLTF>> {
+  async function ensure(): Promise<(url: string, bytes: ArrayBuffer) => Promise<GLTF>> {
     const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
       import('three/addons/loaders/GLTFLoader.js'),
       import('three/addons/loaders/DRACOLoader.js'),
@@ -104,14 +129,48 @@ export function createGltfLoader(options: GltfLoaderOptions = {}): GltfLoaderHan
       });
     }
 
-    return (url) => loader.loadAsync(url);
+    // (the reader lets the file's bytes go once the model is made: `releaseGltfBytes`)
+    return async (url, bytes) =>
+      releaseGltfBytes(
+        await loader.parseAsync(
+          bytes,
+          new URL(
+            '.',
+            new URL(
+              url,
+              (globalThis.location as Location | undefined)?.href ?? 'http://localhost/',
+            ),
+          ).href,
+        ),
+      );
   }
 
   return {
-    load: async (url) => {
+    load: async (url, _entry, ctx) => {
       loaderPromise ??= ensure();
-      const load = await loaderPromise;
-      return load(url);
+      try {
+        const load = await loaderPromise;
+        let bytes = ctx.bytes;
+        if (!bytes) {
+          const response = await (ctx.fetch ?? fetchGameFile)(gameUrl(url), { signal: ctx.signal });
+          if (!response.ok)
+            throw Object.assign(new Error(`Asset HTTP ${String(response.status)}`), {
+              url: gameUrl(url),
+              status: response.status,
+            });
+          bytes = await response.arrayBuffer();
+        }
+        return await load(gameUrl(url), bytes);
+      } catch (cause) {
+        try {
+          if (cause !== null && typeof cause === 'object' && !('url' in cause)) {
+            Object.assign(cause, { url: gameUrl(url) });
+          }
+        } catch {
+          /* Frozen loader errors still propagate unchanged. */
+        }
+        throw cause;
+      }
     },
     dispose() {
       for (const d of disposers.splice(0)) d();
@@ -148,10 +207,17 @@ export interface AudioLoaderOptions {
  */
 export function createAudioLoader(options: AudioLoaderOptions = {}): AssetLoader {
   return async (url, entry, ctx) => {
-    const doFetch = options.fetch ?? globalThis.fetch;
-    const response = await doFetch(url, ctx.signal ? { signal: ctx.signal } : undefined);
+    if (ctx.bytes) return ctx.bytes;
+    const response = await (ctx.fetch ?? fetchGameFile)(
+      gameUrl(url),
+      ctx.signal ? { signal: ctx.signal } : undefined,
+      { fetch: options.fetch },
+    );
     if (!response.ok) {
-      throw new Error(`audio "${entry.id}": ${url} responded ${String(response.status)}`);
+      throw Object.assign(
+        new Error(`audio "${entry.id}": ${url} responded ${String(response.status)}`),
+        { url: gameUrl(url), status: response.status },
+      );
     }
     return response.arrayBuffer();
   };

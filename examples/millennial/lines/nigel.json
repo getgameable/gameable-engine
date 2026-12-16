@@ -1,0 +1,121 @@
+{
+ "character": "Nigel",
+ "game": "Millennial",
+ "lines": [
+  {
+   "id": "s1.nigel.binders",
+   "text": "Coming through! Forty binders! Thirty-eight. Forty.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.nigel.fall",
+   "text": "Oh. Oh no. Oh, the binders.",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s1.nigel.charcoal",
+   "text": "I never said grey! I said charcoal-adjacent!",
+   "scene": "Late again (9:17)"
+  },
+  {
+   "id": "s2.nigel.today",
+   "text": "Hello, Spectrum! Banners? Today! Definitely today! You're welcome!",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.nigel.brief",
+   "text": "Check dispatch. Call back. Promise nothing. Oh, I like this. I'm writing it on my hand.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.nigel.recount",
+   "text": "Oh. That's okay. I've re-counted them. Forty-one. There's a new one.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s2.nigel.done",
+   "text": "I rang the banners man. Friday. I promised nothing. He was confused, but happy.",
+   "scene": "The phone is your problem (10:00)"
+  },
+  {
+   "id": "s5.nigel.gav",
+   "text": "Is that Gav? Tell Gav I said hello. And safe flying.",
+   "scene": "The proof is wrong (2:00)"
+  },
+  {
+   "id": "s3.nigel.overheard",
+   "text": "And that's when I realised I'm basically the mature one in my flat.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.saved",
+   "text": "Oh. I saved you a seat. I've been saving it since eleven.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.band",
+   "text": "My band had practice. We're called Damp Biscuit. We have four fans and one of them is my mum.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.mature",
+   "text": "My flatmates say I'm very mature. They're nineteen.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.survey",
+   "text": "Do you have a boyfriend? Not for me. It's for a survey. An office survey.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.boundary",
+   "text": "Oh. Right. Good. Very clear. I'll put 'no' on the survey.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.friends",
+   "text": "We're still lunch friends, though?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.maybe",
+   "text": "Is that a yes? Is that a yes? I'll put 'maybe'.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.name",
+   "text": "Oh. A pilot. What's his name?",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.sorry",
+   "text": "Oh. Okay. Sorry.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s3.nigel.cover",
+   "text": "Post office. Banner tubes. I'll say it exactly like that. Maybe slower.",
+   "scene": "Lunch (12:00)"
+  },
+  {
+   "id": "s6.nigel.saved",
+   "text": "A real one? I have loads. I've been saving them.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.nigel.a4",
+   "text": "Meg! Is A4 the same as letter? Asking for a customer. And for me.",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "s6.nigel.leaving",
+   "text": "Saskia! Are you leaving? Saskia's leaving! Bye, Saskia!",
+   "scene": "Have you got a second (3:55)"
+  },
+  {
+   "id": "end.nigel.printer",
+   "text": "Saskia? The printer's making the noise again. The sad one.",
+   "scene": "Endings"
+  }
+ ]
+}

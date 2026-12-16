@@ -12,7 +12,9 @@ pluggable behind `RigBackend`: `orl` (OpenRigLogic, evaluated by a vendored wasm
 
 It also runs the characters the Gameable studio exports (`aosrig-splat`): the loader
 (`loadAosrigSplatBundle`), the runtime (`createAosrigSplat`, two TSL compute passes on WebGPU
-or WebGL2) and `buildAosrigCharacter`, which builds one with its sinks for a host. The
+or WebGL2 by default; `deform: 'wgsl'` keeps the WGSL compute pipeline on WebGPU and
+`deform: 'webgl-skin'` the vertex-stage skin for a phone without WebGPU) and
+`buildAosrigCharacter`, which builds one with its sinks for a host. The
 `gameable/character/aosrig` entry has only that part: no onnxruntime-web and no RigLogic
 wasm, so an app that shows exported characters ships neither.
 
@@ -42,7 +44,7 @@ import { createCharacter, loadCharacterBundle } from 'gameable/character';
 const splat = await createAnimatedSplat(renderer, { capacity: 262144 });
 scene.add(splat.object3D);
 
-const bundle = await loadCharacterBundle('/assets/characters/myra/');
+const bundle = await loadCharacterBundle('assets/characters/myra/');
 const character = await createCharacter(bundle, { renderer, scene, sink: splat });
 
 const weights = new Float32Array(character.expressionSpace.dim);
@@ -116,6 +118,59 @@ function frame(dt: number): void {
 - `createFittedArkitMap(table, layout)` — the fitted table an exported package carries
   (`face.arkit`, `arkit_to_gnm.bin`), which the exported runtime plays when it is there.
 
+**Exported characters: the three deformation paths**
+
+- `createAosrigSplat({ bundle, rig, renderer, sink, deform?, mouth?, pause?, restPoints? })` —
+  `deform: 'tsl'` (the default) runs the head pass and the splat deformation as TSL compute
+  nodes, on WebGPU and the WebGL2 fallback; `deform: 'wgsl'` runs `bound_splat.wgsl` and the
+  mouth's WGSL passes on the renderer's own device (WebGPU only; `tools/test-aosrig-splat.mjs`
+  checks it on a real card); `deform: 'webgl-skin'` takes a `splat` (`createWebglSkinnedSplat`)
+  instead of a `sink` and is `createWebglAosrigSplat` below.
+- `createWebglAosrigSplat({ bundle, rig, renderer, splat })` — an exported character moving
+  without WebGPU: the same package, skinned in the vertex stage of `gameable/splat`'s
+  `createWebglSkinnedSplat`, its draw order sorted in a worker when the pose moves past a
+  gate (measured: the same frame as the compute pass within 0.01 mm, 52 to 54 dB). The same
+  `AosrigSplatRuntime`, plus `stats`. No mouth interior and no shadows on this path.
+- `SKIN_RULES`, `skinPoint`, `sortByDepth`, `poseMovedPastGate` — the skin rules written once
+  (`aosrigSplat/skinRules.ts`); the worker runs them and the tests hold the compute shader to them.
+- `WebglSkinOptions`, `setWebglSkinDefaults`, `runtime.setSkinOptions`, `SKIN_PRESETS`, `FILL_PRESETS` — how
+  the fallback skin spends a headset chip's time (every field a live switch; the defaults today's way):
+  `skin` (`'vertex'` today, `'pass'` once a point by transform feedback, `'stream'` the same in draw
+  order), `lazyFetch`, `shBands`; the fill: `extentSigma`, `minContribution`, `drawScale` (a smaller buffer
+  per eye, not with both eyes in one pass), `leanOrderUpload`, `sortMaxPerSecond`, `boneMask` (at load:
+  `'arms and hands'`, `'upper body'`, a list; `setBoneMaskDefault`), `nearCutM`, `poseHz` (this character's
+  posing rate; `setPoseBudgetPoints` the scene's points re-posed a frame), `streamLean`. The order's depth range is
+  measured over the posed points in the eyes' view the sort uses, never a rest sphere (`stats.lastSortBins` 1 =
+  one bin, a see-through jumble; `lastSortRange` `{ near, far }`; `inView` false = not posed, sorted or drawn),
+  `drawShape` ('full' / 'disc' / 'auto' by `discBelowPx`), `maxPointPx`, `stats.counts` (runs, fetches,
+  transform-feedback points, blended fragments; `sumDrawCounts`). `createSceneDetail` = the governor with the
+  scene budget as its default (`dwellSeconds`, `settleSeconds`, the budget derived from the characters' levels).
+  `maskMode: 'live'`: one runtime for the arms and the whole body, `boneMask` switched in place (no load);
+  `stats.build` (where a new runtime's time went), `stats.lastMaskSwapMs`; `swapLevel(bundle)` takes another level
+  into the same runtime (no new material: no compile; `swapBands: true` copies it in bands over frames),
+  `stats.lastSwap`; `warmSkinVariants(modes, nextFrame)` draws each skin variant once behind a loading screen.
+- `createAutoDetail`, `levelForScreenHeight`, `screenHeightPx` — automatic detail: which of a
+  character's levels to show, by its height on screen and the frame budget, with no flicker. Pure logic: a
+  page gives each character `{ levels, current, points, screenHeightPx, swap }` and calls `frame(fps, dt)`
+  once a frame; `swap` spawns the new level first and removes the old one on attach. The rules: LEARNINGS 34.
+- The mouth on every compute path: the window follows the lips a person sees (`mouth.window`,
+  'drawn' by default, 'edges' the earlier window), its thresholds a page may tune
+  (`mouth.thresholds`), the closed mouth's inside points and their band cap
+  (`hiddenPoints.enabled`, `hiddenPoints.bandCap`), the pose corrections (`corrective.enabled`),
+  and the package's frozen mouth (`mouth: { mode: 'plain' | 'textured', look, textureSize }`,
+  what Tala Me This draws).
+
+**Shadows**
+
+- `bridge.shadows` (`CharacterShadows`): the exported characters' shadows, started with the
+  first one. `setQuality`, `addPlace`, `removePlace`, `setKeyLight`, and `addCaster(object)` /
+  `removeCaster(object)` for meshes that should cast too (a prop, a door). Places the splat
+  service adds receive by themselves, with the shadow sources their `assets.json` entry names
+  (`"shadowSources"`, written by the bake editor); see `gameable/splat`'s README.
+- `bridge.lighting.set(light)`: a lit exported character takes its surrounding light from the
+  light probe grid of the place it stands in (`"lightProbes"`), easing to `ambient` outside it;
+  `probes: false` turns that off.
+
 **Sink**
 
 - `SplatSink`, `SplatSinkBuffers`, `SlotRange`, `SlotAllocator`. The sink interface is
@@ -125,8 +180,9 @@ function frame(dt: number): void {
 ## Gotchas
 
 - **The decoder path is WebGPU only.** `createCharacter` rejects with `CharacterUnsupportedError`
-  on the WebGL fallback; there is no CPU path. An exported character's runtime is TSL and also
-  runs on WebGL2.
+  on the WebGL fallback; there is no CPU path. An exported character's runtime is TSL by default
+  and also runs on WebGL2; the WGSL deformation (`deform: 'wgsl'`) and the vertex-stage skin
+  (`deform: 'webgl-skin'`, `createWebglAosrigSplat`) stay as options.
 - **The device order is load-bearing.** `initWebGPUPatches()` → `renderer.init()` →
   `prepareLiftDevice` → `attachOrtDevice` → _then_ the first ONNX session. ORT caches its
   device on the first WebGPU session create; set it afterwards and every buffer copy throws

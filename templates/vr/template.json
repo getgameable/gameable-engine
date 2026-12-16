@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "vr",
+  "title": "VR room",
+  "description": "A life-size room with your character, teleport, physics props, a button and a lever door.",
+  "genres": ["vr", "exploration", "sandbox"],
+  "camera": ["first-person"],
+  "input": ["keyboard-mouse", "gamepad", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "xr"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": ["vr", "room", "teleport", "grab", "throw", "button", "lever", "headset"],
+  "examplePrompts": ["Make a VR workshop where I throw props and pull a lever to open a door."],
+  "limits": [
+    "Single floor room; authored walkable rectangle and obstacle clearance.",
+    "Two tracked controllers; grips hold separate props, no articulated finger tracking.",
+    "Host page required; no generic-player parity."
+  ],
+  "notSupported": [
+    "Multiplayer",
+    "Climbing, continuous VR locomotion or multi-floor teleport",
+    "Hand tracking without controllers"
+  ]
+}

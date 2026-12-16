@@ -1,0 +1,28 @@
+{
+  "hero": {
+    "name": "You",
+    "character": "char.hero"
+  },
+  "neighbours": [
+    {
+      "id": "arden",
+      "name": "Arden",
+      "character": "char.guide"
+    },
+    {
+      "id": "brook",
+      "name": "Brook",
+      "character": "char.guide"
+    },
+    {
+      "id": "cleo",
+      "name": "Cleo",
+      "character": "char.guide"
+    },
+    {
+      "id": "dev",
+      "name": "Dev",
+      "character": "char.guide"
+    }
+  ]
+}

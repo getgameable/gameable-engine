@@ -1,0 +1,68 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+body {
+  margin: 0;
+  background: #141519;
+  color: #f2f2f4;
+  font-size: 14px;
+}
+canvas {
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  touch-action: none;
+}
+aside {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  max-width: min(420px, calc(100vw - 64px));
+  padding: 16px;
+  border: 1px solid #2e2f36;
+  border-radius: 16px;
+  background: rgba(28, 29, 34, 0.6);
+  backdrop-filter: blur(10px);
+}
+b {
+  font-size: 22px;
+  font-weight: 800;
+}
+p {
+  line-height: 1.5;
+}
+details {
+  color: #9a9ba3;
+}
+button {
+  font:
+    700 13px 'Plus Jakarta Sans',
+    sans-serif;
+  color: #f2f2f4;
+  background: #24252b;
+  border: 1px solid #2e2f36;
+  border-radius: 999px;
+  padding: 10px 18px;
+  margin-top: 12px;
+  cursor: pointer;
+}
+#play {
+  background: #74ecc6;
+  color: #0e1f1a;
+}
+button[hidden] {
+  display: none;
+}
+html.xr-ar body {
+  background: transparent;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+#overlay aside {
+  pointer-events: auto;
+}

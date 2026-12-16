@@ -1,0 +1,52 @@
+{
+  "name": "@gameable/game-host",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Boots game pages with engine-owned runtime and GameInstance hooks.",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "gameable-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "peerDependencies": {
+    "@gameable/audio": "^0.2.0",
+    "@gameable/core": "^0.2.0",
+    "@gameable/input": "^0.2.0",
+    "@gameable/net": "^0.2.0",
+    "@gameable/physics-jolt": "^0.2.0",
+    "@gameable/sdk": "^0.2.0",
+    "@gameable/splat": "^0.2.0",
+    "@gameable/wasm-host": "^0.2.0",
+    "@gameable/world": "^0.2.0",
+    "@gameable/xr": "^0.2.0",
+    "three": ">=0.186.0 <0.187.0"
+  },
+  "devDependencies": {
+    "@gameable/audio": "0.2.0",
+    "@gameable/core": "0.2.0",
+    "@gameable/input": "0.2.0",
+    "@gameable/net": "0.2.0",
+    "@gameable/physics-jolt": "0.2.0",
+    "@gameable/sdk": "0.2.0",
+    "@gameable/splat": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
+    "@gameable/world": "0.2.0",
+    "@gameable/xr": "0.2.0",
+    "jsdom": "29.1.1"
+  }
+}

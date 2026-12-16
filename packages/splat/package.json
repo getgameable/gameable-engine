@@ -1,6 +1,6 @@
 {
   "name": "@gameable/splat",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Static splat loading plus the AnimatedGaussianSplat fork with exposed GPU buffers.",
@@ -19,16 +19,21 @@
   },
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "tsdown",
     "diff-upstream": "node scripts/diff-upstream.mjs",
     "pretest": "node scripts/diff-upstream.mjs",
-    "test": "vitest run --root ../.. packages/splat"
+    "test": "vitest run --root ../.. packages/splat",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
   },
   "dependencies": {
-    "@gameable/core": "0.0.0"
+    "@gameable/core": "0.2.0",
+    "@gameable/assets": "0.2.0"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0"

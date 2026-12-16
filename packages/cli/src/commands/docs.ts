@@ -25,13 +25,22 @@ export const BUNDLES = [
   { name: 'llms-three-character.txt', what: 'a studio character in any three.js app' },
   { name: 'llms-visit.txt', what: "a character's page (templates/visit)" },
   { name: 'llms-multiplayer.txt', what: 'rooms, players and gameable serve' },
+  { name: 'llms-actors.txt', what: 'actors, components and level files' },
   { name: 'llms-character.txt', what: 'studio characters: rigs, animation, faces' },
-  { name: 'llms-mystery.txt', what: 'the mystery kit: a hidden-role round for 3 to 6 players' },
-  { name: 'llms-survive.txt', what: 'the survive kit: day/night survival for 4 to 6 players' },
-  { name: 'llms-hangout.txt', what: 'the hangout kit: a street for up to 12 friends' },
-  { name: 'llms-brawl.txt', what: 'the brawl kit: a fighting arena for 2 to 4 players' },
-  { name: 'llms-steal.txt', what: 'the steal kit: grab, steal and saved progress for up to 6' },
-  { name: 'llms-collect.txt', what: 'the collect kit: eggs, pets and trades for up to 8' },
+  { name: 'llms-physics.txt', what: 'physics: bodies, joints, shape casts, solver quality' },
+  { name: 'llms-effects.txt', what: 'particles and post: sparks, fire, bloom, fog' },
+  { name: 'llms-lighting.txt', what: 'lighting from settings.json: styles, sun, lamps, shadows' },
+  { name: 'llms-race.txt', what: 'the race kit: twelve-player obstacle rounds' },
+  { name: 'llms-xr.txt', what: "headsets and phones' rooms: Enter VR, View in your room" },
+  { name: 'llms-script.txt', what: 'guest scripts: the exact game API, with four complete games' },
+  { name: 'llms-talking-character.txt', what: 'talking characters: AI NPCs on Convorcher' },
+  {
+    name: 'llms-gameplay.txt',
+    what: 'gameplay building blocks: timers, triggers, damage, inventory, waves, turns',
+  },
+  { name: 'llms-audio.txt', what: 'music, sound effects and rhythm games (the beat clock)' },
+  { name: 'llms-strategy.txt', what: 'tower defense or RTS: navigation, crowds, behaviour trees' },
+  { name: 'llms-ui.txt', what: 'game screens: menus, cards, drag and drop, trivia, shops' },
   { name: 'llms.txt', what: 'the index' },
   { name: 'llms-full.txt', what: 'the corpus minus the topic bundles above (360 KB cap)' },
 ] as const;
@@ -50,7 +59,7 @@ ${color.bold('gameable docs')} — print paths to the documentation bundles
   gameable docs fps --open      open llms-fps.txt
   gameable docs --open          open the docs site
 
-Names may be abbreviated: fps, third-person, multiplayer, mystery, index, full.
+Names may be abbreviated: fps, third-person, multiplayer, effects, race, index, full.
 `.trim();
 
 /**
@@ -102,10 +111,12 @@ export function bundleForAlias(alias: string | undefined): string | undefined {
   if (lower === 'third-person' || lower === 'tp') return 'llms-third-person.txt';
   if (lower === 'three' || lower === 'character') return 'llms-three-character.txt';
   if (lower === 'visit') return 'llms-visit.txt';
+  if (lower === 'script') return 'llms-script.txt';
   if (lower === 'multiplayer' || lower === 'mp') return 'llms-multiplayer.txt';
+  if (lower === 'effects' || lower === 'vfx') return 'llms-effects.txt';
   if (lower === 'index') return 'llms.txt';
   if (lower === 'full') return 'llms-full.txt';
-  // A kit or topic by its own name: `mystery` is llms-mystery.txt.
+  // A kit or topic by its own name: `race` is llms-race.txt.
   return BUNDLES.find((bundle) => bundle.name === `llms-${lower}.txt`)?.name;
 }
 

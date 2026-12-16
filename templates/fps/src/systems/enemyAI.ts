@@ -1,7 +1,7 @@
 /**
  * The enemies: idle until they see you, chase you, then hit you.
  *
- * Three states and one timer each, held in flat typed arrays indexed by entity
+ * Three states and one attack ability each, held in flat typed arrays indexed by entity
  * id. That is what a component is in this ECS — the arrays do not have to be
  * registered with bitecs to be written, they only have to be long enough.
  *
@@ -10,9 +10,22 @@
  * idle, walk and run from, and a yaw written straight into `Transform`, so an
  * enemy walks forwards and swings at you face on.
  */
-import { character, Enemy, Health, query, Transform, type GameContext } from 'gameable';
+import {
+  actors,
+  destroyActor,
+  character,
+  createAbilities,
+  Enemy,
+  Health,
+  playtest,
+  query,
+  setYaw,
+  Transform,
+  type GameContext,
+} from 'gameable';
 
 import { ENEMY_CENTRE, PLAYER_CENTRE } from '../prefabs';
+import { damage } from './combat';
 
 /** Entity ceiling; must match `world.maxEntities` in `src/game.ts`. */
 const MAX_ENTITIES = 512;
@@ -27,8 +40,14 @@ export const AI_ATTACK = 2;
 /** One lane per enemy: the state it is in. */
 export const aiMode = new Uint8Array(MAX_ENTITIES);
 
-/** One lane per enemy: seconds until it may attack again. */
-export const aiCooldown = new Float32Array(MAX_ENTITIES);
+/** Entity ids are stable owner slots until despawn; the system tunes the interval. */
+const attacks = createAbilities({
+  owners: MAX_ENTITIES,
+  abilities: [{ id: 'attack', cooldown: 1.4 }],
+});
+
+/** Reused melee sound options. */
+const hitSound = { entity: 0, volume: 0.5 };
 
 /** Query terms, hoisted: a fresh array every frame is a per-frame allocation. */
 const ENEMIES = [Enemy, Transform, Health];
@@ -43,26 +62,7 @@ const AI_STATE_NAMES = ['idle', 'chase', 'attack'] as const;
  */
 export function resetEnemyAI(): void {
   aiMode.fill(0);
-  aiCooldown.fill(0);
-}
-
-/**
- * Turn an enemy to a yaw about `+Y`, where `0` faces `+Z`.
- *
- * No command and no allocation: the host dirtied this entity's row when it sent
- * the body back this step, and the SDK packs the whole row — rotation included
- * — once the systems have run.
- *
- * @param e The enemy entity.
- * @param yaw Where to look, radians.
- * @returns Nothing.
- */
-function face(e: number, yaw: number): void {
-  const half = yaw * 0.5;
-  Transform.qx[e] = 0;
-  Transform.qy[e] = Math.sin(half);
-  Transform.qz[e] = 0;
-  Transform.qw[e] = Math.cos(half);
+  attacks.reset();
 }
 
 /**
@@ -72,14 +72,15 @@ function face(e: number, yaw: number): void {
  * @returns Nothing.
  */
 export function enemyAI(ctx: GameContext): void {
+  attacks.setCooldown('attack', Number(ctx.rules.enemyAttackInterval ?? 1.4));
+  attacks.step(ctx);
   const player = ctx.player;
   if (player === 0) return;
 
   const speed = Number(ctx.rules.enemySpeed ?? 2.2);
   const sight = Number(ctx.rules.enemySight ?? 14);
   const reach = Number(ctx.rules.enemyReach ?? 1.5);
-  const damage = Number(ctx.rules.enemyDamage ?? 6);
-  const interval = Number(ctx.rules.enemyAttackInterval ?? 1.4);
+  const amount = Number(ctx.rules.enemyDamage ?? 6);
   const playerAlive = (Health.current[player] ?? 0) > 0;
 
   const px = Transform.x[player] ?? 0;
@@ -90,13 +91,14 @@ export function enemyAI(ctx: GameContext): void {
     const e = entities[i] ?? 0;
     if (e === 0) continue;
 
-    if ((Health.current[e] ?? 0) <= 0) {
+    if (damage.isDead(e)) {
       // Dead: the host drops the body and the mesh with the entity.
-      ctx.despawn(e);
+      damage.forget(e);
+      attacks.refill(e);
+      const actor = actors.of(e);
+      if (actor) destroyActor(ctx, actor);
       continue;
     }
-
-    if (aiCooldown[e] > 0) aiCooldown[e] -= ctx.dt;
 
     const dx = px - (Transform.x[e] ?? 0);
     const dz = pz - (Transform.z[e] ?? 0);
@@ -117,7 +119,7 @@ export function enemyAI(ctx: GameContext): void {
       ctx.physics.moveCharacter(e, vx, 0, vz);
       // Walk forwards, not sideways. The animator picks the clip from the same
       // velocity, so the two cannot disagree.
-      face(e, Math.atan2(vx, vz));
+      setYaw(e, Math.atan2(vx, vz));
       character.setState(e, AI_STATE_NAMES[AI_CHASE], vx, 0, vz, true);
       continue;
     }
@@ -125,15 +127,18 @@ export function enemyAI(ctx: GameContext): void {
     aiMode[e] = AI_ATTACK;
     ctx.physics.moveCharacter(e, 0, 0, 0);
     // Standing still, but still looking at you.
-    face(e, Math.atan2(dx, dz));
+    setYaw(e, Math.atan2(dx, dz));
     character.setState(e, AI_STATE_NAMES[AI_ATTACK], 0, 0, 0, true);
-    if (aiCooldown[e] > 0) continue;
+    if (!attacks.ready(e, 'attack')) continue;
     // Only swing at something roughly at your own height, so an enemy on the
     // ramp does not punch through the floor.
     const dy = (Transform.y[player] ?? 0) + PLAYER_CENTRE - ((Transform.y[e] ?? 0) + ENEMY_CENTRE);
     if (Math.abs(dy) > 2) continue;
-    aiCooldown[e] = interval;
-    Health.current[player] = Math.max(0, (Health.current[player] ?? 0) - damage);
-    ctx.audio.play('sfx.hit', { entity: player, volume: 0.5 });
+    if (!attacks.use(ctx, e, 'attack')) continue;
+    const removed = damage.damage(ctx, player, amount, e);
+    hitSound.entity = player;
+    ctx.audio.play('sfx.hit', hitSound);
+    if (removed > 0) playtest.damage(removed, 'enemy swing');
+    if (removed > 0 && Health.current[player] === 0) playtest.death('enemy swing');
   }
 }

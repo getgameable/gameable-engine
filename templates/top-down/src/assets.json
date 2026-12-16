@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "cube", "type": "gltf", "src": "cube.gltf" },
+    { "id": "cube-mint", "type": "gltf", "src": "cube-mint.gltf" },
+    { "id": "cube-pink", "type": "gltf", "src": "cube-pink.gltf" },
+    { "id": "cube-white", "type": "gltf", "src": "cube-white.gltf" },
+    { "id": "cube-dark", "type": "gltf", "src": "cube-dark.gltf" },
+    { "id": "cube-muted", "type": "gltf", "src": "cube-muted.gltf" },
+    { "id": "sphere-mint", "type": "gltf", "src": "sphere-mint.gltf" },
+    { "id": "sphere-pink", "type": "gltf", "src": "sphere-pink.gltf" },
+    { "id": "sphere-white", "type": "gltf", "src": "sphere-white.gltf" },
+    { "id": "sphere-dark", "type": "gltf", "src": "sphere-dark.gltf" },
+    { "id": "sphere-muted", "type": "gltf", "src": "sphere-muted.gltf" }
+  ]
+}

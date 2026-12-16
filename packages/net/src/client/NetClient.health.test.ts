@@ -1,7 +1,7 @@
 /**
  * `NetClient` when the page stops stepping or the link goes quiet: the
  * neutral input a hidden tab sends, the bounded queues and their resync, the
- * reconnect after 2 s of silence, and the change listener the badge uses.
+ * reconnect after 6 s of silence, and the change listener the badge uses.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -72,12 +72,41 @@ describe('NetClient: a hidden tab lets go of its keys', () => {
 });
 
 describe('NetClient: bounded queues', () => {
-  it('past 3 s of rows frames at 20 Hz it drops the queues and resyncs once, at the next step', () => {
+  it('absorbs a five-second burst at 60 cmd/s and 20 rows/s', () => {
     const { net, connection } = joined();
-    for (let i = 0; i < 60; i += 1) connection.rows(rowsFrame(2 + i, []));
-    expect(net.queued.rows).toBe(60);
+    for (let i = 0; i < 300; i += 1) {
+      connection.text(cmd(2 + i));
+      if (i % 3 === 0) connection.rows(rowsFrame(2 + i, []));
+    }
+    expect(net.queued).toEqual({ commandFrames: 300, rows: 100, messages: 0 });
     expect(net.stats.resyncs).toBe(0);
-    connection.rows(rowsFrame(62, []));
+  });
+
+  it('waits ten seconds between resyncs even after a fresh welcome', () => {
+    const { net, connection } = joined();
+    const overflow = () => {
+      for (let i = 0; i < 257; i += 1)
+        connection.text({ t: 'msg', from: 0xffffffff, name: 'n', payload: i });
+    };
+    overflow();
+    net.watch(1);
+    connection.text(welcome(0, 2));
+    net.watch(3000);
+    overflow();
+    net.watch(1);
+    expect(connection.reconnects).toEqual(['resync']);
+    net.watch(6998);
+    expect(connection.reconnects).toEqual(['resync']);
+    net.watch(1);
+    expect(connection.reconnects).toEqual(['resync', 'resync']);
+  });
+
+  it('past 10 s of rows frames at 20 Hz it drops the queues and resyncs once, at the next step', () => {
+    const { net, connection } = joined();
+    for (let i = 0; i < 200; i += 1) connection.rows(rowsFrame(2 + i, []));
+    expect(net.queued.rows).toBe(200);
+    expect(net.stats.resyncs).toBe(0);
+    connection.rows(rowsFrame(202, []));
     expect(net.queued).toEqual({ rows: 0, commandFrames: 0, messages: 0 });
     expect(net.stats.resyncs).toBe(1);
     // Nothing more is queued until the fresh welcome: the world is replaced anyway.
@@ -95,9 +124,9 @@ describe('NetClient: bounded queues', () => {
     expect(net.queued.rows).toBe(1);
   });
 
-  it('caps cmd frames at 3 s of room ticks and messages at 256', () => {
+  it('caps cmd frames at 10 s of room ticks and messages at 256', () => {
     const a = joined();
-    for (let i = 0; i < 181; i += 1) a.connection.text(cmd(2 + i));
+    for (let i = 0; i < 601; i += 1) a.connection.text(cmd(2 + i));
     expect(a.net.stats.resyncs).toBe(1);
     const b = joined();
     for (let i = 0; i < 257; i += 1)
@@ -116,12 +145,12 @@ describe('NetClient: bounded queues', () => {
 });
 
 describe('NetClient: a silent link', () => {
-  it('reconnects after 2 s of steps with no server frame, and says reconnecting', () => {
+  it('reconnects after 6 s of steps with no server frame, and says reconnecting', () => {
     const { net, connection } = joined();
-    for (let i = 0; i < 119; i += 1) net.watch(1000 / 60);
+    for (let i = 0; i < 359; i += 1) net.watch(1000 / 60);
     expect(connection.reconnects).toEqual([]);
     connection.text(cmd(5)); // a frame: the clock starts again
-    for (let i = 0; i < 119; i += 1) net.watch(1000 / 60);
+    for (let i = 0; i < 359; i += 1) net.watch(1000 / 60);
     expect(connection.reconnects).toEqual([]);
     net.watch(1000 / 60);
     net.watch(1000 / 60);

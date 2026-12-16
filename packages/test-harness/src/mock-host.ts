@@ -43,6 +43,12 @@ export interface MockAsset {
 
 /** How to build a mock host. */
 export interface MockHostOptions {
+  /** Scripted shape cast; default miss. */
+  shapeCast?: HostApi['shapeCast'];
+  /** Scripted shape overlap; default empty. */
+  overlapShape?: HostApi['overlapShape'];
+  /** Scripted joint coordinate; default null. */
+  jointValue?: HostApi['jointValue'];
   /** The value `env.seed()` returns. Default `0x5eed1234`. */
   seed?: number;
   /** Milliseconds `env.nowMs()` returns; defaults to a 0.1 ms counter. */
@@ -179,6 +185,11 @@ export function createMockHost(options: MockHostOptions = {}): MockHost {
       }
       return out;
     },
+    shapeCast: (shape, position, rotation, direction, maxDistance, filter) =>
+      options.shapeCast?.(shape, position, rotation, direction, maxDistance, filter) ?? null,
+    overlapShape: (shape, position, rotation, filter, maxResults) =>
+      options.overlapShape?.(shape, position, rotation, filter, maxResults) ?? [],
+    jointValue: (joint, axis) => options.jointValue?.(joint, axis) ?? null,
     overlapSphere(center, radius, filter, maxResults): readonly OverlapHit[] {
       calls.overlap += 1;
       return options.overlapSphere?.(center, radius, filter, maxResults) ?? [];

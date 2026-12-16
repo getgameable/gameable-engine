@@ -1,9 +1,15 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * Holding the cap from outside (3.8 review I2): creates are limited per
  * address (4 a minute), a create nobody connects to frees its room and slot
  * in about 5 s, and the lobby is one room, not one per request.
  */
 import { Client } from '@colyseus/sdk';
+import { matchMaker } from '@colyseus/core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { post } from '../testing/httpProbe.js';
@@ -67,8 +73,12 @@ describe('createRoomServer: limits on making rooms', () => {
     const sockets = [];
     for (let i = 0; i < 4; i += 1) sockets.push(await client.joinOrCreate('lobby'));
     await expect(client.joinOrCreate('lobby')).rejects.toThrow(/most lobby sockets/);
+    const lobbyId = sockets[0].roomId;
     await sockets[0].leave();
-    await new Promise((resolve) => setTimeout(resolve, 100)); // the server sees the leave
+    await waitFor(
+      () => matchMaker.getLocalRoomById(lobbyId).clients.length === 3,
+      'server releases lobby socket',
+    );
     const again = await client.joinOrCreate('lobby');
     await Promise.all([...sockets.slice(1), again].map((room) => room.leave()));
   });

@@ -1,10 +1,8 @@
 // The UV -> 3D gaussian lift, in WGSL, writing STRAIGHT INTO the splat sink.
 //
-// Rewritten from aos-threejs-poc/src/ogs/inference/GpuLifter.ts @ cdd63b10.
-//
-// The POC ran the same two compute passes and then read the result back to the
-// CPU, because its renderer was Spark on WebGL and WebGPU->WebGL has no zero-copy
-// path. Here the renderer IS WebGPU and owns the device, so the readback, the
+// The same two compute passes used to be followed by a readback to the CPU,
+// because the renderer was Spark on WebGL and WebGPU->WebGL has no zero-copy
+// path. Now the renderer IS WebGPU and owns the device, so the readback, the
 // staging buffer, the SoA deserialize loop and the Spark `PackedSplats`
 // quantisation all disappear: pass 2 writes `center` / `covarianceA` /
 // `covarianceB` / `color` at `slotOffset + texel` and the frame is done. There is
@@ -13,7 +11,7 @@
 //
 // WHAT IS UNCHANGED, deliberately: every clamp. `scaleLogBias`, `scaleLogMax`,
 // `sigmaMax`/`sigmaOffset`, `triKappa` and `sliverQMin` are the bundle's own
-// numbers, applied in pass 1 exactly as the POC applies them, because the trainer
+// numbers, applied in pass 1 exactly as they always were, because the trainer
 // applies them AFTER the decoder — they are not in the ONNX graph, and a lift that
 // drops one renders a different model with nothing to see.
 //
@@ -257,7 +255,7 @@ export class GpuLifter {
     new Float32Array(liftDims, 16, 7).set([
       // Read by nothing today — pass 1 takes the bias through `scale_offset`, which
       // is what makes the bounded and additive maps one code path. Written anyway so
-      // the uniform describes the branch it belongs to. (The POC wrote `undefined`
+      // the uniform describes the branch it belongs to. (It used to be `undefined`
       // here, i.e. NaN; harmless because unread, but not worth reproducing.)
       scaleLogBias,
       Number.isFinite(this.scaleMap.scaleLogMax) ? this.scaleMap.scaleLogMax : NO_CEILING,
@@ -339,11 +337,11 @@ export class GpuLifter {
   /**
    * Bake the bundle's placement into the lift.
    *
-   * The POC put `world_scale` / `world_offset` / `world_rotation` on the branch's
-   * own `SplatMesh`. One character is ONE splat object here, so there is no
+   * `world_scale` / `world_offset` / `world_rotation` used to go on the branch's
+   * own `SplatMesh`. One character is now ONE splat object, so there is no
    * per-branch node to hang a transform on and the lift has to emit scene-space
-   * gaussians. The plücker camera inverts the same rotation, exactly as the POC
-   * does, so the decoders still see the frame they were trained in.
+   * gaussians. The plücker camera inverts the same rotation, as it always has,
+   * so the decoders still see the frame they were trained in.
    *
    * @param placement The bundle's `world_scale`, `world_offset` and `world_rotation`, packed
    *   into the pass-2 uniform so every gaussian is emitted in scene space.

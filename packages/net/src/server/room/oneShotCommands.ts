@@ -6,6 +6,7 @@
  * forwards while the step is current (the reliable path's accepted
  * allocation).
  */
+import { viewInfo } from '@gameable/sdk';
 import type { CameraState, Command, Quat, Vec3 } from '@gameable/sdk';
 
 /**
@@ -27,10 +28,45 @@ const q4 = (q: Quat): Quat => ({ x: q.x, y: q.y, z: q.z, w: q.w });
  */
 export function copyTransient(command: Command): Command | null {
   switch (command.tag) {
+    case 'play-music':
+      return {
+        tag: command.tag,
+        val: {
+          ...command.val,
+          tracks: command.val.tracks.slice(),
+          stems: command.val.stems.slice(),
+          stemGains: command.val.stemGains.slice(),
+        },
+      };
+    case 'stop-music':
+      return { tag: command.tag, val: command.val };
+    case 'set-music-layer':
+    case 'play-sound-on-beat':
+    case 'set-bus-fx':
+    case 'set-sound-occlusion':
     case 'say':
     case 'stop-sound':
     case 'load-asset':
       return { tag: command.tag, val: { ...command.val } } as Command;
+    case 'effect':
+      return {
+        tag: 'effect',
+        val: {
+          ...command.val,
+          position: v3(command.val.position),
+          direction: v3(command.val.direction),
+          tint: command.val.tint === undefined ? undefined : v3(command.val.tint),
+        },
+      };
+    case 'set-post':
+      return {
+        tag: 'set-post',
+        val: {
+          ...command.val,
+          tint: command.val.tint === undefined ? undefined : v3(command.val.tint),
+          fogColor: command.val.fogColor === undefined ? undefined : v3(command.val.fogColor),
+        },
+      };
     case 'play-sound': {
       const { position, ...rest } = command.val;
       return {
@@ -58,6 +94,7 @@ export function copyTransient(command: Command): Command | null {
  */
 export function transientEntity(command: Command): number | undefined {
   if (command.tag === 'say') return command.val.entity;
+  if (command.tag === 'effect') return command.val.entity;
   if (command.tag === 'play-sound') return command.val.entity;
   return undefined;
 }
@@ -73,17 +110,27 @@ export function copyCamera(camera: CameraState): CameraState {
     rotation: q4(camera.rotation),
     target: camera.target === undefined ? undefined : v3(camera.target),
     offset: v3(camera.offset),
+    viewTargetPosition: camera.viewTargetPosition ? v3(camera.viewTargetPosition) : undefined,
+    offCenterProjectionOffset: camera.offCenterProjectionOffset
+      ? { ...camera.offCenterProjectionOffset }
+      : undefined,
+    asymmetricOverscan: camera.asymmetricOverscan ? { ...camera.asymmetricOverscan } : undefined,
+    previousTransform: camera.previousTransform
+      ? {
+          position: v3(camera.previousTransform.position),
+          rotation: q4(camera.previousTransform.rotation),
+        }
+      : undefined,
+    postProcessSettings: camera.postProcessSettings
+      ? {
+          ...camera.postProcessSettings,
+          depthOfField: camera.postProcessSettings.depthOfField
+            ? { ...camera.postProcessSettings.depthOfField }
+            : undefined,
+          tint: camera.postProcessSettings.tint ? v3(camera.postProcessSettings.tint) : undefined,
+        }
+      : undefined,
   };
-}
-
-/**
- * @param a A vector, or undefined.
- * @param b Another.
- * @returns True when both are undefined or have the same lanes.
- */
-function sameVec(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
-  if (a === undefined || b === undefined) return a === b;
-  return a.x === b.x && a.y === b.y && a.z === b.z;
 }
 
 /**
@@ -94,23 +141,5 @@ function sameVec(a: Vec3 | undefined, b: Vec3 | undefined): boolean {
  * @returns True when nothing a client sees differs.
  */
 export function sameCamera(a: CameraState | undefined, b: CameraState): boolean {
-  if (a === undefined) return false;
-  const ar = a.rotation;
-  const br = b.rotation;
-  return (
-    a.mode === b.mode &&
-    a.projection === b.projection &&
-    sameVec(a.position, b.position) &&
-    ar.x === br.x &&
-    ar.y === br.y &&
-    ar.z === br.z &&
-    ar.w === br.w &&
-    sameVec(a.target, b.target) &&
-    a.fovYDeg === b.fovYDeg &&
-    a.near === b.near &&
-    a.far === b.far &&
-    a.follow === b.follow &&
-    a.armLength === b.armLength &&
-    sameVec(a.offset, b.offset)
-  );
+  return a !== undefined && viewInfo.equals(a, b);
 }

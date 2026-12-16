@@ -35,7 +35,12 @@ const MS = 1000 / 60;
  * @param count Ticks to run.
  * @param spawned Spawned entity ids per player, filled from every view.
  */
-function run(game: EngineRoomGame, from: number, count: number, spawned: Map<number, Set<number>>): void {
+function run(
+  game: EngineRoomGame,
+  from: number,
+  count: number,
+  spawned: Map<number, Set<number>>,
+): void {
   for (let i = from; i < from + count; i += 1) {
     game.tick(i * MS);
     for (const player of [1, 2]) {
@@ -95,6 +100,7 @@ describe('EngineRoomGame', () => {
     const startTwo = Array.from(world.get(two)?.position ?? []);
     game.viewFor(2).takeRows();
     const w = blankInput();
+    w.control.moveY = 1;
     for (const index of [keyIndex('W'), keyIndex2('W')]) {
       if (index < 0) continue;
       writeKeyBit(w.down, index, true);
@@ -149,7 +155,12 @@ describe('EngineRoomGame', () => {
 describe('EngineRoomGame: fix round 1', () => {
   it('maps out-of-order joins to their own entities (the guest says which), and none past the guest cap', async () => {
     // Three seats: ids 0..2 (Room.seats.test.ts pins that seat 3 is past them).
-    const game = await createEngineRoomGame({ definition: await loadTinyGame(), manifest: MANIFEST, maxPlayers: 3, seed: 7 });
+    const game = await createEngineRoomGame({
+      definition: await loadTinyGame(),
+      manifest: MANIFEST,
+      maxPlayers: 3,
+      seed: 7,
+    });
     game.join(5, 'Over', null); // past the seats: the guest spawns nothing for it
     game.join(2, 'C', null);
     game.join(0, 'A', null);
@@ -167,7 +178,12 @@ describe('EngineRoomGame: fix round 1', () => {
   }, 60_000);
 
   it('acks only input a simulation step has applied', async () => {
-    const game = await createEngineRoomGame({ definition: await loadTinyGame(), manifest: MANIFEST, maxPlayers: 4, seed: 7 });
+    const game = await createEngineRoomGame({
+      definition: await loadTinyGame(),
+      manifest: MANIFEST,
+      maxPlayers: 4,
+      seed: 7,
+    });
     game.join(0, 'A', null);
     game.tick(0);
     game.input(0, 7, blankInput());
@@ -206,7 +222,9 @@ describe('EngineRoomGame: fix round 1', () => {
       'snapshot() { return new Uint8Array(0); }, restore() {} } }; }';
     const guest = {
       guestModuleUrl: `data:text/javascript,${encodeURIComponent(src)}`,
-      getCoreModule: (): Promise<WebAssembly.Module> => Promise.reject(new Error('no core modules')),
+      getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
+      getCoreModule: (): Promise<WebAssembly.Module> =>
+        Promise.reject(new Error('no core modules')),
     };
     await expect(createEngineRoomGame({ guest, maxPlayers: 2 })).rejects.toThrow(
       /died during its first step: .*trap/,

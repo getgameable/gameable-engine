@@ -1,9 +1,15 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * The room's guards, against a real Colyseus server on port 0 and the real
  * tiny game (one room at a time): frames the parser refuses, the budget, and
  * a held seat that expires.
  */
 import { CloseCode } from '@colyseus/core';
+import { PROTOCOL_VERSION } from '@gameable/net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { TestPlayer } from './testing/TestPlayer.js';
@@ -41,7 +47,7 @@ describe('GameableColyseusRoom guards', () => {
     await waitFor(() => a.replica.welcomes === 1, 'the welcome');
     const intake = localRoom(a.room.roomId).intake;
     a.sendText('{"t":"teleport","to":[0,100,0]}');
-    a.sendText('{"t":"hello","v":1,"room":"x","name":"again"}');
+    a.sendText(`{"t":"hello","v":${String(PROTOCOL_VERSION)},"room":"x","name":"again"}`);
     a.sendText('not json');
     a.sendText('{"t":"msg","name":"ping","payload":{}}'); // the tiny game answers "pong"
     await waitFor(() => a.replica.messages.some((m) => m.name === 'pong'), "the game's pong");

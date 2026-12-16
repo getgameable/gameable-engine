@@ -47,6 +47,12 @@ export abstract class EngineBase<C extends HostContext = HostContext> {
   readonly modules: ModuleRegistry;
   /** The fixed-step loop. */
   readonly loop: FixedLoop;
+  /**
+   * Last frame's time split, milliseconds, mutated in place every frame; `ctx.frameTiming` is the same object.
+   * Only on an engine made with `xr: true` (a headset page's card and log read it): otherwise undefined and no
+   * clock is read for it.
+   */
+  readonly frameTiming: { updateMs: number; renderMs: number; totalMs: number } | undefined;
 
   /** The engine's writable handle on the clock; `ctx.time` is the same object. */
   protected readonly clock: MutableTime;
@@ -69,12 +75,15 @@ export abstract class EngineBase<C extends HostContext = HostContext> {
     this.clock = time;
     this.modules = modules;
 
+    const frameTiming = config.xr === true ? { updateMs: 0, renderMs: 0, totalMs: 0 } : undefined;
+    this.frameTiming = frameTiming;
     const host: HostContext = {
       assets,
       events,
       time,
       config,
       caps,
+      ...(frameTiming !== undefined ? { frameTiming } : {}),
       registerService(id, service) {
         modules.registerService(id, service);
       },
@@ -100,9 +109,16 @@ export abstract class EngineBase<C extends HostContext = HostContext> {
         const hooks = modules.updateHooks;
         for (let i = 0; i < hooks.length; i += 1) hooks[i].update?.(scaled, alpha);
       },
-      render: () => {
-        this.render();
-      },
+      render:
+        frameTiming === undefined
+          ? () => {
+              this.render();
+            }
+          : () => {
+              const renderStart = performance.now();
+              this.render();
+              frameTiming.renderMs = performance.now() - renderStart;
+            },
     });
   }
 
@@ -155,11 +171,18 @@ export abstract class EngineBase<C extends HostContext = HostContext> {
     time.renderFrame += 1;
     this.loop.timeScale = time.timeScale;
 
+    const frameTiming = this.frameTiming;
+    const frameStart = frameTiming === undefined ? 0 : performance.now();
+    if (frameTiming !== undefined) frameTiming.renderMs = 0;
     const begin = this.modules.beginFrameHooks;
     for (let i = 0; i < begin.length; i += 1) begin[i].beginFrame?.();
     const timing = this.loop.step(nowMs);
     const end = this.modules.endFrameHooks;
     for (let i = 0; i < end.length; i += 1) end[i].endFrame?.();
+    if (frameTiming !== undefined) {
+      frameTiming.totalMs = performance.now() - frameStart;
+      frameTiming.updateMs = Math.max(0, frameTiming.totalMs - frameTiming.renderMs);
+    }
 
     if (this.events.listenerCount('engine:frame') > 0) {
       const payload = this.framePayload;
@@ -190,12 +213,22 @@ export abstract class EngineBase<C extends HostContext = HostContext> {
    *   `dispose` threw.
    */
   dispose(): Promise<void> {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       this.stop();
-      this.modules.disposeAll();
+      // A module whose dispose throws must not strand the assets: release them, then reject.
+      let moduleFailure: unknown;
+      let moduleFailed = false;
+      try {
+        this.modules.disposeAll();
+      } catch (error) {
+        moduleFailure = error;
+        moduleFailed = true;
+      }
       this.assets.dispose();
       this.events.clear();
-      resolve();
+      if (moduleFailed) {
+        reject(moduleFailure instanceof Error ? moduleFailure : new Error(String(moduleFailure)));
+      } else resolve();
     });
   }
 

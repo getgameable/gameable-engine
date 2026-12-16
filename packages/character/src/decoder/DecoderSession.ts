@@ -5,8 +5,6 @@
 // Declare the ORT input/output names, which outputs stay on a gpu-buffer, and which
 // output is cached across runs (the `code` latent, reused while only the camera
 // moves).
-//
-// Ported from aos-threejs-poc/src/ogs/graph/DecoderSession.ts @ cdd63b10
 
 import { createSession, type OrtLike as OrtSessionLike } from './ortSession.js';
 import { withOrtGate } from './ortGate.js';

@@ -7,8 +7,8 @@
 // order matches the CPU reference in `covariance.test.ts`, and that nothing survives
 // from the renderer this port replaced.
 //
-// THE LAST ONE IS THE POINT. The POC packed spark's `ExtSplats` words and read them
-// back to the CPU; a leftover `ExtSplats` binding or `packed` buffer here would mean a
+// THE LAST ONE IS THE POINT. The lift used to pack spark's `ExtSplats` words and read
+// them back to the CPU; a leftover `ExtSplats` binding or `packed` buffer here would mean a
 // shader that still writes a format nothing reads — which compiles, runs, and renders
 // nothing.
 
@@ -27,6 +27,8 @@ const SOURCES: Record<string, string> = {
   'orl_deform.wgsl': shaders.orlDeformWgsl,
   'gnm_blend.wgsl': shaders.gnmBlendWgsl,
   'debug_vertex_lift.wgsl': shaders.debugVertexLiftWgsl,
+  'teeth_splat.wgsl': shaders.teethSplatWgsl,
+  'mouth_mesh.wgsl': shaders.mouthMeshWgsl,
 };
 
 /** The shaders that are dispatched directly; `lbs_common.wgsl` is included, not run. */
@@ -69,6 +71,24 @@ describe('the generated shader modules', () => {
     for (const name of ['orl_deform.wgsl', 'gnm_blend.wgsl']) {
       expect(SOURCES[name].split('fn lbs_apply(').length - 1, name).toBe(1);
     }
+  });
+});
+
+describe('the mouth interior', () => {
+  it('writes the teeth covariance as the bound splats do, turned by the head joint only', () => {
+    const teeth = SOURCES['teeth_splat.wgsl'];
+    expect(teeth).toContain('covA[out]=vec4f(s[0][0],s[1][0],s[2][0],s[1][1])');
+    expect(teeth).toContain('covB[out]=vec4f(s[2][1],s[2][2],0,0)');
+    // The triangle moves the point, never its shape: a stretched lip triangle's full affine
+    // is what turns the face's lip splats into shards.
+    expect(teeth).toContain('let s=r*covariance*transpose(r)');
+    expect(teeth).toContain('clamp(g.color.xyz,vec3f(0),vec3f(1))');
+  });
+
+  it('writes two vec4 per mesh vertex, position then normal', () => {
+    const mesh = SOURCES['mouth_mesh.wgsl'];
+    expect(mesh).toContain('outMesh[i*2]=vec4f(p,v.shade)');
+    expect(mesh).toContain('outMesh[i*2+1]=vec4f(normalize(normal),0)');
   });
 });
 

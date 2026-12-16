@@ -110,12 +110,28 @@ export async function main(argv: readonly string[], cwd: string): Promise<number
   }
 
   const version = ownVersion();
+  const pinPath = findRepoRoot(packageDirOf(import.meta.url));
+  const pins = JSON.parse(
+    readFileSync(
+      pinPath === undefined
+        ? `${packageDirOf(import.meta.url)}/dist/versions.json`
+        : `${pinPath}/tools/release/versions.json`,
+      'utf8',
+    ),
+  ) as { packages: Record<string, string> };
   const repoRoot = findRepoRoot(template.dir) ?? findRepoRoot(cwd);
   const packed = flagString(flags, 'packages-dir', '');
   const packagesDir = packed === '' ? undefined : absPosix(cwd, packed);
   const mode: LinkMode =
     packagesDir !== undefined ? 'packed' : repoRoot === undefined ? 'semver' : 'file';
-  const versions: VersionContext = { mode, version, repoRoot, packagesDir, gameDir: targetDir };
+  const versions: VersionContext = {
+    mode,
+    version,
+    versions: pins.packages,
+    repoRoot,
+    packagesDir,
+    gameDir: targetDir,
+  };
 
   const title = flagString(flags, 'title', toTitle(name));
   const aam = flagBool(flags, 'aam', false);
@@ -250,13 +266,18 @@ async function npmInstall(targetDir: string): Promise<boolean> {
 function printNextSteps(relativeDir: string, installed: boolean, template: Template): void {
   const steps = [`cd ${relativeDir}`];
   if (!installed) steps.push('npm install');
-  steps.push('npm run dev');
+  const scriptOnly = !existsSync(`${template.dir}/index.html`);
+  steps.push(scriptOnly ? 'npm run build' : 'npm run dev');
 
   console.log('');
   console.log('  Next:');
   for (const step of steps) console.log(`    ${step}`);
   console.log('');
-  console.log('  Then open http://localhost:5173 and edit src/game.ts.');
+  console.log(
+    scriptOnly
+      ? '  Edit src/game.ts and settings.json; load the built bundle in the common Gameable player.'
+      : '  Then open http://localhost:5173 and edit src/game.ts.',
+  );
   console.log('  npx gameable doctor      check the toolchain');
   console.log('  npx gameable docs        where the llms*.txt bundles are');
   console.log(`  AGENTS.md                 the rules, scoped to this game (${template.name})`);

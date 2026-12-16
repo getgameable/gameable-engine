@@ -5,12 +5,12 @@
 // Units: the DNA and the baked pack are in CENTIMETRES. This module returns cm —
 // callers convert at their own boundary.
 //
-// Ported from aos-threejs-poc/src/lib/orl/orlRig.js @ cdd63b10. The UI-facing half
-// (`guiToRaw` / `rawToGui` / `rawToControls` / `drivableRaw`, the rig-board
-// readout) is DROPPED: it exists to make RigLogic's raw control layer editable in
-// an authoring panel, and a game has no such panel. `detectControlSpace` stays,
-// because a bundle solved against the raw layer resolves 0 of 263 controls through
-// the GUI map and the error that produces blames the DNA when the DNA is correct.
+// The UI-facing half (`guiToRaw` / `rawToGui` / `rawToControls` /
+// `drivableRaw`, the rig-board readout) is DROPPED: it exists to make
+// RigLogic's raw control layer editable in an authoring panel, and a game has
+// no such panel. `detectControlSpace` stays, because a bundle solved against
+// the raw layer resolves 0 of 263 controls through the GUI map and the error
+// that produces blames the DNA when the DNA is correct.
 
 import createRigLogicModule from './vendor/riglogic.js';
 import type { RigLogicModule } from './vendor/riglogic.js';
@@ -219,9 +219,8 @@ export interface CreateOrlRigOptions {
   minMatched?: number;
   log?: (message: string) => void;
   /**
-   * RigLogic module factory. Injectable for the same reason the POC's is: it is
-   * what lets the sharing and teardown rules be tested without a wasm build or a
-   * character's rig.
+   * RigLogic module factory. Injectable because it is what lets the sharing and
+   * teardown rules be tested without a wasm build or a character's rig.
    */
   createModule?: typeof createRigLogicModule;
 }

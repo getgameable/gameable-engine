@@ -1,6 +1,6 @@
 /**
  * `gameable/net/page` — the boot logic both multiplayer pages share (the
- * third-person template and the mystery example): the `?room=` modes, the
+ * third-person template and the race kit): the `?room=` modes, the
  * choice between Play Solo and the room server, the room badge with its code
  * and copy-link button, the `?room=CODE` rewrite after a new room or a quick
  * match, the game's catalog name, the "Browse rooms" panel (a game's public
@@ -46,5 +46,22 @@ export {
 export { friendsHref, rememberRoom, roomHref, type PageHistory } from './roomHref.js';
 export type { LiveRoomList, PublicRoom, RoomListLoader } from './roomList.js';
 export { roomMode, type RoomMode } from './roomMode.js';
-export { roomsEndpoint } from './roomsEndpoint.js';
+export { parentRoomSession, roomsEndpoint } from './roomsEndpoint.js';
 export { closeReasonText, netStatusText } from './statusText.js';
+export { DEFAULT_LOOK_ORIGINS, lookSource } from './playerLooks.js';
+export { lookFromLink } from './lookFromLink.js';
+export {
+  PRODUCTION_STUDIO_API_URL,
+  PRODUCTION_STUDIO_URL,
+  STUDIO_API_URL,
+  STUDIO_URL,
+  studioAddresses,
+  type StudioSettings,
+} from './studio.js';
+export {
+  STUDIO_MY_CHARACTERS_ENDPOINT,
+  defaultMyCharactersEndpoint,
+  fetchMyCharacters,
+  type MyCharacter,
+  type MyCharactersResult,
+} from './myCharacters.js';

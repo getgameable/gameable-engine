@@ -22,6 +22,12 @@
  * | `64..69`  | `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete` |
  * | `70..77`  | `ShiftLeft` .. `MetaRight`                  |
  * | `78..127` | punctuation, lock/navigation, numpad, media |
+ * | `135..166` | virtual touch action buttons (`TouchButton0`..`TouchButton31`) |
+ * | `128..134` | touch gestures: `Tap`, `DoubleTap`, `Hold`, `Drag`, `Pinch`, `StickLeft`, `StickRight` |
+ *
+ * The touch gestures are not `KeyboardEvent.code` values: the host's touch layer
+ * (`gameable/input`) sets them from a finger on the screen, so a game binds a
+ * tap the way it binds a click (`input.pressed('Tap')`, `['LMB', 'Tap']`).
  */
 
 /** Number of key bits the WIT `key-state` bitsets can carry. */
@@ -174,10 +180,60 @@ export const KEY_NAMES: readonly string[] = Object.freeze([
   'MediaStop',
   'MediaTrackNext',
   'MediaTrackPrevious',
+  // 128..134 — touch gestures (see the layout table; set by the host's touch layer)
+  'Tap',
+  'DoubleTap',
+  'Hold',
+  'Drag',
+  'Pinch',
+  'StickLeft',
+  'StickRight',
+  // 135..166 — named touch actions, transported in existing key bitsets
+  'TouchButton0',
+  'TouchButton1',
+  'TouchButton2',
+  'TouchButton3',
+  'TouchButton4',
+  'TouchButton5',
+  'TouchButton6',
+  'TouchButton7',
+  'TouchButton8',
+  'TouchButton9',
+  'TouchButton10',
+  'TouchButton11',
+  'TouchButton12',
+  'TouchButton13',
+  'TouchButton14',
+  'TouchButton15',
+  'TouchButton16',
+  'TouchButton17',
+  'TouchButton18',
+  'TouchButton19',
+  'TouchButton20',
+  'TouchButton21',
+  'TouchButton22',
+  'TouchButton23',
+  'TouchButton24',
+  'TouchButton25',
+  'TouchButton26',
+  'TouchButton27',
+  'TouchButton28',
+  'TouchButton29',
+  'TouchButton30',
+  'TouchButton31',
 ]);
 
 /** Number of key names currently assigned. */
 export const KEY_COUNT = KEY_NAMES.length;
+
+/**
+ * The `index` of the touch pad in `input-state.gamepads`: the virtual gamepad
+ * the host's touch layer connects while a finger is on the screen. Its axes are
+ * the two thumb sticks (`lx, ly, rx, ry`, the standard mapping's order, +y
+ * pushed down), then this step's pinch (log2 of the scale) and turn (radians).
+ * A real gamepad never reports this index.
+ */
+export const TOUCH_PAD_INDEX = 255;
 
 /**
  * Friendly aliases accepted anywhere a key name is. `'W'` is `'KeyW'`, `'1'`

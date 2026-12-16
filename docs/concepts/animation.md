@@ -27,8 +27,14 @@ checked in this order:
 
 1. a blueprint graph, if `setGraph` was called — `playClip`, `blend`, `select`
    and a rule-guarded state machine, evaluated into clip weights;
-2. `state.clips`, when the guest drives clips explicitly by name and weight;
-3. otherwise the locomotion blend, from `state.velocity`.
+2. `state.clips`, when the guest drives clips by name and weight, **faded**:
+   a change of the set takes `fade` seconds (0.4 by default; `fade: false`
+   snaps), old clips out as new ones in, summing to 1; `speed` is a clip's rate;
+3. the locomotion blend, from `state.velocity`, under whatever weight the
+   explicit clips leave, so it is back once they go.
+
+`animator.onClipEnd` reports `'ended'` and `'loop'`; the bridge sends them to
+the guest as `anim-event`s, so a game never times a clip from its length.
 
 **Additive / gesture.** One slot. A gesture is a clip registered with
 `{ additive: true }` and played through `animator.gesture.play(name, { durationMs })`,
@@ -83,7 +89,8 @@ engine — two characters in one scene can be in different spaces — so
 ```
 
 `createAnimator` throws if a non-ARKit space arrives without a `map`. The
-procedural blink composes in ARKit space, before the map runs.
+procedural blink composes before mapping. Native guests receive only the mapped
+blink minus mapped rest; timing continues across both paths.
 
 ## Head aim clamps against the body
 
@@ -107,11 +114,10 @@ rig backends that take joint overrides as their own input. Use one or the other.
 
 ## Additive clips are baked, not layered at runtime
 
-Unreal computes an additive delta when the animation asset is built, not at the
-ApplyAdditive graph node. `bakeAdditive` reproduces that: it takes the additive
-type, base pose type and reference frame index that the FBX to glTF conversion
-strips, and rewrites the clip's keyframes once at load time. Nothing about
-additive layering runs per frame.
+The loader computes additive deltas once when preparing a clip. `bakeAdditive`
+takes the additive type, base pose type and reference frame index that the FBX
+to glTF conversion strips, and rewrites the clip's keyframes at load time. Graph
+evaluation blends the baked clip without recomputing its deltas.
 
 ## See also
 

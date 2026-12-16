@@ -4,33 +4,33 @@
 
 Status: M0-M3 shipped. Building a game? Read one task bundle below, copy a template, edit src/game.ts, run `npm run dev`, follow one recipe. Never read the whole repository; never edit packages/*.
 
+Authoritative actor list: `GET /actors` or `gameable actors --json`.
+
 ## Bundles
 
+- [llms-actors.txt](llms-actors.txt): actors, premade props and level files.
+- [llms-script.txt](llms-script.txt): exact guest script API and four complete games.
 - [llms-fps.txt](llms-fps.txt): first-person shooter.
 - [llms-third-person.txt](llms-third-person.txt): third-person adventure.
 - [llms-three-character.txt](llms-three-character.txt): a character in a three.js app.
 - [llms-visit.txt](llms-visit.txt): a character page.
+- [llms-physics.txt](llms-physics.txt): physics: bodies, joints, queries and solver quality.
+- [llms-race.txt](llms-race.txt): the race kit, including how to ride a machine.
 - [llms-multiplayer.txt](llms-multiplayer.txt): rooms.
 - [llms-character.txt](llms-character.txt): splat characters.
-- [llms-mystery.txt](llms-mystery.txt): the mystery kit (templates/mystery).
-- [llms-survive.txt](llms-survive.txt): the survive kit.
-- [llms-hangout.txt](llms-hangout.txt): the hangout kit.
-- [llms-brawl.txt](llms-brawl.txt): the brawl kit.
-- [llms-steal.txt](llms-steal.txt): the steal kit.
-- [llms-collect.txt](llms-collect.txt): the collect kit.
+- [llms-xr.txt](llms-xr.txt): headsets and phones’ rooms.
+- [llms-talking-character.txt](llms-talking-character.txt): talking characters (AI NPCs on Convorcher).
+- [llms-gameplay.txt](llms-gameplay.txt): gameplay building blocks (timers, tweens, triggers, damage, inventory, abilities, quests, waves, turns) and a fighting game.
+- [llms-audio.txt](llms-audio.txt): music, effects and rhythm games.
+- [llms-strategy.txt](llms-strategy.txt): tower defense or RTS.
+- [llms-ui.txt](llms-ui.txt): game screens and UI (menus, cards, trivia, shops).
+- [llms-effects.txt](llms-effects.txt): effects and post-processing (hit sparks, fire, bloom).
+- [llms-lighting.txt](llms-lighting.txt): lighting (styles, sun, lamps, shadows).
 - [llms-full.txt](llms-full.txt): the core corpus, without the topics above.
 
 ## Templates
 
-- [templates/brawl](templates/brawl/src/game.ts)
-- [templates/collect](templates/collect/src/game.ts)
-- [templates/fps](templates/fps/src/game.ts)
-- [templates/hangout](templates/hangout/src/game.ts)
-- [templates/mystery](templates/mystery/src/game.ts)
-- [templates/steal](templates/steal/src/game.ts)
-- [templates/survive](templates/survive/src/game.ts)
-- [templates/third-person](templates/third-person/src/game.ts)
-- [templates/visit](templates/visit/src/game.ts)
+- [templates/ROUTING.md](templates/ROUTING.md): which of the 27 templates to start from.
 
 ## Start here
 
@@ -48,42 +48,44 @@ Status: M0-M3 shipped. Building a game? Read one task bundle below, copy a templ
 - [Concepts](docs/concepts/index.md): Gameable Engine splits a game in two…
 - [The engine loop](docs/concepts/engine-loop.md): The host runs a single…
 - [Engine modules](docs/concepts/modules.md): Every host subsystem is an EngineModule:
-- [Assets and the manifest](docs/concepts/assets.md): All content is declared in an…
+- [Assets and the manifest](docs/concepts/assets.md): gameable: page assetUrl(id) after engine…
 - [The wasm game-logic boundary](docs/concepts/wasm-boundary.md): All game logic is TypeScript compiled to…
 - [ECS and game code](docs/concepts/ecs.md): bitecs 0.4 is the ECS and it lives…
 - [Gaussian splats](docs/concepts/splats.md): Worlds are gaussian splats rendered by…
 - [Animation](docs/concepts/animation.md): A character is animated by one object.…
-- [Physics](docs/concepts/physics.md): Physics is Jolt (jolt-physics 1.1, wasm)…
+- [Worlds](docs/concepts/worlds.md): A world package is one folder a game can…
 
 ## Packages
 
 - [@gameable/animation](packages/animation/README.md)
 - [@gameable/assets](packages/assets/README.md)
-- [@gameable/assets-aam](packages/assets-aam/README.md)
 - [@gameable/assets-aosrig](packages/assets-aosrig/README.md)
 - [@gameable/assets-placeholder](packages/assets-placeholder/README.md)
-- [@gameable/audio](packages/audio/README.md)
+- [@gameable/bundle](packages/bundle/README.md)
 - [@gameable/cli](packages/cli/README.md)
-- [@gameable/conversation](packages/conversation/README.md)
 - [@gameable/core](packages/core/README.md)
 - [@gameable/create-gameable](packages/create-gameable/README.md)
+- [@gameable/game-host](packages/game-host/README.md)
 - [@gameable/gameable](packages/gameable/README.md)
 - [@gameable/input](packages/input/README.md)
-- [@gameable/physics-jolt](packages/physics-jolt/README.md)
+- [@gameable/presentation](packages/presentation/README.md)
 - [@gameable/sdk](packages/sdk/README.md)
 - [@gameable/splat](packages/splat/README.md)
 - [@gameable/test-harness](packages/test-harness/README.md)
 - [@gameable/vite-plugin-gameable](packages/vite-plugin-gameable/README.md)
 - [@gameable/voice](packages/voice/README.md)
 - [@gameable/wasm-host](packages/wasm-host/README.md)
+- [@gameable/world](packages/world/README.md)
 
 ## Schemas
 
 - [Gameable Engine asset manifest](docs/schemas/assets.schema.json): JSON Schema, draft 2020-12.
+- [Gameable Engine level](docs/schemas/level.schema.json): JSON Schema, draft 2020-12.
 - [Gameable Engine prefab](docs/schemas/prefab.schema.json): JSON Schema, draft 2020-12.
 
 ## Reference
 
+- [Premade actors](docs/reference/premade-actors.md): every class and prop.
 - [Recipes](docs/recipes/index.md): every recipe, by genre.
 - [Troubleshooting](docs/troubleshooting.md): symptom-first fixes.
 - [Glossary](docs/glossary.md): project-specific terms.

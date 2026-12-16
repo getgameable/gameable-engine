@@ -1,0 +1,18 @@
+Garment cloth runtime: the solver, garment, body and gaussian code, copied verbatim apart from comments.
+
+From: Fight Lab's copy of the cloth runtime, src/cloth/{sim,garments,body,gaussians}/, chosen as the reference because
+it holds the current solver (the body reference, the material's damping and stiffness relative to it, slideTargets). The
+cloth runtime's own repository has older sim/pbd.ts, sim/types.ts, sim/skinCollider.ts, garments/garment.ts,
+garments/loader.ts and garments/attach.ts; garments/material.ts, rigidRing.ts, shapeCheck.ts and skinHold.ts are in
+Fight Lab's copy only. Not copied: gaussians/splatRenderer.ts (the garment tools' own renderer): the one interface
+the layer imports from it, SplatSource, is in a file of that name here.
+
+The one change: every `from 'three'` reads `from 'three/webgpu'` (this package imports three's WebGPU build only; the
+classes are the same). Nothing else is edited here apart from comments: a fix goes to the cloth runtime's repository
+and is copied again. Lint ignores this folder (packages/*/src/**/vendor/**).
+
+What the engine uses of it: sim/pbd.ts (ClothSolver), sim/skinCollider.ts (SkinGrid, querySkin), sim/types.ts,
+garments/garment.ts (Garment: pinTopBandSkinned, dress, bindBodyRef), garments/loader.ts (the garment file's reading),
+garments/material.ts (MATERIALS, SHAPE_REACH, classify), body/skinProxy.ts (SkinProxy), gaussians/gaussianLayer.ts
+(parseRegisteredGaussians: the GGAN0001 points), gaussians/sh.ts (parseSh: the GGSH0001 harmonics). The rest rides along
+so the runtime's modules resolve.

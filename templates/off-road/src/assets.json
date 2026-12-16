@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "char.p0",
+      "type": "character",
+      "src": "https://app-origin.gameable.com/companion/public/avataros_main/haruto/character.json?quality=auto",
+      "tags": ["character"],
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "cube-muted",
+      "type": "gltf",
+      "src": "cube-muted.gltf"
+    }
+  ]
+}

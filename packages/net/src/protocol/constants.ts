@@ -6,7 +6,10 @@ import { KEY_WORDS } from '@gameable/sdk/keycodes';
 import { AUTHORITY_SENDER, MAX_PAYLOAD_BYTES } from '@gameable/sdk/wire';
 
 /** The protocol version a client sends in `hello`; a mismatch is refused. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 3;
+
+/** The player-facing detail of a `version` refusal on either transport. */
+export const VERSION_REFUSAL_MESSAGE = 'This game was updated. Reload the page to play.';
 
 /**
  * The `from` of a `msg` the authority sent (past every player id, still a
@@ -62,8 +65,9 @@ export const RowFlag = {
 export const ROW_FLAG_MASK =
   RowFlag.POSITION | RowFlag.ROTATION | RowFlag.SCALE | RowFlag.VISIBLE | RowFlag.TELEPORT;
 
-/** Bytes of an input frame: kind, seq, three key sets, mods, mouse, focused. */
-export const INPUT_FRAME_BYTES = 1 + 4 + 3 * 4 * KEY_WORDS + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1;
+/** Bytes of an input frame: kind, seq, three key sets, mods, mouse, focused, control. */
+export const INPUT_FRAME_BYTES =
+  1 + 4 + 3 * 4 * KEY_WORDS + 1 + 2 + 2 + 1 + 1 + 1 + 1 + 1 + 4 + 4 + 2 + 2 + 2;
 
 /** Bytes of a rows frame before its first row: kind, frame, ack, count. */
 export const ROWS_HEADER_BYTES = 1 + 4 + 4 + 2;
@@ -76,9 +80,9 @@ export const PLAYER_TRAILER_TAG = 1;
 
 /**
  * Bytes of a rows frame's player trailer: tag `u8`, entity `u32`, seq `u32`,
- * position `3 x f32`, velocity `3 x f32`, flags `u8`.
+ * position `3 x f32`, velocity `3 x f32`, flags `u8`, spawn generation `u16`.
  */
-export const PLAYER_TRAILER_BYTES = 1 + 4 + 4 + 12 + 12 + 1;
+export const PLAYER_TRAILER_BYTES = 1 + 4 + 4 + 12 + 12 + 1 + 2;
 
 /** What a player trailer's flags byte says about the body, OR-ed together. */
 export const PlayerRowFlag = {

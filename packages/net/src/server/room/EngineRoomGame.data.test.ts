@@ -62,7 +62,7 @@ async function rig(store: PlayerStore = memoryStore()): Promise<Rig> {
     definition,
     manifest: MANIFEST,
     seed: 7,
-    data: { store, game: 'steal', log: (line) => logs.push(line) },
+    data: { store, game: 'test-game', log: (line) => logs.push(line) },
   });
   let t = 0;
   return {
@@ -89,7 +89,7 @@ async function rig(store: PlayerStore = memoryStore()): Promise<Rig> {
 describe('EngineRoomGame: player data', () => {
   it('a joining player sees their saved document; a rejoin sees what they saved', async () => {
     const store = memoryStore();
-    await store.save('steal', 'u1', '{"coins":10}', 0);
+    await store.save('test-game', 'u1', '{"coins":10}', 0);
     const r = await rig(store);
     r.game.join(0, 'Ana', null, who('u1'));
     await r.run();
@@ -113,8 +113,8 @@ describe('EngineRoomGame: player data', () => {
 
   it('an exchange through the room is all-or-nothing, and its result names the id', async () => {
     const store = memoryStore();
-    await store.save('steal', 'u1', '{"coins":10}', 0);
-    await store.save('steal', 'u2', '{"owned":["gem"]}', 0);
+    await store.save('test-game', 'u1', '{"coins":10}', 0);
+    await store.save('test-game', 'u2', '{"owned":["gem"]}', 0);
     const r = await rig(store);
     r.game.join(0, 'Ana', null, who('u1'));
     r.game.join(1, 'Ben', null, who('u2'));
@@ -127,7 +127,7 @@ describe('EngineRoomGame: player data', () => {
     await r.run();
     expect(r.results).toEqual([{ id, ok: true, reason: '' }]);
     expect(r.ctx().players.get(0)?.data).toEqual({ coins: 6, owned: ['gem'] });
-    expect(JSON.parse((await store.load('steal', 'u2'))?.data ?? '')).toEqual({
+    expect(JSON.parse((await store.load('test-game', 'u2'))?.data ?? '')).toEqual({
       owned: [],
       coins: 4,
     });
@@ -138,7 +138,7 @@ describe('EngineRoomGame: player data', () => {
     });
     await r.run();
     expect(r.results[1]).toEqual({ id: refused, ok: false, reason: 'refused' });
-    expect(JSON.parse((await store.load('steal', 'u1'))?.data ?? '')).toEqual({
+    expect(JSON.parse((await store.load('test-game', 'u1'))?.data ?? '')).toEqual({
       coins: 6,
       owned: ['gem'],
     });
@@ -151,7 +151,7 @@ describe('EngineRoomGame: player data', () => {
     const r = await rig();
     r.game.join(0, 'Ana', null, who('u1'));
     await r.run();
-    await r.store.save('steal', 'u1', '{"other":"room"}', 0);
+    await r.store.save('test-game', 'u1', '{"other":"room"}', 0);
     await r.run((ctx) => {
       ctx.data.save(0, { coins: 1 });
     });
@@ -179,7 +179,7 @@ describe('EngineRoomGame: player data', () => {
     });
     r.game.dispose();
     await r.game.disposed;
-    expect((await r.store.load('steal', 'seat-0'))?.data).toBe('{"coins":2}');
-    expect((await r.store.loadGame('steal'))?.data).toBe('{"round":1}');
+    expect((await r.store.load('test-game', 'seat-0'))?.data).toBe('{"coins":2}');
+    expect((await r.store.loadGame('test-game'))?.data).toBe('{"round":1}');
   }, 60_000);
 });

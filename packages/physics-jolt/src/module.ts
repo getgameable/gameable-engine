@@ -1,6 +1,8 @@
 import type { EngineContext, EngineModule } from '@gameable/core';
+import { isNetworkLoadError } from '@gameable/assets';
 import type { Scene } from 'three/webgpu';
 
+import { emitDiagnostic } from './diagnostic.js';
 import type { DebugDraw } from './debugDraw.js';
 import { loadJolt, type LoadJoltOptions } from './jolt.js';
 import { createPhysicsWorld, type PhysicsWorld, type PhysicsWorldOptions } from './world.js';
@@ -124,7 +126,19 @@ export function physics(options: PhysicsOptions = {}): EngineModule {
 
     async init(ctx): Promise<object> {
       events = ctx.events;
-      const jolt = await loadJolt(options);
+      let jolt: Awaited<ReturnType<typeof loadJolt>>;
+      try {
+        jolt = await loadJolt(options);
+      } catch (cause) {
+        emitDiagnostic({
+          code: isNetworkLoadError(cause) ? 'GAMEABLE_ASSET_NETWORK' : 'GAMEABLE_PHYSICS_FAILED',
+          severity: 'fatal',
+          phase: 'physics',
+          source: '@gameable/physics-jolt',
+          message: `The game could not start its physics: ${cause instanceof Error ? cause.message : String(cause)}`,
+        });
+        throw cause;
+      }
       const live = createPhysicsWorld(jolt, options);
       world = live;
       // The service *is* the world, with the debug view bolted on. Defining the

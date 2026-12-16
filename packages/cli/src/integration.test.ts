@@ -53,6 +53,14 @@ describe.runIf(enabled)('guestBuild against fixtures/tiny-game', () => {
     expect(result.built).toBe(true);
     expect(existsSync(result.wasmPath)).toBe(true);
     expect(existsSync(result.guestEntry)).toBe(true);
+    const map = JSON.parse(readFileSync(`${scratch}/guest/game.js.map`, 'utf8')) as {
+      version: number;
+      sources: string[];
+      mappings: string;
+    };
+    expect(map.version).toBe(3);
+    expect(map.sources.some((source) => source.endsWith('/src/game.ts'))).toBe(true);
+    expect(map.mappings.length).toBeGreaterThan(0);
     expect(result.wasmBytes).toBeGreaterThan(1024 * 1024);
 
     // The generated entry is the only file that mentions WIT.

@@ -19,7 +19,7 @@ development.
    ```json
    {
      "version": 1,
-     "baseUrl": "/assets/",
+     "baseUrl": "assets/",
      "assets": [{ "id": "arena", "type": "gltf", "src": "arena.glb", "tags": ["world"] }]
    }
    ```
@@ -35,7 +35,7 @@ development.
 
    const engine = await createEngine({
      canvas,
-     manifest: '/assets/assets.json',
+     manifest: 'assets/assets.json',
      modules: [],
      fixedHz: 60,
      renderer: { backend: 'auto', antialias: true, pixelRatioCap: 2 },

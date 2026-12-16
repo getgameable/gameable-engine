@@ -56,6 +56,27 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
     case 'set-material-param':
       adapter.setMaterialParam(command.val.entity, command.val.name, command.val.value);
       return;
+    case 'add-vehicle':
+      adapter.addVehicle(command.val);
+      return;
+    case 'set-vehicle-input':
+      adapter.setVehicleInput(command.val);
+      return;
+    case 'reset-vehicle':
+      adapter.resetVehicle(command.val);
+      return;
+    case 'remove-vehicle':
+      adapter.removeVehicle(command.val);
+      return;
+    case 'add-joint':
+      adapter.addJoint(command.val);
+      return;
+    case 'remove-joint':
+      adapter.removeJoint(command.val);
+      return;
+    case 'set-joint-motor':
+      adapter.setJointMotor(command.val);
+      return;
     case 'add-body':
       adapter.addBody(command.val);
       return;
@@ -88,7 +109,9 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
     }
     case 'set-character-state': {
       const c = command.val;
-      adapter.setCharacterState(c.entity, c.state, c.velocity, c.grounded);
+      if (c.facing === undefined)
+        adapter.setCharacterState(c.entity, c.state, c.velocity, c.grounded);
+      else adapter.setCharacterState(c.entity, c.state, c.velocity, c.grounded, c.facing);
       return;
     }
     case 'set-clip-weights': {
@@ -106,11 +129,92 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
       adapter.conversation(command.val);
       break;
     }
+    case 'cutscene':
+      adapter.cutscene(command.val);
+      return;
+    case 'thing':
+      adapter.thing(command.val);
+      return;
+    case 'machine':
+      adapter.machine(command.val);
+      return;
     case 'say': {
       const c = command.val;
       adapter.say(c.entity, c.text, c.audio, c.visemes);
       return;
     }
+    case 'hit-character': {
+      const c = command.val;
+      adapter.hitCharacter(c.entity, c.at, c.direction, c.strength);
+      return;
+    }
+    case 'recover-character':
+      adapter.recoverCharacter(command.val);
+      break;
+    case 'set-character-motion':
+      adapter.setCharacterMotion(command.val);
+      break;
+    case 'walk-character-to': {
+      const c = command.val;
+      // (`stop` is absent from a game compiled before it existed: the character's own)
+      // (`start` is handed on only when the game states it: a game that says none, and one
+      // compiled before the word existed, makes the call it always made)
+      if (c.start === undefined)
+        adapter.walkCharacterTo(c.entity, c.target, c.facing, c.pace, c.quick, c.stop);
+      else adapter.walkCharacterTo(c.entity, c.target, c.facing, c.pace, c.quick, c.stop, c.start);
+      break;
+    }
+    case 'face-character':
+      adapter.faceCharacter(command.val.entity, command.val.facing, command.val.quick);
+      break;
+    case 'stop-character-walk':
+      adapter.stopCharacterWalk(command.val);
+      break;
+    case 'do-character-action':
+      adapter.doCharacterAction(command.val);
+      break;
+    case 'cancel-character-action':
+      adapter.cancelCharacterAction(command.val);
+      return;
+    case 'seated-move':
+      adapter.seatedMove(command.val);
+      return;
+    case 'stop-seated-move':
+      adapter.stopSeatedMove(command.val);
+      return;
+    case 'seated-target':
+      adapter.seatedTarget(command.val);
+      return;
+    case 'eject-character':
+      adapter.ejectCharacter(command.val);
+      return;
+    case 'ride':
+      adapter.ride(command.val);
+      return;
+    case 'effect':
+      adapter.effect(command.val);
+      return;
+    case 'set-spot-light':
+      adapter.setSpotLight?.(command.val);
+      return;
+    case 'set-post':
+      adapter.setPost(command.val);
+      return;
+    case 'fight-state':
+      adapter.fightState(command.val);
+      return;
+    case 'fight-hit':
+      adapter.fightHit(command.val);
+      return;
+    case 'fight-fall':
+      adapter.fightFall(command.val);
+      return;
+    case 'fight-get-up':
+      adapter.fightGetUp(command.val);
+      return;
+    case 'fight-camera':
+      adapter.fightCamera(command.val);
+      return;
     case 'play-sound': {
       const c = command.val;
       adapter.playSound(
@@ -128,6 +232,24 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
     case 'stop-sound':
       adapter.stopSound(command.val.sound, command.val.fadeMs);
       return;
+    case 'play-music':
+      adapter.playMusic(command.val);
+      break;
+    case 'stop-music':
+      adapter.stopMusic(command.val);
+      break;
+    case 'set-music-layer':
+      adapter.setMusicLayer(command.val);
+      break;
+    case 'play-sound-on-beat':
+      adapter.playSoundOnBeat(command.val);
+      break;
+    case 'set-bus-fx':
+      adapter.setBusFx(command.val);
+      break;
+    case 'set-sound-occlusion':
+      adapter.setSoundOcclusion(command.val);
+      break;
     case 'set-listener': {
       const c = command.val;
       adapter.setListener(c.position, c.rotation, c.velocity);
@@ -138,6 +260,12 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
       return;
     case 'set-pointer-lock':
       adapter.setPointerLock(command.val);
+      return;
+    case 'pause-push':
+      adapter.pausePush(command.val);
+      return;
+    case 'pause-pop':
+      adapter.pausePop(command.val);
       return;
     case 'set-time-scale':
       adapter.setTimeScale(command.val);
@@ -163,7 +291,10 @@ export function applyCommand(adapter: EngineAdapter, command: Command): void {
       adapter.exchange(command.val);
       return;
     case 'set-player-entity':
-      adapter.setPlayerEntity(command.val.player, command.val.entity);
+      adapter.setPlayerEntity(command.val.player, command.val.entity, command.val.spawn);
+      return;
+    case 'playtest':
+      adapter.playtest(command.val);
       return;
     default: {
       const exhaustive: never = command;
@@ -204,4 +335,5 @@ export function applyOutput(adapter: EngineAdapter, out: FrameOutput): void {
   }
   adapter.setCamera(out.camera);
   adapter.setHud(out.hud ?? undefined);
+  adapter.setUi(out.ui ?? undefined);
 }

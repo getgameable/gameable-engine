@@ -2,8 +2,6 @@
 // so the byte layout is unit-testable: a silently wrong offset here anchors the
 // whole splat field to the wrong place with no error anywhere.
 //
-// Ported from aos-threejs-poc/src/ogs/inference/vertTransformParams.ts @ cdd63b10
-//
 // std140-ish layout (80 B), matching `struct Params` in vert_transform.wgsl:
 //   0  : vec4  lin0 (xyz = ROW 0 of the 3x3)
 //   16 : vec4  lin1 (row 1)

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "id": "ball-sport",
+  "title": "Lantern Court",
+  "description": "Solo 3v3 street football: dribble, pass, charge shots and switch teammates.",
+  "genres": [
+    "sports",
+    "soccer",
+    "basketball",
+    "volleyball",
+    "tennis",
+    "dodgeball",
+    "baseball",
+    "arcade",
+    "duel",
+    "party",
+    "simulation"
+  ],
+  "camera": ["fixed", "third-person"],
+  "input": ["keyboard-mouse"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "football",
+    "soccer",
+    "basketball",
+    "volleyball",
+    "tennis",
+    "dodgeball",
+    "car soccer",
+    "baseball",
+    "flying disc",
+    "court",
+    "rally",
+    "pass",
+    "shoot",
+    "tackle",
+    "dribble",
+    "goalkeeper",
+    "possession",
+    "kickoff",
+    "overtime",
+    "goal",
+    "serve",
+    "rebound",
+    "dunk",
+    "boost",
+    "innings"
+  ],
+  "examplePrompts": [
+    "Make a 3v3 street football match with passing and charged shots.",
+    "Adapt this court for basketball with rebounds and hoops.",
+    "Build volleyball rallies with serves and spikes.",
+    "Make car soccer with boost and overtime."
+  ],
+  "limits": [
+    "The demo implements street football only; other sports need ball and rules changes.",
+    "Solo human with five AI athletes; no online match or prediction.",
+    "Broadcast and follow cameras; other family camera styles require adaptation.",
+    "No persistence: each visit starts a fresh match.",
+    "Running half clock continues during goal and kick-in pauses; no offside, fouls or keeper hand catches."
+  ],
+  "notSupported": [
+    "Licensed athletes, clubs, art or venues",
+    "Full simulation rulebooks, career progression or ranked matchmaking",
+    "Vehicle physics, racket, net, hoop or dodgeball contact rules without adaptation"
+  ]
+}

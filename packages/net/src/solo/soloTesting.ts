@@ -24,7 +24,7 @@ export async function instantiate() {
     tick() {
       ticks += 1;
       if (TRAP_AFTER >= 0 && ticks > TRAP_AFTER) throw new Error('trap');
-      return { transforms: new Float32Array(0), commands: [], localCommands: [], camera, hud: undefined };
+      return { transforms: new Float32Array(0), commands: [], localCommands: [], camera, hud: undefined, ui: undefined };
     },
     shutdown() {},
     snapshot() { return new Uint8Array(0); },
@@ -40,6 +40,7 @@ export function standInGuest(trapAfter = -1): WasmGuest {
   const source = STAND_IN.replaceAll('TRAP_AFTER', String(trapAfter));
   return {
     guestModuleUrl: `data:text/javascript,${encodeURIComponent(source)}`,
+    getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
     getCoreModule: (): Promise<WebAssembly.Module> =>
       Promise.reject(new Error('the stand-in has no core modules')),
   };
@@ -57,6 +58,7 @@ export function flush(ms = 0): Promise<void> {
 export function tinyStandInGuest(): WasmGuest {
   return {
     guestModuleUrl: new URL('./tinyStandIn.ts', import.meta.url).href,
+    getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
     getCoreModule: (): Promise<WebAssembly.Module> =>
       Promise.reject(new Error('the stand-in has no core modules')),
   };

@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "class": "Visited",
+      "name": "visited",
+      "position": [0, 0, -1.5],
+      "props": {
+        "character": "char.visit"
+      }
+    },
+    {
+      "class": "PlayerStart",
+      "name": "visitorStart",
+      "position": [0, 0.85, 2.5]
+    },
+    {
+      "class": "GameMode",
+      "name": "roomMode",
+      "props": {
+        "respawnDelay": -1
+      },
+      "position": [0, 0, 0]
+    },
+    {
+      "class": "RoomButton",
+      "name": "button",
+      "position": [-1.4, 1.1, -0.5]
+    },
+    {
+      "class": "Lever",
+      "name": "lever",
+      "position": [1.4, 1.1, -0.5]
+    },
+    {
+      "class": "SlidingDoor",
+      "name": "door",
+      "position": [0, 1.05, -3],
+      "props": {
+        "width": 1.5,
+        "opensWhen": ["lever"],
+        "toggledBy": "signal",
+        "colour": [0.455, 0.925, 0.776]
+      }
+    },
+    {
+      "class": "RoomProp",
+      "name": "prop1",
+      "position": [-0.5, 0.9, 0.5]
+    },
+    {
+      "class": "RoomProp",
+      "name": "prop2",
+      "position": [0.0, 0.9, 0.5]
+    },
+    {
+      "class": "RoomProp",
+      "name": "prop3",
+      "position": [0.5, 0.9, 0.5]
+    },
+    {
+      "class": "RoomSolid",
+      "name": "floor",
+      "position": [0, -0.1, 0],
+      "props": {
+        "half": [3, 0.1, 3]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "leftWall",
+      "position": [-3.1, 1.5, 0],
+      "props": {
+        "half": [0.1, 1.5, 3]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "rightWall",
+      "position": [3.1, 1.5, 0],
+      "props": {
+        "half": [0.1, 1.5, 3]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "frontWall",
+      "position": [0, 1.5, 3.1],
+      "props": {
+        "half": [3, 1.5, 0.1]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "backLeft",
+      "position": [-1.9, 1.5, -3.1],
+      "props": {
+        "half": [1.1, 1.5, 0.1]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "backRight",
+      "position": [1.9, 1.5, -3.1],
+      "props": {
+        "half": [1.1, 1.5, 0.1]
+      }
+    },
+    {
+      "class": "RoomSolid",
+      "name": "pedestal",
+      "position": [0, 0.35, 0.5],
+      "props": {
+        "half": [0.9, 0.35, 0.4]
+      }
+    }
+  ]
+}

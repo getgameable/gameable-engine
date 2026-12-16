@@ -1,6 +1,6 @@
 /**
- * An asset-less, characterless entity (a steal-kit base, belt or
- * brainrot) has no model for a client to draw, so a player's page needs the
+ * An asset-less, characterless entity (a course platform or
+ * crate) has no model for a client to draw, so a player's page needs the
  * authority's `add-body` shape to stand a placeholder in for it.
  */
 import { describe, expect, it } from 'vitest';
@@ -54,7 +54,10 @@ describe('Replicator: a body with no asset introduces its shape', () => {
     step([
       spawnNoAsset(20),
       addBox(20),
-      { tag: 'set-material-param', val: { entity: 20, name: 'tint', value: { tag: 'scalar', val: 1 } } },
+      {
+        tag: 'set-material-param',
+        val: { entity: 20, name: 'tint', value: { tag: 'scalar', val: 1 } },
+      },
     ]);
     const commands = replicator.viewFor(1).commands;
     expect(tags(commands)).toEqual(['spawn', 'add-body', 'set-material-param']);
@@ -83,5 +86,35 @@ describe('Replicator: a body with no asset introduces its shape', () => {
       addBox(21),
     ]);
     expect(tags(replicator.viewFor(1).commands)).toEqual(['spawn']);
+  });
+});
+
+it('introduces a character capsule before spawning its bridge, as draw-only body zero', () => {
+  const { replicator, step } = world();
+  replicator.add(1);
+  const capsule = addBox(22);
+  if (capsule.tag !== 'add-body') throw new Error('expected body');
+  capsule.val.shape = { kind: 'capsule', halfExtents: { x: 0.35, y: 0.8, z: 0 } };
+  step([
+    spawnNoAsset(22),
+    capsule,
+    {
+      tag: 'spawn-character',
+      val: {
+        entity: 22,
+        bundle: 7,
+        position: { x: 0, y: 3.15, z: 0 },
+        rotation: { x: 0, y: 0, z: 0, w: 1 },
+      },
+    },
+  ]);
+  const commands = replicator.viewFor(1).commands;
+  const shape = commands.findIndex((command) => command.tag === 'add-body');
+  const character = commands.findIndex((command) => command.tag === 'spawn-character');
+  expect(shape).toBeGreaterThan(0);
+  expect(shape).toBeLessThan(character);
+  expect(commands[shape]).toMatchObject({
+    tag: 'add-body',
+    val: { body: 0, shape: { kind: 'capsule', halfExtents: { x: 0.35, y: 0.8 } } },
   });
 });

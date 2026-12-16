@@ -8,7 +8,7 @@
  * frames something actually moved — a handful of small objects a second rather
  * than four an frame.
  */
-import { Enemy, Health, query, type GameContext } from 'gameable';
+import { Enemy, Health, playtest, query, type GameContext } from 'gameable';
 
 import { weaponState } from './systems/weapon';
 
@@ -90,6 +90,7 @@ export function updateHud(ctx: GameContext): void {
       : enemies === 0
         ? text(ctx.rules.winMessage, 'ARENA CLEARED')
         : '';
+  if (health > 0 && enemies === 0 && mirror.enemies > 0) playtest.win('arena cleared');
 
   if (
     health === mirror.health &&

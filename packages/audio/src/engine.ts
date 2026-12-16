@@ -8,134 +8,41 @@
  * `ended` pool back into `sound-ended` events.
  */
 
-/** A world-space position, as a plain `[x, y, z]` array. */
-export type Vec3 = readonly [number, number, number];
+import { createConcurrency, type ConcurrencyVoice } from './concurrency';
+import type { BusFx } from './fx';
+import { DEFAULT_DISTANCE_LOWPASS } from './fx';
+import { createBusEffects, rampParam } from './effects';
+import { createMusicPlayer } from './music';
+import type {
+  AudioBuses,
+  AudioEngine,
+  AudioEngineOptions,
+  BusName,
+  PlayArgs,
+  Quat,
+  Vec3,
+} from './engineTypes';
 
-/** A rotation, as a plain `[x, y, z, w]` quaternion (three.js / Jolt order). */
-export type Quat = readonly [number, number, number, number];
-
-/** The buses a voice can be routed to. `master` is the sum of the other three. */
-export type BusName = 'master' | 'sfx' | 'music' | 'voice';
-
-/** The bus gain nodes, keyed by name. */
-export interface AudioBuses {
-  /** Sums `sfx`, `music` and `voice`; connected to `context.destination`. */
-  readonly master: GainNode;
-  /** One-shot gameplay sounds. */
-  readonly sfx: GainNode;
-  /** Music beds. */
-  readonly music: GainNode;
-  /** Dialogue and `say` lines. */
-  readonly voice: GainNode;
-}
-
-/** Options for {@link createAudioEngine}. */
-export interface AudioEngineOptions {
-  /**
-   * An existing context to drive. When omitted a new `AudioContext` is
-   * constructed, which requires a DOM environment. Pass one in tests.
-   */
-  context?: AudioContext;
-  /** Linear gain on the master bus, 0..1. Defaults to 1. */
-  masterVolume?: number;
-}
-
-/** One call to {@link AudioEngine.play}. */
-export interface PlayArgs {
-  /** Guest-minted sound handle. Replaces any sound already using this handle. */
-  id: number;
-  /** The decoded buffer to play, normally from {@link AudioEngine.decode}. */
-  buffer: AudioBuffer;
-  /** World position. When given the voice gets an HRTF `PannerNode`. */
-  pos?: Vec3;
-  /** Linear gain, 0..1. Defaults to 1. */
-  volume?: number;
-  /** Loop until stopped. Looping voices never end on their own. Defaults to false. */
-  loop?: boolean;
-  /** Bus to route through. Defaults to `'sfx'`. */
-  bus?: BusName;
-}
-
-/** The audio service: everything the host needs to run a frame of sound. */
-export interface AudioEngine {
-  /** The context the graph lives on. */
-  readonly context: AudioContext;
-  /** The bus gain nodes. Adjust `bus.gain.value` for mixer sliders. */
-  readonly buses: AudioBuses;
-  /**
-   * Handles of sounds that **ran to their natural end** since the host last
-   * cleared this array. {@link AudioEngine.update} appends to it; the host
-   * turns each entry into a `sound-ended` event and then clears it with
-   * `ended.length = 0`.
-   *
-   * A voice the game stopped itself — {@link AudioEngine.stop}, or a
-   * {@link AudioEngine.play} reusing a live handle — is **not** listed: the
-   * game already knows, and reporting it would claim a completion that never
-   * happened. Capped at 256 entries so a host that never drains it cannot grow
-   * the array without bound.
-   */
-  readonly ended: number[];
-  /**
-   * Decode encoded audio bytes, memoised by `id`.
-   *
-   * @param id Manifest asset id, the cache key.
-   * @param data Encoded bytes.
-   * @returns The decoded buffer. Repeat calls with the same id share a promise.
-   */
-  decode(id: string, data: ArrayBuffer): Promise<AudioBuffer>;
-  /**
-   * Start a voice.
-   *
-   * @param args What to play, where and how loud.
-   */
-  play(args: PlayArgs): void;
-  /**
-   * Stop a voice now. Nothing is added to {@link AudioEngine.ended}: the
-   * caller asked for this, so it is not a completion.
-   *
-   * @param id The handle passed to {@link AudioEngine.play}. Unknown ids are ignored.
-   */
-  stop(id: number): void;
-  /**
-   * Move the listener.
-   *
-   * @param pos World position.
-   * @param rotQuat Orientation; forward is local -Z, up is local +Y.
-   */
-  setListener(pos: Vec3, rotQuat: Quat): void;
-  /**
-   * Change a playing voice's gain.
-   *
-   * @param id The sound handle. Unknown ids are ignored.
-   * @param v Linear gain, 0..1.
-   */
-  setVolume(id: number, v: number): void;
-  /**
-   * Retire every voice whose buffer has run out and drain them into `ended`.
-   *
-   * Timing comes from `context.currentTime`, the clock the voices themselves
-   * run on, not from the caller's frame delta: a long frame, a background tab
-   * or a `timeScale` change cannot drift the two apart. A suspended context
-   * does not advance, and neither does playback, so nothing ends early.
-   */
-  update(): void;
-  /**
-   * Resume a context the browser suspended. Safe to call repeatedly.
-   *
-   * @returns Resolves once the context is running.
-   */
-  resume(): Promise<void>;
-  /** Stop everything, drop the graph, and close a context this engine created. */
-  dispose(): void;
-}
+export type {
+  AudioBuses,
+  AudioEngine,
+  AudioEngineOptions,
+  BusName,
+  PlayArgs,
+  Quat,
+  Vec3,
+} from './engineTypes';
 
 /** A pooled voice. The `AudioBufferSourceNode` is per-playback; the rest is reused. */
-interface Voice {
-  id: number;
+interface Voice extends ConcurrencyVoice {
+  stolen: boolean;
   readonly gain: GainNode;
   panner: PannerNode | undefined;
   source: AudioBufferSourceNode | undefined;
-  /** `context.currentTime` the buffer runs out at; `Infinity` while looping. */
+  filter: BiquadFilterNode | undefined;
+  positioned: boolean;
+  cutoff: number;
+  /** Context time the buffer runs out at; Infinity while looping or paused. */
   endsAt: number;
   /** Set by `onended`, or by `endsAt` passing. */
   finished: boolean;
@@ -198,7 +105,7 @@ function globalAudioContext(): typeof AudioContext | undefined {
 /**
  * Create the audio engine.
  *
- * The graph is `voice -> [panner] -> bus -> master -> destination`. Nothing is
+ * The graph is `source -> gain -> [lowpass -> panner] -> bus -> [effects] -> master`. Nothing is
  * allocated per frame: voices are pooled, the listener basis is written into
  * scratch arrays, and `ended` is reused.
  *
@@ -233,6 +140,9 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     context = new Ctor();
   }
   const ownsContext = provided === undefined;
+  const concurrency = createConcurrency(options);
+  const maxVoices = options.maxVoices ?? 32;
+  const bufferIds = new WeakMap<AudioBuffer, string>();
 
   const master = context.createGain();
   master.gain.value = options.masterVolume ?? 1;
@@ -247,6 +157,12 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   buses.sfx.connect(master);
   buses.music.connect(master);
   buses.voice.connect(master);
+
+  const effects = createBusEffects(context, buses);
+  const distance = options.distanceLowpass;
+  const near = distance === false ? 0 : (distance?.near ?? DEFAULT_DISTANCE_LOWPASS.near);
+  const far = distance === false ? 0 : (distance?.far ?? DEFAULT_DISTANCE_LOWPASS.far);
+  const minHz = distance === false ? 22000 : (distance?.minHz ?? DEFAULT_DISTANCE_LOWPASS.minHz);
 
   /** Voices currently playing, in no particular order. */
   const active: Voice[] = [];
@@ -280,10 +196,20 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     if (reused) return reused;
     return {
       id: 0,
+      group: 0,
+      reserved: false,
+      order: 0,
+      stolen: false,
       gain: context.createGain(),
       panner: undefined,
-      source: undefined,
+      filter: undefined,
+      positioned: false,
+      volume: 1,
+      occlusion: 0,
+      cutoff: 22000,
       endsAt: 0,
+      fading: false,
+      source: undefined,
       finished: false,
     };
   }
@@ -303,9 +229,10 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     }
     voice.gain.disconnect();
     voice.panner?.disconnect();
+    voice.filter?.disconnect();
     voice.finished = false;
     voice.endsAt = 0;
-    pool.push(voice);
+    if (pool.length < maxVoices + 8) pool.push(voice);
   }
 
   /**
@@ -335,7 +262,7 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   function finishAt(index: number, emit: boolean): void {
     const voice = active[index];
     if (emit && ended.length < MAX_ENDED) ended.push(voice.id);
-    byId.delete(voice.id);
+    if (byId.get(voice.id) === voice) byId.delete(voice.id);
     active[index] = active[active.length - 1];
     active.pop();
     release(voice);
@@ -363,7 +290,10 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   function decode(id: string, data: ArrayBuffer): Promise<AudioBuffer> {
     const hit = decoded.get(id);
     if (hit) return hit;
-    const pending = context.decodeAudioData(data);
+    const pending = context.decodeAudioData(data).then((buffer) => {
+      bufferIds.set(buffer, id);
+      return buffer;
+    });
     decoded.set(id, pending);
     // A failed decode must not poison the cache for the rest of the run.
     void pending.catch(() => {
@@ -373,28 +303,57 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   }
 
   /**
-   * Start a voice.
+   * Start a voice, silently dropping requests rejected by concurrency limits.
    *
    * @param args What to play, where and how loud.
    */
   function play(args: PlayArgs): void {
     if (disposed) return;
+    // Reap expired voices even when callers have not pumped update this tick.
+    update();
+    const now = context.currentTime;
+    const busName = args.bus === 'dialogue' ? 'voice' : (args.bus ?? 'sfx');
+    const admission = concurrency.admit({
+      id: args.id,
+      group: args.group ?? bufferIds.get(args.buffer) ?? args.id,
+      bus: busName,
+      now,
+      active,
+      distance: listenerDistance,
+    });
+    if (admission.kind === 'drop') return;
+    for (const victim of admission.steal) {
+      stop(victim.id, 30);
+      victim.stolen = true;
+    }
     stop(args.id);
 
     const voice = acquire();
+    voice.group = admission.group;
+    voice.reserved = admission.reserved;
+    voice.order = admission.order;
+    voice.stolen = false;
     voice.id = args.id;
     voice.finished = false;
+    voice.fading = false;
+    voice.occlusion = 0;
+    voice.volume = args.volume ?? 1;
+    voice.positioned = args.pos !== undefined;
 
     const source = context.createBufferSource();
     source.buffer = args.buffer;
     source.loop = args.loop ?? false;
     voice.source = source;
-    voice.endsAt = source.loop ? Infinity : context.currentTime + args.buffer.duration;
+    const when = Math.max(context.currentTime, args.when ?? context.currentTime);
+    const pitch = args.pitch ?? 1;
+    source.playbackRate.value = pitch;
+    voice.endsAt = source.loop ? Infinity : when + args.buffer.duration / pitch;
 
-    voice.gain.gain.value = args.volume ?? 1;
+    voice.gain.gain.cancelScheduledValues(context.currentTime);
+    voice.gain.gain.setValueAtTime(voice.volume, context.currentTime);
     source.connect(voice.gain);
 
-    const bus = buses[args.bus ?? 'sfx'];
+    const bus = buses[busName];
     const pos = args.pos;
     if (pos) {
       let panner = voice.panner;
@@ -405,7 +364,13 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
         voice.panner = panner;
       }
       placePanner(panner, pos);
-      voice.gain.connect(panner);
+      const filter = voice.filter ?? (voice.filter = context.createBiquadFilter());
+      filter.type = 'lowpass';
+      filter.frequency.cancelScheduledValues(context.currentTime);
+      updateCutoff(voice, 0, false);
+      filter.frequency.setValueAtTime(voice.cutoff, context.currentTime);
+      voice.gain.connect(filter);
+      filter.connect(panner);
       panner.connect(bus);
     } else {
       voice.gain.connect(bus);
@@ -416,7 +381,8 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       if (voice.source === source) voice.finished = true;
     };
     try {
-      source.start();
+      if (args.when === undefined) source.start();
+      else source.start(when);
     } catch (err) {
       // A context that is closing, or a node the browser refused to schedule.
       // The voice never played, so it must not be left in `active` holding a
@@ -426,18 +392,46 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
       throw err;
     }
 
+    concurrency.noteStarted(admission.group, now);
     byId.set(args.id, voice);
     active.push(voice);
   }
 
   /**
-   * Stop a voice now and queue its `sound-ended`.
+   * Listener distance; non-positioned voices have distance zero.
+   *
+   * @param voice The voice to measure.
+   * @returns Distance in world units.
+   */
+  function listenerDistance(voice: Voice): number {
+    const panner = voice.panner;
+    if (!voice.positioned || !panner) return 0;
+    return Math.hypot(
+      panner.positionX.value - lastListener[0],
+      panner.positionY.value - lastListener[1],
+      panner.positionZ.value - lastListener[2],
+    );
+  }
+
+  /**
+   * Stop a voice without reporting a natural completion. Fading handles are
+   * immediately reusable; their nodes stay active until the fade ends.
    *
    * @param id The sound handle. Unknown ids are ignored.
+   * @param fadeMs Fade duration in milliseconds.
    */
-  function stop(id: number): void {
+  function stop(id: number, fadeMs = 0): void {
     const voice = byId.get(id);
     if (!voice) return;
+    if (fadeMs > 0) {
+      byId.delete(id);
+      voice.fading = true;
+      const now = context.currentTime;
+      voice.endsAt = now + fadeMs / 1000;
+      rampParam(voice.gain.gain, 0, now, fadeMs);
+      voice.source?.stop(voice.endsAt);
+      return;
+    }
     silence(voice);
     const index = active.indexOf(voice);
     if (index >= 0) finishAt(index, false);
@@ -497,7 +491,11 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
    */
   function setVolume(id: number, v: number): void {
     const voice = byId.get(id);
-    if (voice) voice.gain.gain.value = v;
+    if (voice) {
+      voice.volume = v;
+      voice.gain.gain.cancelScheduledValues(context.currentTime);
+      voice.gain.gain.setValueAtTime(v * (1 - 0.4 * voice.occlusion), context.currentTime);
+    }
   }
 
   /**
@@ -509,12 +507,14 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     const now = context.currentTime;
     for (let i = active.length - 1; i >= 0; i -= 1) {
       const voice = active[i];
+      if (voice.positioned) updateCutoff(voice, now, true);
+      if (voice.fading && now < voice.endsAt) continue;
       if (!voice.finished) {
         if (now < voice.endsAt) continue;
         voice.finished = true;
       }
-      silence(voice);
-      finishAt(i, true);
+      if (!voice.fading) silence(voice);
+      finishAt(i, voice.stolen || !voice.fading);
     }
   }
 
@@ -534,6 +534,8 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
   function dispose(): void {
     if (disposed) return;
     disposed = true;
+    music.dispose();
+    effects.dispose();
     for (let i = active.length - 1; i >= 0; i -= 1) {
       silence(active[i]);
       release(active[i]);
@@ -551,9 +553,81 @@ export function createAudioEngine(options: AudioEngineOptions = {}): AudioEngine
     if (ownsContext) void context.close();
   }
 
+  const music = createMusicPlayer(context, buses.music, options.music);
+
+  /**
+   * Apply a preset and overrides to a lazily built bus graph.
+   *
+   * @param bus Mixer bus.
+   * @param fx Preset and per-call overrides.
+   * @param fadeMs Ramp duration in milliseconds.
+   */
+  function setBusFx(bus: BusName, fx: BusFx, fadeMs = 0): void {
+    if (!disposed) effects.set(bus, fx, fadeMs);
+  }
+
+  /**
+   * Write the lower of the distance and occlusion cutoff into the pooled voice.
+   * Returning a fractional number can box it on every frame when V8 does not
+   * inline this helper. Keep the result in the voice's existing numeric field.
+   *
+   * @param voice Positioned voice.
+   * @param now Context time for a smoothed filter change.
+   * @param smooth Only write changes over 2%, scheduling a smoothed filter change.
+   */
+  function updateCutoff(voice: Voice, now: number, smooth: boolean): void {
+    const panner = voice.panner;
+    let distanceHz = 22000;
+    if (distance !== false && panner) {
+      const dx = panner.positionX.value - lastListener[0];
+      const dy = panner.positionY.value - lastListener[1];
+      const dz = panner.positionZ.value - lastListener[2];
+      const metres = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (metres >= far) distanceHz = minHz;
+      else if (metres > near) {
+        distanceHz = 22000 * Math.pow(minHz / 22000, (metres - near) / (far - near));
+      }
+    }
+    const value = Math.min(distanceHz, 22000 * Math.pow(600 / 22000, voice.occlusion));
+    if (!smooth || Math.abs(value - voice.cutoff) / voice.cutoff > 0.02) {
+      voice.cutoff = value;
+      if (smooth) voice.filter?.frequency.setTargetAtTime(value, now, 0.05);
+    }
+  }
+
+  /**
+   * Clamp occlusion and ramp the positioned voice's combined cutoff and gain.
+   *
+   * @param id Sound handle; unknown and non-positioned voices are ignored.
+   * @param amount Occlusion, clamped to 0..1.
+   * @param fadeMs Ramp duration in milliseconds.
+   */
+  function setOcclusion(id: number, amount: number, fadeMs = 0): void {
+    const voice = byId.get(id);
+    if (!voice?.positioned || !voice.filter) return;
+    voice.occlusion = Math.max(0, Math.min(1, amount));
+    updateCutoff(voice, 0, false);
+    const now = context.currentTime;
+    rampParam(voice.filter.frequency, voice.cutoff, now, fadeMs);
+    rampParam(voice.gain.gain, voice.volume * (1 - 0.4 * voice.occlusion), now, fadeMs);
+  }
+
   return {
+    stats() {
+      let voices = 0;
+      let reserved = 0;
+      for (const voice of active) {
+        if (voice.fading) continue;
+        voices += 1;
+        if (voice.reserved) reserved += 1;
+      }
+      return { voices, reserved, ...concurrency.stats() };
+    },
     context,
     buses,
+    music,
+    setBusFx,
+    setOcclusion,
     ended,
     decode,
     play,

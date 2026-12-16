@@ -56,9 +56,11 @@ export const GAMES = [
   { name: 'fps', dir: 'templates/fps', guest: true, sdkDist: true },
   { name: 'third-person', dir: 'templates/third-person', guest: true, sdkDist: true },
   { name: 'wasm-hello', dir: 'examples/wasm-hello', guest: true, sdkDist: false },
+  { name: 'tala-me-this', dir: 'examples/tala-me-this', guest: true, sdkDist: false },
   { name: 'visit', dir: 'templates/visit', guest: true, sdkDist: true },
+  { name: 'action', dir: 'templates/action', guest: true, sdkDist: true },
   ...multiplayerKits(ROOT).map((kit) => ({ name: kit.name, dir: kit.dir, guest: true, sdkDist: true })),
-];
+].filter((game) => existsSync(`${ROOT}/${game.dir}`)); // the public repository leaves some out
 
 /**
  * Run a command in a workspace directory, inheriting stdio.
@@ -83,7 +85,10 @@ function build(game) {
   const cwd = `${ROOT}/${game.dir}`;
   const outDir = `${OUT}/${game.name}`;
   console.log(`\n▶ ${game.dir} → docs/public/play/${game.name}/`);
-  if (game.name === 'wasm-hello' && !run(cwd, 'node', ['scripts/import-character.mjs', '--check']))
+  if (
+    (game.name === 'wasm-hello' || game.name === 'tala-me-this') &&
+    !run(cwd, 'node', ['scripts/import-character.mjs', '--check'])
+  )
     return false;
   if (game.guest && !run(cwd, 'node', ['scripts/build-guest.mjs', '--quiet'])) return false;
   mkdirSync(outDir, { recursive: true });

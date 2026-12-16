@@ -11,6 +11,7 @@ import { createEngineRoomGame, type WasmGuest } from '../server/room/createEngin
 import type { EngineRoomGame } from '../server/room/EngineRoomGame.js';
 import { createRoom, type Room } from '../server/room/Room.js';
 import { MemoryStore } from '../server/store/MemoryStore.js';
+import { withCoreBytes } from './coreBytes.js';
 import { SoloPorts } from './SoloPorts.js';
 
 /** The room ticks at the simulation rate, as the page steps: 60 Hz. */
@@ -41,6 +42,8 @@ export interface InPageAuthorityOptions {
   physicsOptions?: PhysicsOptions;
   /** Called with the authority's physics world before the guest's `init`: the level's static colliders. */
   prepareWorld?: (physics: PhysicsService) => void | Promise<void>;
+  /** Guest linear-memory limit in bytes. Default 512 MiB in the page. */
+  guestMemoryLimitBytes?: number;
   /** The run seed. */
   seed?: number;
   /** The room's code, as the page shows it. Default `SOLO`. */
@@ -163,12 +166,14 @@ export class InPageAuthority {
     const { definition, guest } = this.options;
     const sendHz = roomSendHz(definition);
     const game = await createEngineRoomGame({
-      guest,
+      guest: withCoreBytes(guest),
+      guestMemoryLimitBytes: this.options.guestMemoryLimitBytes ?? 512 * 1024 * 1024,
       manifest: this.options.manifest,
       physicsOptions: this.options.physicsOptions,
       prepareWorld: this.options.prepareWorld,
       maxPlayers: roomSeats(definition) ?? DEFAULT_ROOM_SEATS,
       seed: this.options.seed,
+      soloRoom: true,
       data: { store: this.store, game: 'solo' },
     });
     const code = this.options.code ?? 'SOLO';

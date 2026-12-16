@@ -194,3 +194,54 @@ describe('GnmRigBackend uniform uploads', () => {
     expect(gpu.log.submits).toEqual([]);
   });
 });
+
+describe('GnmRigBackend.releaseBlobs', () => {
+  it("lets the pack's file go and the frame comes out the same", async () => {
+    const rig = new GnmRigBackend({ packFile: 'pack.aosrig', log: () => undefined });
+    await rig.initWithoutDevice({
+      getBytes: (name) => (name === 'pack.aosrig' ? packBytes : undefined),
+      controlNames: [],
+    });
+    const controls = new Float32Array(HEAD_EXT_DIM);
+    controls[3] = 0.6;
+    controls[HEAD_EXT_DIM - 2] = 0.2;
+    rig.setControls(controls);
+    rig.setJointOverrides([{ joint: 'head', rotation: yaw(0.3) }]);
+    const copy = (f: ReturnType<GnmRigBackend['frameValues']>): Float32Array[] => [
+      f.expr.slice(),
+      f.params.slice(),
+      f.skinRows.slice(),
+    ];
+    const before = copy(rig.frameValues());
+    const seam = rig.assets.stitchLocal !== undefined;
+
+    expect(rig.releaseBlobs()).toBe(packBytes.byteLength);
+    expect(rig.releaseBlobs()).toBe(0);
+    const light = rig.assets;
+    for (const value of Object.values(light)) {
+      if (ArrayBuffer.isView(value)) expect(value.buffer).not.toBe(packBytes.buffer);
+    }
+    expect(light.neutral.length).toBe(0);
+    expect(light.basis.length).toBe(0);
+    expect(light.stitchLocal !== undefined).toBe(seam);
+    expect(light.vertexCount).toBe(rig.vertexCount);
+    expect(rig.bytes()).toBeLessThan(4096);
+    expect(() => rig.runCpu(controls)).toThrow(/released/);
+
+    // the same frame after: counts, eye positions, gaze, skin rows
+    expect(copy(rig.frameValues())).toEqual(before);
+    rig.setJointOverrides([{ joint: 'head', rotation: yaw(-0.2) }]);
+    rig.setControls(new Float32Array(HEAD_EXT_DIM));
+    expect(() => rig.frameValues()).not.toThrow();
+  });
+
+  it('encodes the same uploads after a release', async () => {
+    const { rig, gpu } = await backend();
+    rig.releaseBlobs();
+    rig.setControls(new Float32Array(HEAD_EXT_DIM).fill(0.1));
+    rig.encode(gpu.device.createCommandEncoder());
+    const labels = gpu.log.writes.map((w) => w.label);
+    expect(labels).toContain('gnm_expr');
+    expect(labels).toContain('gnm_params');
+  });
+});

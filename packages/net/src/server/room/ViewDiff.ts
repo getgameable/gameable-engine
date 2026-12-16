@@ -40,7 +40,8 @@ export class ViewDiff {
   private current: PlayerView | null = null;
   private readonly introduceEach = (record: EntityRecord): void => {
     const view = this.current;
-    if (view !== null && view.known.get(record.entity) === undefined) this.introduce(view, record, 0);
+    if (view !== null && view.known.get(record.entity) === undefined)
+      this.introduce(view, record, 0);
   };
 
   /**
@@ -104,7 +105,8 @@ export class ViewDiff {
       if (record.animSerial > since) push(view.pending, setAnimCommand(record));
       if (record.characterSerial > since) {
         const bundle = record.character?.bundle ?? 0;
-        if (bundle !== 0 && bundle !== known.bundle) push(view.pending, spawnCharacterCommand(record));
+        if (bundle !== 0 && bundle !== known.bundle)
+          push(view.pending, spawnCharacterCommand(record));
         known.bundle = bundle;
         push(view.pending, characterStateCommand(record));
       }
@@ -132,7 +134,10 @@ export class ViewDiff {
       if (parent !== known.parent) {
         known.parent = parent;
         const named = parent === undefined ? {} : { parent };
-        view.pending.push({ tag: 'set-parent', val: { entity, ...named, keepWorldTransform: false } });
+        view.pending.push({
+          tag: 'set-parent',
+          val: { entity, ...named, keepWorldTransform: false },
+        });
       }
     }
     if (record.visible && !known.visible) {
@@ -181,7 +186,12 @@ export class ViewDiff {
    * @param depth How far up a parent chain this call is.
    * @param order Where the records go, parents first.
    */
-  private visit(view: PlayerView, record: EntityRecord, depth: number, order: EntityRecord[]): void {
+  private visit(
+    view: PlayerView,
+    record: EntityRecord,
+    depth: number,
+    order: EntityRecord[],
+  ): void {
     if (view.known.get(record.entity) !== undefined || !this.relevance.relevant(record)) return;
     const id = record.parent;
     const parent = id === undefined ? undefined : this.world.get(id);

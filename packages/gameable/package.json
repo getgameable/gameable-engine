@@ -1,6 +1,6 @@
 {
   "name": "gameable",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "Gameable Engine: a browser game engine where the world is a gaussian splat, the renderer is WebGPU and all game logic is a WebAssembly component.",
   "keywords": [
@@ -23,10 +23,40 @@
     "gameable": "./bin/gameable.mjs"
   },
   "exports": {
+    "./presentation": {
+      "gameable-source": "./src/presentation.ts",
+      "types": "./dist/presentation.d.ts",
+      "import": "./dist/presentation.js"
+    },
+    "./presentation/settings": {
+      "gameable-source": "./src/presentation/settings.ts",
+      "types": "./dist/presentation/settings.d.ts",
+      "import": "./dist/presentation/settings.js"
+    },
+    "./bundle": {
+      "gameable-source": "./src/bundle.ts",
+      "types": "./dist/bundle.d.ts",
+      "import": "./dist/bundle.js"
+    },
+    "./bundle/node": {
+      "gameable-source": "./src/bundle-node.ts",
+      "types": "./dist/bundle-node.d.ts",
+      "import": "./dist/bundle-node.js"
+    },
     ".": {
       "gameable-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./sdk/check/node": {
+      "gameable-source": "./src/sdk-check-node.ts",
+      "types": "./dist/sdk-check-node.d.ts",
+      "import": "./dist/sdk-check-node.js"
+    },
+    "./sdk/check": {
+      "gameable-source": "./src/sdk-check.ts",
+      "types": "./dist/sdk-check.d.ts",
+      "import": "./dist/sdk-check.js"
     },
     "./sdk/prelude": {
       "gameable-source": "./src/sdk-prelude.ts",
@@ -83,6 +113,16 @@
       "types": "./dist/character-aosrig.d.ts",
       "import": "./dist/character-aosrig.js"
     },
+    "./character/features": {
+      "gameable-source": "./src/character-features.ts",
+      "types": "./dist/character-features.d.ts",
+      "import": "./dist/character-features.js"
+    },
+    "./rooms/features": {
+      "gameable-source": "./src/rooms-features.ts",
+      "types": "./dist/rooms-features.d.ts",
+      "import": "./dist/rooms-features.js"
+    },
     "./animation": {
       "gameable-source": "./src/animation.ts",
       "types": "./dist/animation.d.ts",
@@ -93,15 +133,45 @@
       "types": "./dist/physics.d.ts",
       "import": "./dist/physics.js"
     },
+    "./physics/ragdoll-math": {
+      "gameable-source": "./src/physics-ragdoll-math.ts",
+      "types": "./dist/physics-ragdoll-math.d.ts",
+      "import": "./dist/physics-ragdoll-math.js"
+    },
+    "./world/headless": {
+      "gameable-source": "./src/world-headless.ts",
+      "types": "./dist/world-headless.d.ts",
+      "import": "./dist/world-headless.js"
+    },
+    "./world": {
+      "gameable-source": "./src/world.ts",
+      "types": "./dist/world.d.ts",
+      "import": "./dist/world.js"
+    },
     "./input": {
       "gameable-source": "./src/input.ts",
       "types": "./dist/input.d.ts",
       "import": "./dist/input.js"
     },
+    "./screens": {
+      "gameable-source": "./src/screens.ts",
+      "types": "./dist/screens.d.ts",
+      "import": "./dist/screens.js"
+    },
     "./audio": {
       "gameable-source": "./src/audio.ts",
       "types": "./dist/audio.d.ts",
       "import": "./dist/audio.js"
+    },
+    "./vfx": {
+      "gameable-source": "./src/vfx.ts",
+      "types": "./dist/vfx.d.ts",
+      "import": "./dist/vfx.js"
+    },
+    "./vfx/features": {
+      "gameable-source": "./src/vfx-features.ts",
+      "types": "./dist/vfx-features.d.ts",
+      "import": "./dist/vfx-features.js"
     },
     "./audio/testing": {
       "gameable-source": "./src/audio-testing.ts",
@@ -133,10 +203,20 @@
       "types": "./dist/placeholder.d.ts",
       "import": "./dist/placeholder.js"
     },
+    "./game-host": {
+      "gameable-source": "./src/game-host.ts",
+      "types": "./dist/game-host.d.ts",
+      "import": "./dist/game-host.js"
+    },
     "./host": {
       "gameable-source": "./src/host.ts",
       "types": "./dist/host.d.ts",
       "import": "./dist/host.js"
+    },
+    "./host/testing": {
+      "gameable-source": "./src/host-testing.ts",
+      "types": "./dist/host-testing.d.ts",
+      "import": "./dist/host-testing.js"
     },
     "./host/characters": {
       "gameable-source": "./src/host-characters.ts",
@@ -153,10 +233,25 @@
       "types": "./dist/host-server.d.ts",
       "import": "./dist/host-server.js"
     },
+    "./world/server": {
+      "gameable-source": "./src/world-server.ts",
+      "types": "./dist/world-server.d.ts",
+      "import": "./dist/world-server.js"
+    },
+    "./characters/server": {
+      "gameable-source": "./src/characters-server.ts",
+      "types": "./dist/characters-server.d.ts",
+      "import": "./dist/characters-server.js"
+    },
     "./net": {
       "gameable-source": "./src/net.ts",
       "types": "./dist/net.d.ts",
       "import": "./dist/net.js"
+    },
+    "./net/catalog": {
+      "gameable-source": "./src/net-catalog.ts",
+      "types": "./dist/net-catalog.d.ts",
+      "import": "./dist/net-catalog.js"
     },
     "./net/client": {
       "gameable-source": "./src/net-client.ts",
@@ -218,6 +313,21 @@
       "types": "./dist/voice.d.ts",
       "import": "./dist/voice.js"
     },
+    "./xr": {
+      "gameable-source": "./src/xr.ts",
+      "types": "./dist/xr.d.ts",
+      "import": "./dist/xr.js"
+    },
+    "./xr/support": {
+      "gameable-source": "./src/xr-support.ts",
+      "types": "./dist/xr-support.d.ts",
+      "import": "./dist/xr-support.js"
+    },
+    "./test/node": {
+      "gameable-source": "./src/test-node.ts",
+      "types": "./dist/test-node.d.ts",
+      "import": "./dist/test-node.js"
+    },
     "./test": {
       "gameable-source": "./src/test.ts",
       "types": "./dist/test.d.ts",
@@ -238,12 +348,18 @@
       "types": "./dist/cli.d.ts",
       "import": "./dist/cli.js"
     },
+    "./cli/guest-build": {
+      "gameable-source": "./src/cli-guest-build.ts",
+      "types": "./dist/cli-guest-build.d.ts",
+      "import": "./dist/cli-guest-build.js"
+    },
     "./assets/*": "./assets/*",
     "./wit/*.wit": "./wit/*.wit",
     "./package.json": "./package.json"
   },
   "types": "./dist/index.d.ts",
   "files": [
+    "runtime-composition.json",
     "assets",
     "bin",
     "dist",
@@ -266,7 +382,11 @@
     "@colyseus/sdk": "0.18.4",
     "bitecs": "0.4.0",
     "jolt-physics": "1.1.0",
-    "onnxruntime-web": "1.29.0"
+    "onnxruntime-web": "1.29.0",
+    "@gameable/core": "0.2.0",
+    "@gameable/sdk": "0.2.0",
+    "@gameable/vfx": "0.2.0",
+    "esbuild": "0.28.2"
   },
   "peerDependencies": {
     "@bytecodealliance/jco": "1.33.0",
@@ -310,26 +430,28 @@
     }
   },
   "devDependencies": {
-    "@gameable/animation": "0.0.0",
-    "@gameable/assets": "0.0.0",
-    "@gameable/assets-aam": "0.0.0",
-    "@gameable/assets-aosrig": "0.0.0",
-    "@gameable/assets-placeholder": "0.0.0",
-    "@gameable/audio": "0.0.0",
-    "@gameable/character": "0.0.0",
-    "@gameable/cli": "0.0.0",
-    "@gameable/conversation": "0.0.0",
-    "@gameable/core": "0.0.0",
+    "@gameable/animation": "0.2.0",
+    "@gameable/assets": "0.2.0",
+    "@gameable/assets-aam": "0.2.0",
+    "@gameable/assets-aosrig": "0.2.0",
+    "@gameable/assets-placeholder": "0.2.0",
+    "@gameable/audio": "0.2.0",
+    "@gameable/character": "0.2.0",
+    "@gameable/cli": "0.2.0",
+    "@gameable/conversation": "0.2.0",
     "@gameable/gameable-character": "0.0.0",
-    "@gameable/input": "0.0.0",
-    "@gameable/net": "0.0.0",
-    "@gameable/physics-jolt": "0.0.0",
-    "@gameable/rooms": "0.0.0",
-    "@gameable/sdk": "0.0.0",
-    "@gameable/splat": "0.0.0",
-    "@gameable/test-harness": "0.0.0",
-    "@gameable/vite-plugin-gameable": "0.0.0",
-    "@gameable/voice": "0.0.0",
-    "@gameable/wasm-host": "0.0.0"
+    "@gameable/input": "0.2.0",
+    "@gameable/net": "0.2.0",
+    "@gameable/physics-jolt": "0.2.0",
+    "@gameable/rooms": "0.2.0",
+    "@gameable/splat": "0.2.0",
+    "@gameable/test-harness": "0.2.0",
+    "@gameable/vite-plugin-gameable": "0.2.0",
+    "@gameable/voice": "0.2.0",
+    "@gameable/wasm-host": "0.2.0",
+    "@gameable/world": "0.2.0",
+    "@gameable/bundle": "0.2.0",
+    "@gameable/presentation": "0.2.0",
+    "@gameable/game-host": "0.2.0"
   }
 }

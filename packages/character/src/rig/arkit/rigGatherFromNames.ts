@@ -7,8 +7,6 @@
 // load time instead of being a hardcoded per-character build artifact. A control
 // space the 188 ordering cannot express THROWS — the caller reports "no lip-sync"
 // rather than decoding garbage.
-//
-// Ported from aos-threejs-poc/src/ogs/rig/rigGatherFromNames.js @ cdd63b10
 
 import { MH_RIG_NAMES } from './rigNamesMh.js';
 

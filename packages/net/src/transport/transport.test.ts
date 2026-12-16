@@ -118,7 +118,9 @@ describe('latencyPair', () => {
       a.send(new Uint8Array([i]));
       a.send(`t${String(i)}`);
     }
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await vi.waitFor(() => {
+      expect(got).toHaveLength(20);
+    });
     expect(got).toHaveLength(20);
     expect(got.every((d) => typeof d === 'string')).toBe(true);
   });
@@ -127,9 +129,19 @@ describe('latencyPair', () => {
     const run = async (seed: number): Promise<number[]> => {
       const [a, b] = latencyPair({ loss: 0.5, seed });
       const got: number[] = [];
-      b.onMessage((d) => got.push((d as Uint8Array)[0]));
+      b.onMessage((d) => {
+        if (typeof d !== 'string') got.push(d[0]);
+      });
       for (let i = 0; i < 40; i++) a.send(new Uint8Array([i]));
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      // Text is never dropped: this ordered marker proves delivery has drained.
+      let drained = false;
+      b.onMessage((d) => {
+        if (d === 'drained') drained = true;
+      });
+      a.send('drained');
+      await vi.waitFor(() => {
+        expect(drained).toBe(true);
+      });
       return got;
     };
     const first = await run(7);
@@ -146,7 +158,9 @@ describe('latencyPair', () => {
     a.send('abcd');
     expect(a.bufferedAmount).toBe(4);
     a.close('done');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await vi.waitFor(() => {
+      expect(seen).toEqual(['abcd', 'closed:done']);
+    });
     expect(a.bufferedAmount).toBe(0);
     expect(seen).toEqual(['abcd', 'closed:done']);
   });
@@ -154,12 +168,15 @@ describe('latencyPair', () => {
   it('copies a binary frame at send, so reusing the buffer does not change what arrives', async () => {
     for (const [a, b] of [loopbackPair(), latencyPair({ ms: 1 })]) {
       const got: number[] = [];
-      b.onMessage((d) => got.push((d as Uint8Array)[0]));
+      b.onMessage((d) => {
+        if (typeof d !== 'string') got.push(d[0]);
+      });
       const scratch = new Uint8Array([1]);
       a.send(scratch);
       scratch[0] = 99;
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect(got).toEqual([1]);
+      await vi.waitFor(() => {
+        expect(got).toEqual([1]);
+      });
     }
   });
 

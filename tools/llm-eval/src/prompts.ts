@@ -57,6 +57,12 @@ export interface TaskPrompt {
   readonly skipStages?: readonly StageName[];
   /** Why {@link TaskPrompt.skipStages} is set. */
   readonly skipReason?: string;
+  /**
+   * A multi-turn harness (Sandbox's `scripts/eval.mjs`) also wants the agent to look at the game
+   * (`game_look` or `game_look_at`) after its last file write: a change to the look is checked by
+   * looking. The single-shot run here has no tools and ignores it.
+   */
+  readonly lookAfter?: boolean;
 }
 
 /** Where the JSON lives. */
@@ -102,6 +108,9 @@ export function validatePrompt(raw: unknown, file: string): TaskPrompt {
   }
   if (!Array.isArray(p.expectedFiles)) fail('expectedFiles must be an array');
   if (!Array.isArray(p.checks)) fail('checks must be an array');
+  if (p.lookAfter !== undefined && typeof p.lookAfter !== 'boolean') {
+    fail('lookAfter must be true or false');
+  }
   for (const check of p.checks ?? []) {
     if (typeof check.file !== 'string' || typeof check.pattern !== 'string') {
       fail('every check needs a file and a pattern');

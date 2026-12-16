@@ -18,7 +18,7 @@ else, so a rig bug has nowhere to hide behind a plausible-looking face.
 ## The pack is generated, not committed
 
 `predev` and `prebuild` run `scripts/gen-gnm-pack.mjs`, which bakes
-`F:/work/aos/aosRig/assets/myra/myra.head.npz` into `public/generated/` with the character
+Myra's head model (`myra.head.npz`, from `GAMEABLE_MYRA_HEAD`) into `public/generated/` with the character
 package's own python tools (numpy only — neither `gnm` nor `aosrig` is needed):
 
 | File                    | What                                                              |     Size |

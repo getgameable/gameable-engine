@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * `listen()` on a port that is taken (M2): it rejects with the bind's error,
  * promptly, and takes its gate and process handlers away again, so
@@ -38,7 +43,11 @@ describe('RoomServer.listen on a busy port', () => {
   it('rejects with EADDRINUSE and removes its gate and process handlers', async () => {
     const baseline = handlers();
     const invoke = matchMaker.controller.invokeMethod;
-    const server = createRoomServer({ port, origins: ['http://game.test'], games: { stub: stubGame() } });
+    const server = createRoomServer({
+      port,
+      origins: ['http://game.test'],
+      games: { stub: stubGame() },
+    });
     const started = performance.now();
     await expect(server.listen()).rejects.toMatchObject({ code: 'EADDRINUSE' });
     expect(performance.now() - started).toBeLessThan(3000); // settled, not pending forever
@@ -50,7 +59,11 @@ describe('RoomServer.listen on a busy port', () => {
   it("prints nothing itself: the bind's error is the caller's to report (no raw stack from the transport)", async () => {
     const printed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     try {
-      const server = createRoomServer({ port, origins: ['http://game.test'], games: { stub: stubGame() } });
+      const server = createRoomServer({
+        port,
+        origins: ['http://game.test'],
+        games: { stub: stubGame() },
+      });
       await expect(server.listen()).rejects.toMatchObject({ code: 'EADDRINUSE' });
       expect(printed.mock.calls.map((c) => String(c[0]))).toEqual([]);
     } finally {

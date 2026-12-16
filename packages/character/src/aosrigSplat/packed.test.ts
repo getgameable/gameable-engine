@@ -2,7 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { floatToHalf, packAosRig, parseAosRig, type AosRigBlob } from '../rig/gnm/gnmPack.js';
 import { parseBindings, parseDescriptor, parseGaussianPly, unpackFiles } from './format.js';
-import { isPackedBindings, isPackedSplats, unpackBindings, unpackSplats } from './packed.js';
+import {
+  isPackedBindings,
+  isPackedSplats,
+  unpackBindings,
+  unpackSplats,
+  unpackSplatsAsync,
+} from './packed.js';
 
 const fixture = new URL('../../test/fixtures/aosrig-splat/', import.meta.url);
 const bytes = (name: string): Uint8Array => new Uint8Array(readFileSync(new URL(name, fixture)));
@@ -212,6 +218,29 @@ function packBindings(plain: Uint8Array, n: number): Uint8Array {
   return out;
 }
 
+/** A PLY of `count` made-up points with nine harmonics, for a decode that crosses its blocks' edges. */
+function madePly(count: number): Uint8Array {
+  const props = [
+    ...['x', 'y', 'z', 'opacity', 'scale_0', 'scale_1', 'scale_2'],
+    ...['rot_0', 'rot_1', 'rot_2', 'rot_3', 'f_dc_0', 'f_dc_1', 'f_dc_2'],
+    ...Array.from({ length: 9 }, (_, k) => `f_rest_${String(k)}`),
+  ];
+  const head = new TextEncoder().encode(
+    `ply\nformat binary_little_endian 1.0\nelement vertex ${String(count)}\n` +
+      props.map((p) => `property float ${p}\n`).join('') +
+      'end_header\n',
+  );
+  const out = new Uint8Array(head.length + count * props.length * 4);
+  out.set(head);
+  const v = new DataView(out.buffer, head.length);
+  let seed = 1;
+  for (let i = 0; i < count * props.length; i++) {
+    seed = (seed * 16807) % 2147483647;
+    v.setFloat32(i * 4, (seed / 2147483647) * 2 - 1, true);
+  }
+  return out;
+}
+
 describe('packed character files', () => {
   it('reads packed splats back as the same PLY within the packing steps', () => {
     const plain = bytes('character.ply');
@@ -238,6 +267,18 @@ describe('packed character files', () => {
         expect(dot).toBeGreaterThan(Math.cos(0.3 * (Math.PI / 180)));
       }
     }
+  });
+
+  it('decodes the same bytes in blocks, with pauses between them, as in one go', async () => {
+    const count = 10_000; // (more than two blocks' rows)
+    const packed = packSplats(madePly(count), count);
+    let pauses = 0;
+    const blocks = await unpackSplatsAsync(packed, count, () => {
+      pauses += 1;
+      return Promise.resolve();
+    });
+    expect(Buffer.from(blocks).equals(Buffer.from(unpackSplats(packed, count)))).toBe(true);
+    expect(pauses).toBeGreaterThanOrEqual(3);
   });
 
   it('refuses a packed file whose count is not the descriptor’s', () => {
@@ -409,5 +450,27 @@ describe('packed character files', () => {
     expect(light.faces).toBeInstanceOf(Uint32Array);
     expect([...light.faces]).toEqual([...plain.faces]);
     expect([...light.eyeWeights]).toEqual([...plain.eyeWeights]);
+  });
+});
+
+describe('the lip shade blocks through the packed bindings', () => {
+  it('come back after the plain records as they followed the planes', async () => {
+    const { unpackBindings, isPackedBindings } = await import('./packed.js');
+    const d = { splatCount: 1, headVertexCount: 3, jointNames: ['Root'] };
+    const planes = new Uint8Array(32 + 20);
+    planes.set(new TextEncoder().encode('AOSBNP01'));
+    const v = new DataView(planes.buffer);
+    [1, 1, 20, 3, 1, 0].forEach((x, k) => {
+      v.setUint32(8 + k * 4, x, true);
+    });
+    v.setUint16(32 + 4, 65535, true); // the one weight whole
+    const trailing = new TextEncoder().encode('SHD1 and the rest');
+    const packed = new Uint8Array(planes.length + trailing.length);
+    packed.set(planes);
+    packed.set(trailing, planes.length);
+    expect(isPackedBindings(packed)).toBe(true);
+    const plain = unpackBindings(packed, d, new Float32Array(9));
+    expect(plain.length).toBe(32 + 112 + trailing.length);
+    expect(new TextDecoder().decode(plain.subarray(32 + 112))).toBe('SHD1 and the rest');
   });
 });

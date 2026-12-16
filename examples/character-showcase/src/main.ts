@@ -663,8 +663,40 @@ function benchControls(pack: AosRigPack): (frame: number) => Float32Array {
 async function main(): Promise<void> {
   const exported = query.get('character');
   if (exported) {
+    // one character.json, or several separated by commas, standing in a row; nothing more = the engine's default
+    // look (the studio's); `&blend=linear&shape=engine` the earlier look (docs/studio-look.md);
+    // `&frames=300` a timing sheet into window.__AOS_TIMING__; `&rest=1` every character in its rest stance
     const { showExportedCharacter } = await import('./exportedCharacter');
-    await showExportedCharacter(canvas, new URL(exported, location.href).href, overlay);
+    const shapeWord = query.get('shape');
+    const blendWord = query.get('blend');
+    const bandWords = (query.get('band') ?? '').split(',').map(Number);
+    await showExportedCharacter(
+      canvas,
+      exported.split(',').map((src) => new URL(src, location.href).href),
+      overlay,
+      {
+        ...(blendWord === 'studio' || blendWord === 'linear' || blendWord === 'stored'
+          ? { blend: blendWord }
+          : {}),
+        ...(shapeWord === 'studio' ||
+        shapeWord === 'full-opacity' ||
+        shapeWord === 'engine' ||
+        shapeWord === 'size-aware'
+          ? { shape: shapeWord }
+          : {}),
+        ...(bandWords.length === 2 && bandWords.every(Number.isFinite)
+          ? { band: [bandWords[0], bandWords[1]] as [number, number] }
+          : {}),
+        frames: Number(query.get('frames') ?? 0),
+        spacing: Number(query.get('spacing') ?? 0.9),
+        distance: Number(query.get('dist') ?? 0),
+        rest: query.get('rest') === '1',
+        // `&deform=wgsl` the WGSL compute path, `&deform=webgl-skin` the WebGL fallback's skin; the TSL passes otherwise
+        ...((['tsl', 'wgsl', 'webgl-skin'] as const).includes(query.get('deform') as 'tsl')
+          ? { deform: query.get('deform') as 'tsl' | 'wgsl' | 'webgl-skin' }
+          : {}),
+      },
+    );
     return;
   }
   // A 404 here is the normal state of a fresh clone whose `predev` found no source npz:

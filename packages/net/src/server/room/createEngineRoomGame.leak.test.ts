@@ -12,6 +12,7 @@ import { createEngineRoomGame } from './createEngineRoomGame.js';
 /** A wasm guest whose module throws as it loads, before any guest code runs. */
 const brokenGuest = {
   guestModuleUrl: `data:text/javascript,${encodeURIComponent('throw new Error("guest load failed");')}`,
+  getCoreBytes: () => Promise.reject(new Error('unused core bytes')),
   getCoreModule: (): Promise<WebAssembly.Module> => Promise.reject(new Error('no core modules')),
 };
 

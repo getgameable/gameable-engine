@@ -14,6 +14,26 @@ import type { ClientLoopAdapter } from './ClientLoopAdapter.js';
 import type { FramedRowSink, NetService } from './NetService.js';
 import { RowInterpolator } from './RowInterpolator.js';
 
+/**
+ * What identifies an entity's visible instance across a welcome: the same id
+ * with the same renderable asset and the same character bundle is the same
+ * thing on screen, worth keeping; anything else is a different entity that
+ * happens to reuse the id.
+ */
+interface EntityIdentity {
+  asset?: number;
+  bundle?: number;
+}
+
+/**
+ * @param a One side.
+ * @param b The other.
+ * @returns True when they describe the same renderable (same asset, same character bundle).
+ */
+function sameIdentity(a: EntityIdentity, b: EntityIdentity): boolean {
+  return a.asset === b.asset && a.bundle === b.bundle;
+}
+
 /** Applies the `net` service's queues to an adapter. */
 export class ReplicaWriter {
   /** The rows sink: each decoded row goes into the interpolator, tagged with its frame. */
@@ -22,8 +42,12 @@ export class ReplicaWriter {
   readonly motion = new RowInterpolator();
   /** Where each rows frame's player trailer goes (the predictor); null ignores it. */
   onPlayer: ((row: PlayerRow) => void) | null = null;
+  /** Latest reset generation, retained through welcomes. */
+  spawn = 0;
   /** The entities the authority introduced and has not taken away, in spawn order. */
   private readonly known = new Set<number>();
+  /** Each known entity's identity, so a fresh welcome can tell "still this" from "replaced". */
+  private readonly identity = new Map<number, EntityIdentity>();
   private camera: CameraState | null = null;
   private hud: string | null = null;
   private welcomes = 0;
@@ -55,6 +79,7 @@ export class ReplicaWriter {
         this.motion.push(entity, flags, this.rowsFrame, position, rotation, scale);
       },
       player: (row) => {
+        this.spawn = row.spawn ?? 0;
         this.onPlayer?.(row);
       },
     };
@@ -79,8 +104,14 @@ export class ReplicaWriter {
   apply(): boolean {
     const net = this.net;
     const rebuilt = net.welcomes !== this.welcomes;
-    if (rebuilt) this.rebuild(net.welcomes);
-    net.drainCommands(this.onCommand);
+    if (rebuilt) {
+      this.welcomes = net.welcomes;
+      const commands: Command[] = [];
+      net.drainCommands((command) => commands.push(command));
+      this.reconcile(commands);
+    } else {
+      net.drainCommands(this.onCommand);
+    }
     net.drainRows(this.sink);
     this.motion.step(this.adapter);
     return rebuilt;
@@ -97,17 +128,84 @@ export class ReplicaWriter {
     if (camera !== undefined) this.adapter.setCamera(camera);
   }
 
-  /** @param welcomes The welcome count now: take the old world down first. */
-  private rebuild(welcomes: number): void {
-    this.welcomes = welcomes;
-    // Children were introduced after their parents, so they go first. A
-    // reconnect is rare; this one allocation is its cost.
-    const old = Array.from(this.known).reverse();
-    this.known.clear();
-    for (const entity of old) this.adapter.despawn(entity);
-    this.motion.clear();
+  /**
+   * A fresh welcome: reconcile the old world with the new one instead of
+   * wiping it. An entity the new welcome still names, with the same asset
+   * and the same character bundle, keeps its engine object (and its loaded
+   * character) and just gets the new welcome's state; only an entity the new
+   * welcome drops, or replaces with a different renderable, is despawned. A
+   * reconnect is rare; the allocations here are its cost.
+   *
+   * @param commands Every command the welcome built, in order.
+   */
+  private reconcile(commands: readonly Command[]): void {
+    const newIdentity = new Map<number, EntityIdentity>();
+    for (const command of commands) {
+      if (command.tag === 'spawn') newIdentity.set(command.val.entity, { asset: command.val.asset });
+      else if (command.tag === 'spawn-character') {
+        const id = newIdentity.get(command.val.entity);
+        if (id !== undefined) id.bundle = command.val.bundle;
+      }
+    }
+    const kept = new Set<number>();
+    for (const entity of this.known) {
+      const was = this.identity.get(entity);
+      const now = newIdentity.get(entity);
+      if (was !== undefined && now !== undefined && sameIdentity(was, now)) kept.add(entity);
+    }
+    // Children were introduced after their parents, so they go first among
+    // what is actually leaving.
+    const gone = Array.from(this.known)
+      .filter((entity) => !kept.has(entity))
+      .reverse();
+    for (const entity of gone) {
+      this.known.delete(entity);
+      this.identity.delete(entity);
+      this.motion.remove(entity);
+      this.adapter.despawn(entity);
+    }
     this.camera = null;
     this.hud = null;
+    for (const command of commands) this.applyWelcomeCommand(command, kept);
+  }
+
+  /**
+   * One command of a welcome being replayed: a kept entity's `spawn`,
+   * `add-body` and `spawn-character` are skipped (it already has them, loaded
+   * character included) but it is drawn at once at the `spawn`'s pose; every
+   * other command (state, visuals, camera, HUD) applies as usual so a kept
+   * entity's state matches the new welcome.
+   *
+   * @param command The command.
+   * @param kept Entities carried over from the old world unchanged.
+   */
+  private applyWelcomeCommand(command: Command, kept: ReadonlySet<number>): void {
+    switch (command.tag) {
+      case 'spawn': {
+        const entity = command.val.entity;
+        // The pose always refreshes, kept or not; only a not-kept entity is
+        // actually (re)spawned on the adapter. A kept one is written now: no
+        // row follows the welcome for an entity that does not move again.
+        this.introduce(command.val, kept.has(entity));
+        if (kept.has(entity)) return;
+        this.known.add(entity);
+        this.identity.set(entity, { asset: command.val.asset });
+        applyCommand(this.adapter, command);
+        return;
+      }
+      case 'add-body':
+      case 'spawn-character':
+        // A kept entity already has its body and its loaded character.
+        if (kept.has(command.val.entity)) return;
+        if (command.tag === 'spawn-character') {
+          const id = this.identity.get(command.val.entity);
+          if (id !== undefined) id.bundle = command.val.bundle;
+        }
+        applyCommand(this.adapter, command);
+        return;
+      default:
+        this.onCommand(command);
+    }
   }
 
   /**
@@ -119,10 +217,17 @@ export class ReplicaWriter {
     switch (command.tag) {
       case 'spawn':
         this.known.add(command.val.entity);
+        this.identity.set(command.val.entity, { asset: command.val.asset });
         this.introduce(command.val);
         break;
+      case 'spawn-character': {
+        const id = this.identity.get(command.val.entity);
+        if (id !== undefined) id.bundle = command.val.bundle;
+        break;
+      }
       case 'despawn':
         this.known.delete(command.val);
+        this.identity.delete(command.val);
         this.motion.remove(command.val);
         break;
       case 'set-player-camera':
@@ -144,8 +249,11 @@ export class ReplicaWriter {
     applyCommand(this.adapter, command);
   };
 
-  /** @param spawn A replicated spawn: its pose is where the entity blends from. */
-  private introduce(spawn: SpawnCmd): void {
+  /**
+   * @param spawn A replicated spawn: its pose is where the entity blends from.
+   * @param kept A fresh welcome kept the entity: it is drawn at that pose now.
+   */
+  private introduce(spawn: SpawnCmd, kept = false): void {
     if (spawn.entity > this.entityBase && !this.warnedRange) {
       this.warnedRange = true;
       console.warn(
@@ -165,6 +273,7 @@ export class ReplicaWriter {
     pose[7] = k.x;
     pose[8] = k.y;
     pose[9] = k.z;
-    this.motion.spawn(spawn.entity, pose);
+    if (kept) this.motion.place(this.adapter, spawn.entity, pose, spawn.visible);
+    else this.motion.spawn(spawn.entity, pose);
   }
 }

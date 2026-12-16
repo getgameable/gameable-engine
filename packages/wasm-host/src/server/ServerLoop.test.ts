@@ -92,10 +92,17 @@ describe('createServerLoop', () => {
       engine.step(now);
     };
 
-    // Warm up, then a baseline: the first ~5,000 steps still settle (they
-    // retain ~100-160 KB per 1,500 and then stop), so the measured window
-    // starts after them.
-    for (let i = 0; i < 6000; i += 1) step();
+    // Warm up, then a baseline. The settling is longer than it looks:
+    // measured with this test let run on and read every 1,500
+    // steps (48 runs on four trees), every run gains a one-off ~170 KB
+    // between steps 6,000 and 19,500, in two parts: 150-240 KB around steps
+    // 9,000-10,500 (partly given back in the next window), then +160,776 and
+    // -157,976 in steps 16,500-19,500. After that the next 16,500 steps
+    // retain ~8 KB in all, half a byte a step. With a warm-up of 6,000 steps
+    // the first part fell inside the measured window in 8 of those 48 runs
+    // (153-168 KB against the 128 KB bound), so the measured window starts
+    // after step 20,000.
+    for (let i = 0; i < 20000; i += 1) step();
     const before = retainedHeap();
     for (let i = 0; i < 1500; i += 1) step();
     const after = retainedHeap();
@@ -125,6 +132,9 @@ describe('createServerLoop', () => {
       options: '{"mode":"duel","net":{"tickRate":30}}',
     });
     loop.init(engine.ctx);
+    expect(adapter.events).toEqual([
+      { tag: 'resized', val: { width: 0, height: 0, devicePixelRatio: 1 } },
+    ]);
     expect(seen?.seed).toBe(9n);
     expect(seen?.fixedHz).toBe(60);
     expect(JSON.parse(seen?.options ?? '')).toEqual({

@@ -21,6 +21,8 @@ export interface RawManifest {
   readonly version: 1;
   readonly baseUrl?: string;
   readonly assets: readonly RawEntry[];
+  readonly include?: readonly string[];
+  readonly exclude?: readonly string[];
 }
 
 /**
@@ -28,8 +30,10 @@ export interface RawManifest {
  * @returns Its `src/assets.json`, or undefined when it has none.
  */
 export function readRawManifest(gameDir: string): RawManifest | undefined {
-  const path = `${gameDir}/src/assets.json`;
-  if (!existsSync(path)) return undefined;
+  const path = ['src/assets.json', 'assets.json', 'public/assets.json']
+    .map((file) => `${gameDir}/${file}`)
+    .find((file) => existsSync(file));
+  if (!path) return undefined;
   return JSON.parse(readFileSync(path, 'utf8')) as RawManifest;
 }
 
@@ -64,7 +68,10 @@ export function mapColliderFiles(
       const src = entry.collider?.src;
       const layer = entry.collider?.layer ?? 'static';
       if (src === undefined || layer !== 'static') return entry;
-      return { ...entry, collider: { ...entry.collider, src: to(entry, resolvePackagedAssetPath(src, gameDir)) } };
+      return {
+        ...entry,
+        collider: { ...entry.collider, src: to(entry, resolvePackagedAssetPath(src, gameDir)) },
+      };
     }),
   };
 }
@@ -78,7 +85,9 @@ export function mapColliderFiles(
  */
 export function directManifest(gameDir: string): RawManifest | undefined {
   const raw = readRawManifest(gameDir);
-  return raw === undefined ? undefined : mapColliderFiles(raw, gameDir, (_e, path) => pathToFileURL(path).href);
+  return raw === undefined
+    ? undefined
+    : mapColliderFiles(raw, gameDir, (_e, path) => pathToFileURL(path).href);
 }
 
 /**

@@ -47,8 +47,8 @@ do it cheaply at load:
    into the skin matrices instead, which is exactly equivalent and costs nothing.
 
 Usage:
-    python tools/gnm_pack.py --head F:/work/aos/aosRig/assets/myra/myra.head.npz \\
-                             --rig  F:/work/aos/aosRig/assets/myra/myra.aosrig \\
+    python tools/gnm_pack.py --head <aosRig>/assets/myra/myra.head.npz \\
+                             --rig  <aosRig>/assets/myra/myra.aosrig \\
                              --out  build/myra.aosrig
 """
 from __future__ import annotations

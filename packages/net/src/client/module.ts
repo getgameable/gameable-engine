@@ -1,8 +1,9 @@
 /**
  * `multiplayer()` — the page's `multiplayer` feature: the `net` module, which
  * is the `net` service the client loop drains (the loop starts the join once
- * it is attached), pings the room and watches the link each fixed step, lets
+ * it is attached), pings for RTT and watches the link each fixed step, lets
  * go of the page's keys the moment the page goes away, and leaves on dispose.
+ * The client also keeps its seat alive on a wall-clock timer while hidden.
  */
 import { FeatureError, type EngineModule, type LoadedFeature } from '@gameable/core';
 
@@ -43,6 +44,8 @@ export interface MultiplayerClientOptions {
   connection?: RoomConnection;
   /** The display name to join with. */
   name?: string;
+  /** The player's public character URL. */
+  look?: string;
   /** The room code to join. */
   room?: string;
   /** Milliseconds between pings. Defaults to 2,000. */
@@ -83,7 +86,7 @@ export class NetModule implements EngineModule {
     return this.client;
   }
 
-  /** @param dt The fixed step, in seconds: pings and the silence watch go on simulated time, so a hidden tab sends none. */
+  /** @param dt The fixed step, in seconds: RTT pings and the silence watch use simulated time; keep-alive uses its own timer. */
   fixedUpdate(dt: number): void {
     const ms = dt * 1000;
     this.client.watch(ms);
@@ -138,6 +141,7 @@ export function multiplayer(options: MultiplayerClientOptions = {}): Promise<Loa
   }
   const client = createNetClient(connection, {
     ...(options.name === undefined ? {} : { name: options.name }),
+    ...(options.look === undefined ? {} : { look: options.look }),
     ...(options.room === undefined ? {} : { room: options.room }),
     ...(options.maxPlayers === undefined ? {} : { maxPlayers: options.maxPlayers }),
     ...(options.sendHz === undefined ? {} : { sendHz: options.sendHz }),

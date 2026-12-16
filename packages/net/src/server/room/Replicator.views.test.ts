@@ -1,20 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Command, FrameOutput } from '@gameable/sdk';
-import { applyOutput, type ServerAdapter } from '@gameable/wasm-host/server';
 
-import { RowsCodec } from '../../protocol/RowsCodec.js';
-import {
-  CAMERA,
-  move,
-  possess,
-  rowsOf,
-  spawn,
-  tags,
-  transforms,
-  world,
-  type Row,
-} from './replicatorTesting.js';
-import { SendBuffer } from './SendBuffer.js';
+import { CAMERA, move, possess, rowsOf, spawn, tags, world } from './replicatorTesting.js';
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { build } from 'esbuild';
 
 describe('Replicator: per-player output', () => {
   it("a player's HUD and camera reach only that player", () => {
@@ -96,7 +89,9 @@ describe('Replicator: relevancy', () => {
     step([spawn(20), spawn(30, { x: 50 }), spawn(31, { parent: 30 })]);
     replicator.add(2);
     step([possess(2, 20)]);
-    expect(replicator.viewFor(2).commands.map((c) => c.tag === 'spawn' && c.val.entity)).toEqual([20]);
+    expect(replicator.viewFor(2).commands.map((c) => c.tag === 'spawn' && c.val.entity)).toEqual([
+      20,
+    ]);
   });
 });
 
@@ -126,45 +121,40 @@ describe('Replicator: the welcome snapshot', () => {
 });
 
 describe('Replicator: allocation', () => {
-  it('the rows path (collect, take rows, encode into the send buffer) keeps the heap flat', () => {
-    const { replicator, step } = world();
-    replicator.add(1);
-    replicator.add(2);
-    const spawns: Command[] = [];
-    for (let e = 1; e <= 32; e += 1) spawns.push(spawn(e));
-    step(spawns);
-    replicator.viewFor(1);
-    replicator.viewFor(2);
-    const rows: Row[] = [];
-    for (let e = 1; e <= 32; e += 1) rows.push(move(e, 0));
-    const buffer = transforms(rows);
-    const adapter = (replicator as unknown as { adapter: ServerAdapter }).adapter;
-    const out: FrameOutput = { transforms: buffer, localCommands: [], commands: [], camera: CAMERA, hud: undefined };
-    const codec = new RowsCodec();
-    const send = new SendBuffer();
-    let sum = 0;
-    const tick = (i: number): void => {
-      for (let r = 0; r < 32; r += 1) buffer[r * 12 + 2] = (i % 100) * 0.01 + r;
-      adapter.beginTick();
-      applyOutput(adapter, out);
-      replicator.collect();
-      for (let player = 1; player <= 2; player += 1) {
-        const view = replicator.viewFor(player);
-        const source = view.takeRows();
-        const bytes = codec.encode(send.reserve(codec.frameBytes(source)), view.frame, 0, source);
-        sum += send.bytes(bytes).length;
-      }
-    };
-    for (let i = 0; i < 2_000; i += 1) tick(i);
-    const gc = (globalThis as { gc?: () => void }).gc;
-    gc?.();
-    const before = process.memoryUsage().heapUsed;
-    for (let i = 0; i < 20_000; i += 1) tick(i);
-    gc?.();
-    const growth = process.memoryUsage().heapUsed - before;
-    expect(sum).toBeGreaterThan(0);
-    // Without --expose-gc V8 collects when it likes and the young generation alone
-    // swings by ~5 MB (observed 4.8 MB once), so the bound is loose; with it, 256 KB.
-    expect(growth).toBeLessThan(gc === undefined ? 8 * 1024 * 1024 : 256 * 1024);
-  });
+  it('the rows path (collect, take rows, encode into the send buffer) keeps the heap flat', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'gameable-rows-allocation-'));
+    try {
+      const entry = join(directory, 'probe.mjs');
+      await build({
+        entryPoints: [fileURLToPath(new URL('./replicatorAllocation.ts', import.meta.url))],
+        outfile: entry,
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        conditions: ['gameable-source'],
+        external: ['three', 'three/*'],
+      });
+      // This CPU-bound 100,000-tick probe needs scheduling headroom when
+      // multiple default-parallel suites share the machine. Its byte bounds
+      // stay independent of elapsed time.
+      const { stdout } = await promisify(execFile)(
+        process.execPath,
+        ['--expose-gc', '--max-semi-space-size=64', entry],
+        { timeout: 45_000 },
+      );
+      const result = JSON.parse(stdout) as {
+        iterations: number;
+        allocated: number;
+        retained: number;
+        sum: number;
+      };
+      expect(result.sum).toBeGreaterThan(0);
+      // Both transient allocation and retained growth matter. 8 bytes per tick
+      // is below a fresh object/array per frame; the old no-GC bound allowed 419.
+      expect(result.allocated / result.iterations).toBeLessThan(8);
+      expect(result.retained).toBeLessThan(256 * 1024);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

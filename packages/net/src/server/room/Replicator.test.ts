@@ -10,8 +10,19 @@ describe('Replicator: introductions', () => {
     step([spawn(11), spawn(12)]);
     step([
       { tag: 'set-parent', val: { entity: 11, parent: 12, keepWorldTransform: false } },
-      { tag: 'set-anim', val: { entity: 12, clip: 'idle', looping: true, speed: 1, fadeMs: 0, weight: 1 } },
-      { tag: 'spawn-character', val: { entity: 12, bundle: 4, position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } } },
+      {
+        tag: 'set-anim',
+        val: { entity: 12, clip: 'idle', looping: true, speed: 1, fadeMs: 0, weight: 1 },
+      },
+      {
+        tag: 'spawn-character',
+        val: {
+          entity: 12,
+          bundle: 4,
+          position: { x: 0, y: 0, z: 0 },
+          rotation: { x: 0, y: 0, z: 0, w: 1 },
+        },
+      },
       { tag: 'set-expression', val: { entity: 12, space: 'arkit52', weights: [0.25] } },
     ]);
     replicator.add(2);
@@ -25,7 +36,10 @@ describe('Replicator: introductions', () => {
       'set-expression',
       'spawn',
     ]);
-    expect(view.commands[0]).toMatchObject({ tag: 'spawn', val: { entity: 12, asset: 7, visible: true } });
+    expect(view.commands[0]).toMatchObject({
+      tag: 'spawn',
+      val: { entity: 12, asset: 7, visible: true },
+    });
     expect(view.commands[5]).toMatchObject({ tag: 'spawn', val: { entity: 11, parent: 12 } });
     expect(view.commands[4]).toEqual({
       tag: 'set-expression',
@@ -47,7 +61,9 @@ describe('Replicator: introductions', () => {
     replicator.add(1);
     step([spawn(5)]);
     step([spawn(6)]);
-    expect(replicator.viewFor(1).commands.map((c) => c.tag === 'spawn' && c.val.entity)).toEqual([5, 6]);
+    expect(replicator.viewFor(1).commands.map((c) => c.tag === 'spawn' && c.val.entity)).toEqual([
+      5, 6,
+    ]);
     expect(replicator.viewFor(1).commands).toEqual([]);
   });
 });
@@ -89,7 +105,11 @@ describe('Replicator: changes', () => {
     step([], [move(5, 1)]);
     step([], [move(6, 1)]);
     step();
-    expect(rowsOf(replicator.viewFor(1).takeRows()).map(([e]) => e).sort()).toEqual([5, 6]);
+    expect(
+      rowsOf(replicator.viewFor(1).takeRows())
+        .map(([e]) => e)
+        .sort(),
+    ).toEqual([5, 6]);
   });
 
   it('set-anim sends only set-anim', () => {
@@ -97,10 +117,18 @@ describe('Replicator: changes', () => {
     replicator.add(1);
     step([spawn(5)]);
     replicator.viewFor(1).takeRows();
-    step([{ tag: 'set-anim', val: { entity: 5, clip: 'run', looping: true, speed: 1.5, fadeMs: 200, weight: 1 } }]);
+    step([
+      {
+        tag: 'set-anim',
+        val: { entity: 5, clip: 'run', looping: true, speed: 1.5, fadeMs: 200, weight: 1 },
+      },
+    ]);
     const view = replicator.viewFor(1);
     expect(view.commands).toEqual([
-      { tag: 'set-anim', val: { entity: 5, clip: 'run', looping: true, speed: 1.5, fadeMs: 0, weight: 1 } },
+      {
+        tag: 'set-anim',
+        val: { entity: 5, clip: 'run', looping: true, speed: 1.5, fadeMs: 0, weight: 1 },
+      },
     ]);
     expect(view.takeRows().count).toBe(0);
   });
@@ -138,7 +166,10 @@ describe('Replicator: changes', () => {
     replicator.add(1);
     step([spawn(5)]);
     replicator.viewFor(1).takeRows();
-    step([], [{ entity: 5, flags: TRANSFORM_FLAGS.POSITION | TRANSFORM_FLAGS.TELEPORT, at: [9, 0, 0] }]);
+    step(
+      [],
+      [{ entity: 5, flags: TRANSFORM_FLAGS.POSITION | TRANSFORM_FLAGS.TELEPORT, at: [9, 0, 0] }],
+    );
     expect(rowsOf(replicator.viewFor(1).takeRows())).toEqual([
       [5, RowFlag.POSITION | RowFlag.ROTATION | RowFlag.TELEPORT],
     ]);

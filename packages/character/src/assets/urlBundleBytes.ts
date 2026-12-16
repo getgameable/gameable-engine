@@ -1,11 +1,11 @@
 // A directory of loose files as the byte accessors the branch chain takes.
 //
-// The POC reached for the page's global `fetch` and a `/ogs/<slug>` URL layout.
-// Here both are injected: a game resolves assets by id through the engine's asset
+// This used to reach for the page's global `fetch` and a `/ogs/<slug>` URL layout.
+// Now both are injected: a game resolves assets by id through the engine's asset
 // registry, which may be a CDN, the AvatarOS asset manager, or a test's in-memory
 // map. `AssetResolver` is the whole seam — nothing below it knows about URLs.
-//
-// Ported from aos-threejs-poc/src/ogs/assets/urlBundleBytes.ts @ cdd63b10
+
+import { gameUrl } from '@gameable/assets';
 
 /** Resolves one bundle-relative filename to bytes. */
 export type AssetResolver = (name: string, init?: { signal?: AbortSignal }) => Promise<Uint8Array>;
@@ -49,6 +49,7 @@ export function directoryResolver(base: string, options: BundleFetchOptions = {}
       'character bundle: no fetch available — pass options.fetch or options.resolver',
     );
   }
+  base = gameUrl(base);
   const root = base.endsWith('/') ? base.slice(0, -1) : base;
   return async (name, init) => {
     const url = `${root}/${name}`;

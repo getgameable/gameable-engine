@@ -15,7 +15,7 @@
 import { clearLanes, copyInput } from '../inputLanes';
 import { PlayerHandle } from './PlayerHandle';
 import { PlayerMap } from './PlayerMap';
-import type { HostApi, GameEvent, PlayerInput } from '../types';
+import type { HostApi, GameEvent, PlayerInput, CameraState } from '../types';
 
 /** What spawns and despawns the entity a joining player gets. */
 export interface PlayerSpawning {
@@ -30,11 +30,16 @@ export interface PlayerSpawning {
 
 /** One seat as a snapshot carries it. */
 export interface PlayerRecord {
+  /** Optional saved presentation; absent in older snapshots. */
+  camera?: CameraState;
   id: number;
   connected: boolean;
   name: string;
   entity: number;
   data: unknown;
+  spawn?: number;
+  yaw?: number;
+  pitch?: number;
 }
 
 /** The slots, the map, and the bookkeeping that keeps the map stable. */
@@ -159,6 +164,7 @@ export class PlayerTable {
 
   /** Integrate each present player's mouse into their own look angles. */
   integrateLooks(): void {
+    for (let i = 0; i < this.slots.length; i++) this.slots[i].snapshotCamera().cameraCut = false;
     for (let i = 0; i < this.count; i += 1) this.slots[this.ids[i]].integrateLook();
   }
 
@@ -170,13 +176,17 @@ export class PlayerTable {
   save(): PlayerRecord[] {
     const out: PlayerRecord[] = [];
     for (const slot of this.slots) {
-      if (!slot.connected && slot.entity === 0) continue;
+      if (!slot.connected && slot.entity === 0 && slot.spawn === 0) continue;
       out.push({
         id: slot.id,
         connected: slot.connected,
         name: slot.name,
         entity: slot.entity,
         data: slot.data,
+        spawn: slot.spawn,
+        yaw: slot.camera.look.yaw,
+        pitch: slot.camera.look.pitch,
+        camera: slot.snapshotCamera(),
       });
     }
     return out;
@@ -196,7 +206,12 @@ export class PlayerTable {
   load(records: readonly PlayerRecord[] | undefined, host?: number): void {
     for (const slot of this.slots) slot.restoreSeat(false, '', 0, null);
     for (const r of records ?? []) {
-      this.handle(r.id)?.restoreSeat(r.connected, r.name, r.entity, r.data);
+      const slot = this.handle(r.id);
+      if (slot === undefined) continue;
+      slot.restoreSeat(r.connected, r.name, r.entity, r.data, r.camera);
+      slot.spawn = r.spawn ?? 0;
+      slot.camera.look.yaw = r.yaw ?? 0;
+      slot.camera.look.pitch = r.pitch ?? 0;
     }
     this.map.restoreHost(host);
     this.dirty = true;

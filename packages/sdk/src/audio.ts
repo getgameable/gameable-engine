@@ -7,7 +7,7 @@
  */
 import { assetId } from './assets';
 import { requireRuntime } from './state';
-import type { AudioBus, Quat, SoundId, Vec3 } from './types';
+import type { AudioBus, BeatQuantize, FxPreset, Quat, SoundId, Vec3 } from './types';
 
 /** Options for `audio.play`. */
 export interface PlayOptions {
@@ -35,6 +35,56 @@ export interface PlayOptions {
  * ```
  */
 export const audio = {
+  /** Schedule a sound on the music grid.
+   *
+   * @param asset Manifest id or handle.
+   * @param options Grid and mixer options.
+   * @returns Sound handle or zero for an unknown asset.
+   * @example `audio.playOnBeat('kick', { subdivision: 2 });`
+   */
+  playOnBeat(asset: string | number, options?: PlayOnBeatOptions): SoundId {
+    const rt = requireRuntime();
+    const id = typeof asset === 'string' ? assetId(asset) : asset;
+    if (id === 0) return 0;
+    const sound = rt.nextSound++;
+    rt.commands.playSoundOnBeat(
+      sound,
+      id,
+      options?.quantize ?? 'beat',
+      options?.subdivision ?? 1,
+      options?.volume ?? 1,
+      options?.bus ?? 'sfx',
+    );
+    return sound;
+  },
+  /** Set bus effects.
+   *
+   * @param bus Mixer bus.
+   * @param preset Base preset.
+   * @param options Overrides and fade.
+   * @example `audio.fx('sfx', 'cave');`
+   */
+  fx(bus: AudioBus, preset: FxPreset, options?: FxOptions): void {
+    requireRuntime().commands.setBusFx(
+      bus,
+      preset,
+      options?.reverb,
+      options?.lowpassHz,
+      options?.highpassHz,
+      options?.compressor,
+      options?.fadeMs ?? 0,
+    );
+  },
+  /** Muffle a sound.
+   *
+   * @param sound Sound handle.
+   * @param amount Occlusion from zero to one.
+   * @param fadeMs Ramp duration.
+   * @example `audio.occlude(1, 0.8, 120);`
+   */
+  occlude(sound: SoundId, amount: number, fadeMs = 0): void {
+    if (sound !== 0) requireRuntime().commands.setSoundOcclusion(sound, amount, fadeMs);
+  },
   /**
    * Start a sound.
    *
@@ -91,3 +141,34 @@ export const audio = {
     );
   },
 };
+
+/** Grid-scheduled sound options.
+ *
+ * @example `audio.playOnBeat('kick', { quantize: 'bar' });`
+ */
+export interface PlayOnBeatOptions {
+  /** Grid; defaults to beat. */
+  quantize?: BeatQuantize;
+  /** Points per beat; defaults to one. */
+  subdivision?: number;
+  /** Linear gain. */
+  volume?: number;
+  /** Mixer bus. */
+  bus?: AudioBus;
+}
+/** Bus effect overrides.
+ *
+ * @example `audio.fx('music', 'underwater', { fadeMs: 500 });`
+ */
+export interface FxOptions {
+  /** Wet level. */
+  reverb?: number;
+  /** Low-pass cutoff. */
+  lowpassHz?: number;
+  /** High-pass cutoff. */
+  highpassHz?: number;
+  /** Enable compression. */
+  compressor?: boolean;
+  /** Ramp duration. */
+  fadeMs?: number;
+}

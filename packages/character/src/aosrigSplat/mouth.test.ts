@@ -26,14 +26,17 @@ import {
   openStrength,
   parseTeethBinding,
   parseTeethInfo,
+  pushAlongView,
   restVertices,
   rimLoop,
   screenRings,
   teethOffsets,
   teethPoint,
   windowCorners,
+  windowFan,
   windowPoints,
   windowRest,
+  windowAreaOpening,
   type FaceSplats,
 } from './mouth.js';
 
@@ -187,6 +190,18 @@ describe('the head pack carries the mouth', () => {
   it('refuses a mouth that names a vertex the head does not have', () => {
     expect(() => parseAosRig(mouthPack({ badVertex: true }))).toThrow(/mouth/);
   });
+
+  it("copies the mouth's lists, so a mouth that keeps them never keeps the pack's file", () => {
+    const bytes = mouthPack();
+    const pack = parseAosRig(bytes);
+    const lists = [
+      ...(pack.mouth?.groups.map((g) => g.vertices) ?? []),
+      pack.mouth?.faces,
+      pack.mouth?.faceParts,
+    ];
+    expect(lists.length).toBe(4);
+    for (const list of lists) expect(list?.buffer).not.toBe(bytes.buffer);
+  });
 });
 
 describe('the mouth mesh', () => {
@@ -279,12 +294,25 @@ describe('the window', () => {
     expect(openStrength(0.0035, 0.002, 0.0035)).toBe(1);
   });
 
-  it('narrows across and draws its edges in', () => {
+  it('narrows across and draws its edges in, and its fan closes the loop', () => {
     const { now, restOff, corners } = setup(0.004);
     const out = new Float32Array((RIM + 1) * 3);
     windowPoints(now, out, restOff, corners, 0.82, 0.0015);
     const [a, b] = corners;
     expect(Math.abs(out[a * 3] - out[b * 3])).toBeCloseTo(0.05 * 0.82, 5);
+    const fan = windowFan(RIM);
+    expect(fan.length).toBe(RIM * 3);
+    expect([fan[fan.length - 3], fan[fan.length - 2], fan[fan.length - 1]]).toEqual([
+      RIM,
+      RIM - 1,
+      0,
+    ]);
+  });
+
+  it('pushes the wall along the camera rays without moving it on screen', () => {
+    const out = new Float32Array(3);
+    pushAlongView([0, 0, -1], { x: 0, y: 0, z: 0 }, 0.0015, out);
+    expect([...out]).toEqual([0, 0, expect.closeTo(-1.0015, 7)]);
   });
 });
 
@@ -575,7 +603,7 @@ describe('loading a package with and without its teeth', () => {
     await serve({});
     const bundle = await loadAosrigSplatBundle('http://x/characters/a/character.json');
     expect(bundle.teeth).toBeUndefined();
-    expect(Object.keys(bundle)).toEqual(['descriptor', 'files']);
+    expect(Object.keys(bundle)).toEqual(['descriptor', 'files', 'level']);
   });
 
   it('shrugs off a page answered in place of teeth.json', async () => {
@@ -606,5 +634,22 @@ describe('loading a package with and without its teeth', () => {
       (await loadAosrigSplatBundle('http://x/characters/a/character.json')).teeth,
     ).toBeUndefined();
     expect(warn).toHaveBeenCalled();
+  });
+});
+
+describe('studio rim window', () => {
+  it('collapses the neutral mouth and measures area/width after subtracting its half-opening', () => {
+    const rim = new Float32Array([-0.02, 0, 0, 0, 0.005, 0, 0.02, 0, 0, 0, -0.005, 0]);
+    const off = windowRest(rim, [0, 2]);
+    const moved = Float32Array.from(rim, (v, i) => v - off[i]);
+    expect(windowAreaOpening(moved, [0, 2])).toBeLessThan(1e-8);
+    moved[4] += 0.004;
+    moved[10] -= 0.012;
+    // A diamond of width 40 mm and height 16 mm has area/width = 8 mm.
+    expect(windowAreaOpening(moved, [0, 2])).toBeCloseTo(0.008, 7);
+    const win = new Float32Array(15);
+    windowPoints(moved, win, null, [0, 2], 0.82, 0.0015);
+    expect(win[4]).toBeLessThan(moved[4]);
+    expect(win[10]).toBeGreaterThan(moved[10]);
   });
 });

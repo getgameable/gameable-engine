@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/tests/unit/movementComponent.test.mjs @ cdd63b10
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -27,7 +26,7 @@ function openNavMesh(): NavMeshLike {
 }
 
 /**
- * A fake transform, as the POC's test used: no three involved.
+ * A fake transform: no three involved.
  *
  * @returns The transform.
  */

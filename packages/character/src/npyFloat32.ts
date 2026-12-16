@@ -6,8 +6,6 @@
  * file shape, this parses exactly what those files are and throws loudly on
  * anything else: a silently mis-parsed pose table drives the decoders with
  * garbage, which looks like a broken character rather than a bad read.
- *
- * Ported from aos-threejs-poc/src/lib/npyFloat32.js @ cdd63b10
  */
 
 const MAGIC = [0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59]; // \x93NUMPY

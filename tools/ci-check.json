@@ -1,0 +1,80 @@
+[
+  {
+    "label": "typecheck",
+    "command": ["node", "node_modules/typescript/bin/tsc", "-b", "--noEmit"]
+  },
+  {
+    "label": "sdk-report",
+    "command": ["node", "tools/api/sdk-report.mjs", "--check"]
+  },
+  {
+    "label": "docs-lint",
+    "command": ["npm", "run", "docs:lint"]
+  },
+  {
+    "label": "typecheck-apps",
+    "command": ["node", "tools/typecheck-apps.mjs"],
+    "after": ["typecheck"]
+  },
+  {
+    "label": "lint",
+    "command": ["npm", "run", "lint"],
+    "after": ["sdk-report"]
+  },
+  {
+    "label": "release-graph",
+    "command": ["node", "--test", "tools/release/graph.test.mjs"]
+  },
+  {
+    "label": "changesets",
+    "command": ["node", "--test", "tools/release/changesets.test.mjs"]
+  },
+  {
+    "label": "release-publish",
+    "command": [
+      "node",
+      "--test",
+      "tools/release/publish.test.mjs",
+      "tools/release/registry-smoke.test.mjs"
+    ]
+  },
+  {
+    "label": "game-api",
+    "command": ["npm", "run", "test:game-api"]
+  },
+  {
+    "label": "ci-parallel-tests",
+    "command": ["node", "--test", "tools/ci-parallel.test.mjs"]
+  },
+  {
+    "label": "typecheck-apps-tests",
+    "command": ["node", "--test", "tools/typecheck-apps.test.mjs"]
+  },
+  {
+    "label": "ci-plan-tests",
+    "command": ["node", "--test", "tools/ci-plan.test.mjs"]
+  },
+  {
+    "label": "ci-image-tests",
+    "command": [
+      "node",
+      "--test",
+      "tools/ci-image-inputs.test.mjs",
+      "tools/ci-image-flow.test.mjs",
+      "tools/bump-base-images.test.mjs"
+    ]
+  },
+  {
+    "label": "llm-eval-typecheck",
+    "command": ["npm", "run", "typecheck:llm-eval"]
+  },
+  {
+    "label": "llm-eval-tests",
+    "command": ["npm", "run", "test:llm-eval"]
+  },
+  {
+    "label": "vitest",
+    "command": ["npm", "run", "test"],
+    "after": ["typecheck-apps", "lint", "docs-lint", "sdk-report"]
+  }
+]

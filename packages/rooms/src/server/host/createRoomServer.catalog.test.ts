@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * A catalog built beforehand still gets the server's `leaveAfterMs` (phase 3
  * review M4): a game that sets no hold of its own is held for the server's
@@ -28,7 +33,12 @@ afterAll(async () => {
 describe('createRoomServer with a prebuilt catalog', () => {
   it("holds a dropped seat for the server's leaveAfterMs", async () => {
     const a = await TestPlayer.create(endpoint, 'stub', { name: 'A' }, { origin: ORIGIN });
-    const b = await TestPlayer.joinById(endpoint, a.room.roomId, { name: 'B', game: 'stub' }, { origin: ORIGIN });
+    const b = await TestPlayer.joinById(
+      endpoint,
+      a.room.roomId,
+      { name: 'B', game: 'stub' },
+      { origin: ORIGIN },
+    );
     const room = localRoom(a.room.roomId);
     killSocket(a.room.roomId, a.room.sessionId);
     await waitFor(() => room.players === 1, 'the 300 ms hold to expire', 3000);

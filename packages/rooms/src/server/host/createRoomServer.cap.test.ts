@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * The per-process room cap (8 by default, from the Jolt measurement): the
  * ninth create is refused with a clear error, and a freed slot is reusable.

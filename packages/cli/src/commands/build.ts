@@ -27,6 +27,8 @@ import {
   GuestBuildError,
   generateGuestTypes,
   guestBuild,
+  type GuestBuildOptions,
+  type GuestBuildResult,
   resolveToolchain,
 } from '../lib/guestBuild.js';
 import { absPosix, resolvePackageFile } from '../lib/paths.js';
@@ -97,23 +99,7 @@ export async function buildCommand(argv: readonly string[], cwd: string): Promis
 
   if (wantWasm) {
     try {
-      const toolchain = resolveToolchain(gameDir);
-      console.log(`${mark.step}jco guest-types`);
-      await generateGuestTypes(toolchain, `${workDir}/guest-types`);
-
-      const typecheckCode = await typecheck(gameDir);
-      if (typecheckCode !== 0) return typecheckCode;
-
-      console.log(`${mark.step}componentize${release ? ' (release)' : ''}`);
-      const result = await guestBuild({
-        gameDir,
-        release,
-        force: true,
-        skipGuestTypes: true,
-        onLog: (line) => {
-          console.log(color.gray(`    ${line}`));
-        },
-      });
+      const result = await buildGuestForGame(gameDir, { release });
       wasmPath = result.wasmPath;
       guestDir = result.guestDir;
       console.log(
@@ -233,14 +219,20 @@ async function viteBuild(gameDir: string, wasm: boolean): Promise<number> {
  */
 async function serverBundle(gameDir: string): Promise<number> {
   // The game is read through its own Vite: a headless guest or a fixture has neither.
-  if (!existsSync(`${gameDir}/src/game.ts`) || resolvePackageFile(gameDir, 'vite', 'dist/node/index.js') === undefined) {
+  if (
+    !existsSync(`${gameDir}/src/game.ts`) ||
+    resolvePackageFile(gameDir, 'vite', 'dist/node/index.js') === undefined
+  ) {
     return 0;
   }
   try {
-    if (await writeServerBundle(gameDir)) console.log(`${mark.ok}room server bundle -> ${color.cyan('dist/server')}`);
+    if (await writeServerBundle(gameDir))
+      console.log(`${mark.ok}room server bundle -> ${color.cyan('dist/server')}`);
     return 0;
   } catch (err) {
-    console.error(`${mark.fail} room server bundle: ${err instanceof Error ? err.message : String(err)}`);
+    console.error(
+      `${mark.fail} room server bundle: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return 1;
   }
 }
@@ -257,4 +249,39 @@ function reportBuildError(err: unknown): void {
     return;
   }
   console.error(`${mark.fail} ${err instanceof Error ? err.message : String(err)}`);
+}
+
+/**
+ * Shared guest preflight and compilation for build and immutable bundle.
+ *
+ * @param gameDir Absolute game directory.
+ * @param options Build destinations and release optimization.
+ * @returns Guest pipeline outputs and resolved toolchain.
+ */
+export async function buildGuestForGame(
+  gameDir: string,
+  options: Pick<
+    GuestBuildOptions,
+    'release' | 'guestDir' | 'workDir' | 'entry' | 'lazyEntry' | 'describeEntry'
+  > & {
+    /** The caller already checked this exact source (the sandbox, discounting the template's own failures). */
+    skipTypecheck?: boolean;
+  } = {},
+): Promise<GuestBuildResult> {
+  const workDir = options.workDir ?? `${gameDir}/.gameable`;
+  const toolchain = resolveToolchain(gameDir);
+  console.log(`${mark.step}jco guest-types`);
+  await generateGuestTypes(toolchain, `${workDir}/guest-types`);
+  const { skipTypecheck, ...guestOptions } = options;
+  if (!skipTypecheck && (await typecheck(gameDir)) !== 0) throw new Error('Game typecheck failed');
+  console.log(`${mark.step}componentize${options.release ? ' (release)' : ''}`);
+  return guestBuild({
+    gameDir,
+    ...guestOptions,
+    force: true,
+    skipGuestTypes: true,
+    onLog: (line) => {
+      console.log(color.gray(`    ${line}`));
+    },
+  });
 }

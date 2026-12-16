@@ -15,8 +15,8 @@ const SFX = 1;
 const MUSIC = 2;
 const VOICE = 3;
 
-/** The first voice gain node: buses are created first. */
-const FIRST_VOICE_GAIN = 4;
+/** The first voice gain node: four buses and two persistent music decks come first. */
+const FIRST_VOICE_GAIN = 6;
 
 /**
  * An engine on a fresh fake context.
@@ -44,7 +44,9 @@ describe('createAudioEngine: graph', () => {
   it('wires sfx, music and voice into master and master into the destination', () => {
     const { fake, engine } = setup();
 
-    expect(fake.gains).toHaveLength(4);
+    expect(fake.gains).toHaveLength(6);
+    expect(fake.gains[4].outputs).toEqual([fake.gains[MUSIC]]);
+    expect(fake.gains[5].outputs).toEqual([fake.gains[MUSIC]]);
     expect(fake.gains[MASTER].outputs).toEqual([fake.destination]);
     expect(fake.gains[SFX].outputs).toEqual([fake.gains[MASTER]]);
     expect(fake.gains[MUSIC].outputs).toEqual([fake.gains[MASTER]]);
@@ -105,6 +107,7 @@ describe('createAudioEngine: play and stop lifecycle', () => {
     const buffer = createFakeAudioBuffer(1);
 
     engine.play({ id: 3, buffer });
+    fake.currentTime = 0.03; // Outside the default retrigger window.
     engine.play({ id: 3, buffer });
 
     // The first voice never finished, so claiming it completed would be a lie;
@@ -246,7 +249,8 @@ describe('createAudioEngine: bus routing', () => {
     expect([panner.positionX.value, panner.positionY.value, panner.positionZ.value]).toEqual([
       3, -1, 4,
     ]);
-    expect(fake.gains[FIRST_VOICE_GAIN].outputs).toEqual([panner]);
+    expect(fake.gains[FIRST_VOICE_GAIN].outputs).toEqual([fake.biquads[0]]);
+    expect(fake.biquads[0].outputs).toEqual([panner]);
     expect(panner.outputs).toEqual([fake.gains[VOICE]]);
   });
 });
@@ -354,7 +358,7 @@ describe('createAudioEngine: voice pooling', () => {
     const buffer = createFakeAudioBuffer(0.1);
 
     engine.play({ id: 1, buffer });
-    expect(fake.gains).toHaveLength(5);
+    expect(fake.gains).toHaveLength(FIRST_VOICE_GAIN + 1);
 
     advance(0.2);
     expect(engine.ended).toEqual([1]);
@@ -363,7 +367,7 @@ describe('createAudioEngine: voice pooling', () => {
     engine.play({ id: 3, buffer });
 
     // One pooled voice plus one new one: never four gain nodes for three plays.
-    expect(fake.gains).toHaveLength(6);
+    expect(fake.gains).toHaveLength(FIRST_VOICE_GAIN + 2);
     expect(fake.sources).toHaveLength(3);
   });
 
@@ -416,5 +420,154 @@ describe('createAudioEngine: context lifecycle', () => {
 
     engine.play({ id: 2, buffer: createFakeAudioBuffer(5) });
     expect(fake.sources).toHaveLength(1);
+  });
+});
+
+describe('createAudioEngine: positioned filters', () => {
+  it.each([0, 8, 44, 80, 200])('computes distance cutoff at %s metres', (distance) => {
+    const { fake, engine } = setup();
+    engine.play({ id: 1, buffer: createFakeAudioBuffer(10), pos: [distance, 0, 0] });
+    const expected = distance <= 8 ? 22000 : distance >= 80 ? 2500 : Math.sqrt(22000 * 2500);
+    expect(fake.biquads[0].frequency.value).toBeCloseTo(expected);
+    engine.setListener([distance, 0, 0], [0, 0, 0, 1]);
+    engine.update();
+    expect(fake.biquads[0].frequency.valueAt(5)).toBeCloseTo(22000);
+  });
+
+  it('smooths only changes exceeding two percent of the last written cutoff', () => {
+    const { fake, engine } = setup();
+    engine.play({ id: 1, buffer: createFakeAudioBuffer(10), pos: [8, 0, 0] });
+    const param = fake.biquads[0].frequency;
+    const count = param.events.length;
+    engine.setListener([-0.5, 0, 0], [0, 0, 0, 1]);
+    engine.update();
+    expect(param.events).toHaveLength(count);
+    fake.currentTime = 2;
+    engine.setListener([-1, 0, 0], [0, 0, 0, 1]);
+    engine.update();
+    const cutoff = 22000 * Math.pow(2500 / 22000, 1 / 72);
+    expect(param.events.at(-1)).toEqual({
+      type: 'setTargetAtTime',
+      value: cutoff,
+      time: 2,
+      timeConstant: 0.05,
+    });
+    engine.update();
+    expect(param.events).toHaveLength(count + 1);
+  });
+
+  it('supports custom curves and disabling distance filtering without disabling occlusion', () => {
+    for (const disabled of [false, true]) {
+      const fake = createFakeAudioContext();
+      const engine = createAudioEngine({
+        context: asAudioContext(fake),
+        distanceLowpass: disabled ? false : { near: 10, far: 20, minHz: 1000 },
+      });
+      engine.play({ id: 1, buffer: createFakeAudioBuffer(10), pos: [15, 0, 0] });
+      expect(fake.biquads[0].frequency.value).toBeCloseTo(
+        disabled ? 22000 : Math.sqrt(22000 * 1000),
+      );
+      if (disabled) {
+        engine.setOcclusion(1, 0.5);
+        expect(fake.biquads[0].frequency.value).toBeCloseTo(Math.sqrt(22000 * 600));
+      }
+      engine.setOcclusion(1, 1);
+      expect(fake.biquads[0].frequency.value).toBeCloseTo(600);
+    }
+  });
+
+  it('clamps occlusion, combines its cutoff with distance, and composes volume', () => {
+    const { fake, engine } = setup();
+    engine.play({ id: 1, buffer: createFakeAudioBuffer(10), pos: [200, 0, 0], volume: 0.5 });
+    engine.setOcclusion(1, -1);
+    expect(fake.biquads[0].frequency.value).toBe(2500);
+    engine.setOcclusion(1, 0.5);
+    // Distance is still the stronger filter at half occlusion.
+    expect(fake.biquads[0].frequency.value).toBe(2500);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBeCloseTo(0.4);
+    engine.setVolume(1, 0.25);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBeCloseTo(0.2);
+    engine.setOcclusion(1, 2);
+    expect(fake.biquads[0].frequency.value).toBeCloseTo(600);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBeCloseTo(0.15);
+    engine.setOcclusion(1, 0);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBe(0.25);
+    engine.play({ id: 2, buffer: createFakeAudioBuffer(10) });
+    engine.setOcclusion(2, 1);
+    engine.setOcclusion(999, 1);
+    expect(fake.gains[FIRST_VOICE_GAIN + 1].gain.value).toBe(1);
+  });
+
+  it('ramps occlusion cutoff and gain and reuses filters without leaking settings', () => {
+    const { fake, engine } = setup();
+    const buffer = createFakeAudioBuffer(10);
+    engine.play({ id: 1, buffer, pos: [0, 0, 0] });
+    fake.currentTime = 1;
+    engine.setOcclusion(1, 1, 1000);
+    expect(fake.biquads[0].frequency.valueAt(1.5)).toBeCloseTo(11300);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.valueAt(1.5)).toBeCloseTo(0.8);
+    engine.stop(1);
+    engine.play({ id: 2, buffer, pos: [0, 0, 0] });
+    expect(fake.biquads).toHaveLength(1);
+    expect(fake.biquads[0].frequency.value).toBe(22000);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBe(1);
+    engine.stop(2);
+    engine.play({ id: 3, buffer });
+    expect(fake.biquads[0].outputs).toEqual([]);
+    engine.setOcclusion(3, 1);
+    expect(fake.gains[FIRST_VOICE_GAIN].gain.value).toBe(1);
+  });
+});
+
+describe('createAudioEngine: scheduling, pitch and fading stops', () => {
+  it('starts at an exact context time and derives the end from start and pitch', () => {
+    const { fake, engine } = setup();
+    fake.currentTime = 2;
+    engine.play({ id: 1, buffer: createFakeAudioBuffer(4), when: 10.125, pitch: 2 });
+    expect(fake.sources[0].startedAt).toBe(10.125);
+    expect(fake.sources[0].playbackRate.value).toBe(2);
+    fake.currentTime = 12.124;
+    engine.update();
+    expect(engine.ended).toEqual([]);
+    fake.currentTime = 12.125;
+    engine.update();
+    expect(engine.ended).toEqual([1]);
+    engine.play({ id: 2, buffer: createFakeAudioBuffer(4), when: 1, pitch: 0.5 });
+    expect(fake.sources[1].startedAt).toBe(12.125);
+    fake.currentTime = 20.125;
+    engine.update();
+    expect(engine.ended).toEqual([1, 2]);
+  });
+
+  it('frees the handle immediately and releases fading nodes silently after the fade', () => {
+    const { fake, engine } = setup();
+    const buffer = createFakeAudioBuffer(10);
+    engine.play({ id: 1, buffer, volume: 0.8 });
+    const oldSource = fake.sources[0];
+    const oldGain = fake.gains[FIRST_VOICE_GAIN];
+    fake.currentTime = 1;
+    engine.stop(1, 1000);
+    expect(oldSource.stoppedAt).toBe(2);
+    expect(oldGain.gain.valueAt(1.5)).toBeCloseTo(0.4);
+    engine.play({ id: 1, buffer });
+    engine.setVolume(1, 0.3);
+    expect(fake.gains).toHaveLength(FIRST_VOICE_GAIN + 2);
+    expect(oldGain.gain.valueAt(1.5)).toBeCloseTo(0.4);
+    oldSource.end();
+    fake.currentTime = 1.9;
+    engine.update();
+    expect(oldSource.outputs).toHaveLength(1);
+    fake.currentTime = 2;
+    engine.update();
+    expect(oldSource.outputs).toEqual([]);
+    expect(oldGain.outputs).toEqual([]);
+    expect(oldSource.stopCount).toBe(1);
+    expect(engine.ended).toEqual([]);
+    engine.setVolume(1, 0.2);
+    expect(fake.gains[FIRST_VOICE_GAIN + 1].gain.value).toBe(0.2);
+    engine.play({ id: 2, buffer });
+    expect(fake.gains).toHaveLength(FIRST_VOICE_GAIN + 2);
+    expect(oldGain.gain.value).toBe(1);
+    expect(oldGain.gain.valueAt(3)).toBe(1);
   });
 });

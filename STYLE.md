@@ -2,10 +2,9 @@
 
 Every surface Gameable Engine draws — the docs site, the template shells, the HUD,
 the debug overlay, the error banner — follows the **Gameable** look: the dark
-desktop UI of the `aos-gameable-cc` character creator
-(`webapp/src/studio/gameable.css`, from the September 2026 brand handoff).
-Copy from here, not from memory. When something is not covered, open
-`gameable.css` in that repository and match the nearest component.
+desktop UI of the Gameable studio, the character creator.
+Copy from here, not from memory. When something is not covered, match the
+nearest component on this page.
 
 > **For agents.** If you are styling anything in this repository, read the
 > **Tokens**, **Type** and **Rules** sections below and use the values verbatim.

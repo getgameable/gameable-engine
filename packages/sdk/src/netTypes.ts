@@ -104,6 +104,8 @@ export interface SavePlayerDataCmd {
 export interface SetPlayerEntityCmd {
   player: number;
   entity: number;
+  /** Acknowledged camera reset generation; absent for legacy host commands. */
+  spawn?: number;
 }
 
 /** Persist the room's game-wide document (JSON). Authority only. */

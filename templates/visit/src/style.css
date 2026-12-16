@@ -1,4 +1,9 @@
-/* Gameable tokens from STYLE.md; the chat panel is the hello world's (examples/wasm-hello). */
+/* Gameable tokens from STYLE.md. The page's one look ("Nothing but her"; the published page's look for every
+   character; src/page.ts): the studio's stage, the character, one round talk
+   button with a small glass keyboard button and the room button beside it, the studio's waveform under them while the
+   microphone is on, the engine's badge as a glass pill top left; nothing else drawn over the character (her spoken
+   lines are not written on the page). The spec is the mockup's stylesheet: ink #f5f4f0, mint #74ecc6 on #0e1f1a, glass
+   rgba(20,21,26,0.62) blurred 14px with a 1px rgba(255,255,255,0.12) line. */
 :root {
   --canvas: #141519;
   --s1: #1c1d22;
@@ -10,15 +15,16 @@
   --mint: #74ecc6;
   --onmint: #0e1f1a;
   --pink: #ff7ab8;
-  --glass: rgba(28, 29, 34, 0.6);
-  --float: 0 30px 80px rgba(0, 0, 0, 0.55);
+  --ink: #f5f4f0;
+  --soft: #c9ccd6;
+  --glass: rgba(20, 21, 26, 0.62);
+  --line: rgba(255, 255, 255, 0.12);
   --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --edge: 28px;
+  --edge: 16px;
   color-scheme: dark;
   font: 500 14px/1.5 var(--font);
-  color: var(--text);
-  background: var(--canvas);
+  color: var(--ink);
 }
 * {
   box-sizing: border-box;
@@ -44,22 +50,26 @@ input {
 }
 button {
   cursor: pointer;
-  color: var(--text);
+  color: var(--ink);
 }
 button:disabled {
   cursor: default;
-  color: var(--dim);
-  background: var(--s1);
 }
 :focus-visible {
   outline: 2px solid var(--pink);
   outline-offset: 3px;
 }
-/* The page behind the canvas while it starts (the white world paints its own white over it). */
+
+/* The studio's stage: the canvas is see-through (src/stage.ts, `groundStage`), so the ground src/ground.ts puts on
+   <html> (the character's canvas colour with the studio's soft fall-off, or a single colour, as the publish hands
+   it) is the world. The page has no colour of its own. */
+body,
+.backdrop {
+  background: transparent;
+}
 .backdrop {
   position: fixed;
   inset: 0;
-  background: radial-gradient(120% 90% at 50% 38%, #2a2c33 0%, #1b1c21 55%, var(--canvas) 100%);
 }
 #canvas {
   position: fixed;
@@ -68,223 +78,587 @@ button:disabled {
   height: 100%;
   display: block;
   touch-action: none;
+  transition:
+    filter 0.8s ease-out,
+    opacity 0.8s ease-out;
 }
-.gm-card {
-  background: var(--s1);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 14px 16px;
-}
-.glass {
-  background: var(--glass);
-  backdrop-filter: blur(10px);
-}
-.gm-chip,
-.gm-pill {
-  border: 1.5px solid var(--border);
-  border-radius: 999px;
-  background: var(--s2);
-  font-weight: 700;
-}
-.gm-chip {
-  font-size: 12px;
-  padding: 7px 12px;
-}
-.gm-pill {
-  font-size: 13px;
-  padding: 8px 14px;
-  white-space: nowrap;
-}
-.gm-pill:hover:not(:disabled) {
-  border-color: #3a3b44;
-}
-.gm-pill.primary:not(:disabled),
-.gm-pill[aria-pressed='true'] {
-  background: var(--mint);
-  color: var(--onmint);
-  border-color: var(--mint);
-}
-.gm-pill[data-starting='true'] {
-  border-color: var(--mint);
-}
-.gm-error {
-  margin: 0;
-  color: var(--pink);
-  font-size: 12px;
-  line-height: 1.45;
-  word-break: break-word;
-}
-
-/* Who this is, what to do, and how far the load has got. */
-.who {
-  position: fixed;
-  top: var(--edge);
-  left: var(--edge);
-  max-width: min(360px, calc(100% - 2 * var(--edge)));
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-}
-.who strong {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-.who span {
-  font-size: 13px;
-  color: var(--muted);
-}
-.loading {
-  height: 4px;
-  margin-top: 8px;
-  border-radius: 999px;
-  background: var(--s2);
-  overflow: hidden;
-}
-.loading i {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--mint);
-  transition: width 0.3s ease;
-}
-.who .gm-error {
-  margin-top: 6px;
-}
-
-/* Hangout on a touch screen: a thumb stick that presses the walking keys. */
-.stick {
-  position: fixed;
-  left: var(--edge);
-  bottom: calc(var(--edge) + var(--panel, 200px) + 12px + env(safe-area-inset-bottom, 0px));
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  background: var(--glass);
-  border: 1.5px solid var(--border);
-  backdrop-filter: blur(10px);
-  touch-action: none;
-}
-.stick i {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  border-radius: 50%;
-  background: var(--mint);
+/* His first copy, before he is ready: soft at once under the wait's thinner cloud, the ring counting on; sharp over
+   0.8 s when he is ready (src/wait/first.ts `soften`, `letGo`). */
+:root[data-soft] #canvas {
+  filter: blur(9px) saturate(0.85);
   opacity: 0.85;
-  transform: translate(var(--sx, 0px), var(--sy, 0px));
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #canvas {
+    transition: none;
+  }
 }
 
-/* Talking: the hello world's panel. */
-.conversation {
+/* In a phone's camera view (the headset module adds `xr-ar` to <html>) the page shows through to the camera. The
+   page's own picture is not drawn while the camera view runs (the view has its own): left showing, its last frame
+   would stand over the camera. */
+html.xr-ar,
+html.xr-ar body,
+html.xr-ar .backdrop {
+  background: transparent !important;
+}
+html.xr-ar #canvas {
+  opacity: 0;
+}
+/* The module's own notice ("Ready. Press ...") has no place here: the room button itself shows the state. */
+.gameable-xr-notice {
+  display: none !important;
+}
+
+/* The controls over the picture. The headset emulation's own layer sits at 999: these stay above it. */
+.page {
   position: fixed;
-  width: min(620px, calc(100% - 2 * var(--edge)));
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+  inset: 0;
+  z-index: 1200;
+  pointer-events: none;
+  font-family: var(--font);
 }
-.chat {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  box-shadow: var(--float);
+.page > * {
+  pointer-events: auto;
 }
-.chat-heading,
-.question,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.aos-badge,
+.gameable-xr-hint {
+  z-index: 1201 !important;
 }
-.chat-heading {
-  justify-content: space-between;
-  font-size: 13px;
-  color: var(--muted);
-}
-.actions {
-  flex-wrap: wrap;
-}
-.gm-input {
-  background: var(--canvas);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 9px 12px;
-  font-size: 14px;
-  min-width: 0;
-  flex: 1;
-}
-.gm-input::placeholder {
-  color: var(--dim);
-}
-.gm-input:focus {
-  border-color: #3a3b44;
-}
-.history {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-height: 22dvh;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  margin-bottom: 10px;
-}
-.history:empty {
-  display: none;
-}
-.history p {
-  margin: 0;
-  max-width: 85%;
-  background: var(--s1);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 10px 14px;
-  overflow-wrap: anywhere;
-}
-.history .player {
-  align-self: flex-end;
-  background: var(--s2);
-}
-.history strong {
-  display: block;
-  font-size: 12px;
-  color: var(--mint);
-}
-.mic-wave {
-  position: relative;
-  height: 36px;
-  color: var(--mint);
-}
-.mic-wave canvas {
-  width: 100%;
-  height: 36px;
-  display: block;
-}
-.mic-wave span {
-  position: absolute;
-  right: 0;
-  top: 8px;
-  background: var(--s1);
-  padding: 0 8px;
+/* The engine's badge as a glass pill, top left. */
+.aos-badge {
+  top: calc(16px + env(safe-area-inset-top, 0px)) !important;
+  left: 16px !important;
+  right: auto !important;
+  bottom: auto !important;
+  height: 30px;
+  padding: 0 12px 0 7px;
   border-radius: 999px;
-  font-size: 12px;
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font: 700 12px/1 var(--font);
+  letter-spacing: -0.005em;
+  box-shadow: none;
 }
-.brand {
+
+/* The dock: the bottom 160 px, the mic button in the middle, the keyboard button left of it, the room button right
+   of it. */
+.page-dock {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(160px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.page-dock > * {
+  pointer-events: auto;
+}
+
+/* A page told not to talk (`?chat=0`, src/visit.ts): none of the talk's controls is drawn. The room button stays. */
+.visit-no-chat .page-mic,
+.visit-no-chat .page-type,
+.visit-no-chat .page-ask,
+.visit-no-chat .page-wave {
+  display: none !important;
+}
+
+/* THE mic button of the site (the studio's MicButton.tsx, micButton.css), ported at this page's size: grey at rest on
+   a glass disc (the site's talk-plate variant: it sits beside a button, not in a row of bare icons), a turning mint
+   arc while the microphone is being got, mint only while it listens (a slow pulse), a ring while it hears, the
+   struck-through mic in pink when refused or missing. The words are on the button (hover, screen readers). */
+.page-mic {
+  --mic: 72px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  width: var(--mic);
+  height: var(--mic);
+  margin-left: calc(var(--mic) / -2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.12s;
+}
+.page-mic:active {
+  transform: scale(0.97);
+}
+.page-mic:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.page-mic .disc,
+.page-mic .arc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.page-mic .disc {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  transition: box-shadow 0.3s;
+}
+.page-mic .ico {
+  position: relative;
+  display: inline-flex;
+}
+.page-mic .ico svg {
+  width: 30px;
+  height: 30px;
+}
+.page-mic:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+/* Not ready yet: looks unavailable, but a press is kept (its starting look) and acted on when he is (src/page.ts). */
+.page-mic[data-unready]:not([data-look='starting']) {
+  opacity: 0.45;
+}
+/* Mint in the tap itself (`page-down`, before the finger lifts), while the microphone is being got (`starting`, the
+   arc turning round it), while it listens and while it hears; mint comes and goes at once, never faded in, so the
+   tap feels immediate. */
+.page-mic.page-down:not([data-look='on'], [data-look='hearing']),
+.page-mic[data-look='starting'],
+.page-mic[data-look='on'],
+.page-mic[data-look='hearing'] {
+  color: var(--onmint);
+}
+.page-mic.page-down:not([data-look='on'], [data-look='hearing']) .disc,
+.page-mic[data-look='starting'] .disc,
+.page-mic[data-look='on'] .disc,
+.page-mic[data-look='hearing'] .disc {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+.page-mic[data-look='on'] .disc {
+  animation: page-mic-pulse 2.2s infinite;
+}
+.page-mic[data-look='hearing'] .disc {
+  box-shadow: 0 0 0 6px rgba(116, 236, 198, 0.34);
+}
+@keyframes page-mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(116, 236, 198, 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(116, 236, 198, 0);
+  }
+}
+/* starting: the microphone is being got (the browser may be asking): an arc turns round the mint mic */
+.page-mic .arc {
+  inset: -4px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.page-mic .arc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(116, 236, 198, 0) 0 35%, var(--mint) 100%);
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 3px),
+    #000 calc(100% - 2.5px)
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+.page-mic[data-look='starting'] {
+  cursor: progress;
+}
+.page-mic[data-look='starting'] .arc {
+  opacity: 1;
+}
+.page-mic[data-look='starting'] .arc::before {
+  animation: page-mic-turn 0.9s linear infinite;
+}
+@keyframes page-mic-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* refused / failed: the struck-through mic, pink */
+.page-mic[data-look='refused'],
+.page-mic[data-look='failed'] {
+  color: var(--pink);
+}
+.page-mic[data-look='refused'] .disc,
+.page-mic[data-look='failed'] .disc {
+  background: rgba(255, 122, 184, 0.16);
+  border-color: transparent;
+  box-shadow: inset 0 0 0 2px rgba(255, 122, 184, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-mic[data-look='on'] .disc {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(116, 236, 198, 0.3);
+  }
+  .page-mic[data-look='starting'] .arc::before {
+    animation: none;
+    background: var(--mint);
+    opacity: 0.6;
+  }
+}
+
+.page-fail {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--pink);
+}
+.page-fail-alone {
   position: fixed;
-  right: var(--edge);
-  top: var(--edge);
+  z-index: 1200;
+}
+
+/* The small glass buttons beside the mic button: round, 48 px, an icon alone. */
+.page-type,
+.page-room button {
+  position: absolute;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+.page-type {
+  margin-left: -106px;
+}
+.page-type svg {
+  width: 22px;
+  height: 22px;
+}
+.page-type:disabled {
+  opacity: 0.45;
+}
+/* The keyboard button mint in the tap itself and while its field is open. */
+.page-type.page-down,
+.page-type.page-on {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--onmint);
+}
+
+/* Typing: the studio's phone chat field (its canvas bar in Chat, v6/parts/chatbar/chatbar.css: the light glass pill,
+   "Say something to <name>…", Send) over the dock, 8 from the sides on a phone and 520 wide on a desk; the phone's own
+   keyboard comes up and raises it (`--keyboard-inset`, src/ui.ts). */
+.page-ask {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(176px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 7px 9px;
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--muted);
-  text-decoration: none;
+  border-radius: 999px;
+  background: rgba(240, 243, 243, 0.88);
+  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 34px -12px rgba(10, 12, 20, 0.35);
+  color-scheme: light;
+  -webkit-tap-highlight-color: transparent;
 }
+/* The keyboard up (the native keyboard overlaps the screen): it lies over the
+   foot of the screen, the dock under it, and the field alone stands just above the keys; nothing else moves. */
+:root[data-keyboard] .page-ask {
+  bottom: calc(8px + var(--keyboard-inset, 0px));
+}
+.page-ask-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0 0 0 6px;
+  padding: 4px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  font: 500 14px var(--font);
+  color: #17181c;
+}
+.page-ask-text::placeholder {
+  color: #6b7080;
+}
+.page-ask-text:focus-visible,
+.page-ask-send:focus-visible {
+  outline: none;
+}
+.page-ask-send {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #17181c;
+  color: #fff;
+}
+.page-ask-send:disabled {
+  background: #8a8f99;
+  opacity: 0.45;
+}
+@media (min-width: 761px) {
+  .page-ask {
+    left: 50%;
+    right: auto;
+    width: min(520px, calc(100vw - 16px));
+    transform: translateX(-50%);
+  }
+  .page-ask-send {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* The open microphone's waveform, under the dock while it is on (never above it): the studio's own drawing (its chat
+   bar's: green bars while it listens, blue while it hears the person), in a glass pill of the dock's own. */
+.page-wave {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: 220px;
+  height: 34px;
+  margin-left: -110px;
+  padding: 4px 14px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  pointer-events: none;
+}
+
+/* THE SOUND ON THE MICROPHONE BUTTON, in a short picture (a card on another site: the talk buttons take no room of
+   their own). The canvas
+   inside the button (src/micWave.ts) is drawn only there; a page 600 px tall or more keeps its strip. */
+.page-mic-wave {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  pointer-events: none;
+  display: none;
+}
+@media (max-height: 599px) {
+  /* The dock keeps about the share of the picture it has on a phone held upright (EB-5): the same buttons, smaller
+     and lower. */
+  .page-dock {
+    height: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  .page-mic {
+    --mic: 52px;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  }
+  .page-mic .ico svg {
+    width: 23px;
+    height: 23px;
+  }
+  .page-type,
+  .page-room button {
+    width: 44px;
+    height: 44px;
+    bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+  .page-type {
+    margin-left: -84px;
+  }
+  .page-type svg {
+    width: 20px;
+    height: 20px;
+  }
+  .page-room button[data-page='room'] {
+    margin-left: 40px !important;
+    background-size: 19px 19px !important;
+  }
+  /* No strip: the button itself shows the sound. */
+  .page-wave {
+    display: none !important;
+  }
+  .page-mic-wave {
+    display: block;
+  }
+  /* The glyph steps back while there is sound to show, so the bars read; at rest it is the button's whole face. */
+  .page-mic[data-look='on'] .ico,
+  .page-mic[data-look='hearing'] .ico {
+    opacity: 0.5;
+    transition: opacity 0.2s;
+  }
+  /* While she speaks the face turns: dark, her level in mint on it. The mint round it (the edge, the slow pulse)
+     still says the microphone is on; with the microphone off (a typed line) there is none. */
+  .page-mic[data-voice='her'] {
+    color: var(--mint);
+  }
+  .page-mic[data-voice='her'] .disc {
+    background: var(--onmint);
+  }
+  .page-mic[data-voice='her'] .ico {
+    opacity: 0.4;
+  }
+}
+.page-wave canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The headset module's buttons in the dock, shaped by what they say (src/page.ts `tagButtons` sets `data-page`).
+   Their own words and inline styles are overridden: an icon alone, never words. */
+.page-room .gameable-xr-buttons {
+  display: contents !important;
+}
+.page-room button {
+  position: absolute !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 999px !important;
+  background: var(--glass) !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+/* The room view (or Enter VR): the cube, right of the talk button. */
+.page-room button[data-page='room'] {
+  margin-left: 58px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f4f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='M12 12L4 7.5'/%3E%3C/svg%3E") !important;
+  background-size: 21px 21px !important;
+}
+/* The room button and Leave mint in the tap itself (`page-down`), the icon dark on it. */
+.page-room button[data-page='room'].page-down,
+.page-room button[data-page='leave'].page-down {
+  background-color: var(--mint) !important;
+  border-color: var(--mint) !important;
+}
+.page-room button[data-page='room'].page-down {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e1f1a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='M12 12L4 7.5'/%3E%3C/svg%3E") !important;
+}
+.page-room button[data-page='leave'].page-down {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e1f1a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='M16 17l5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E") !important;
+}
+/* Ready (the page reloaded into the lighter path on the press, `xr-ready` on <html>): the same button, mint, the
+   cube dark on it, breathing; still an icon alone (its words stay at size 0; a font size set here puts "View in
+   your room" and "Ready" on the button on a phone). */
+html.xr-ready .page-room button[data-page='room'] {
+  background-color: var(--mint) !important;
+  border-color: var(--mint) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230e1f1a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l8 4.5v9L12 21l-8-4.5v-9z'/%3E%3Cpath d='M12 12l8-4.5'/%3E%3Cpath d='M12 12v9'/%3E%3Cpath d='M12 12L4 7.5'/%3E%3C/svg%3E") !important;
+  animation: page-breathe 1.4s ease-in-out infinite;
+}
+/* Inside a view the module hides the room button and shows Leave: Leave takes the room button's own place and
+   look, with an exit icon in place of the room icon; the
+   three buttons keep their row and places in every state, and the one way out is this button. */
+.page-room button[data-page='leave'] {
+  margin-left: 58px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5f4f0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4'/%3E%3Cpath d='M16 17l5-5-5-5'/%3E%3Cpath d='M21 12H9'/%3E%3C/svg%3E") !important;
+  background-size: 21px 21px !important;
+}
+/* Place here, Menu and the rest have no place on this page: a tap on the floor places and walks. */
+.page-room button[data-page='place'],
+.page-room button[data-page='menu'],
+.page-room button[data-page='other'] {
+  display: none !important;
+}
+
+/* The chip of a room view ("Tap the floor and she walks there") and the module's own floor hint, in the same dress:
+   low, above the buttons, where it covers nothing of her face; wrapped inside the screen on a narrow phone (on an
+   iPhone a single line ran off the screen and across her). */
+.page-chip,
+.gameable-xr-hint {
+  position: absolute;
+  left: 50% !important;
+  top: auto !important;
+  bottom: calc(184px + env(safe-area-inset-bottom, 0px)) !important;
+  transform: translateX(-50%);
+  width: max-content !important;
+  max-width: calc(100vw - 32px) !important;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 34px;
+  padding: 8px 16px !important;
+  margin: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  text-align: center;
+  white-space: normal;
+  border-radius: 18px !important;
+  border: 1px solid var(--line);
+  background: var(--glass) !important;
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  color: var(--ink) !important;
+  font: 600 13px/1.3 var(--font) !important;
+}
+.gameable-xr-hint {
+  position: fixed;
+}
+
+/* After the room button's reload: one clear prompt over the whole page; a tap anywhere opens the view (a browser
+   needs a fresh tap for the camera or a headset session). */
+.page-enter {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  border: 0;
+  margin: 0;
+  padding: 0 28px;
+  background: rgba(10, 11, 14, 0.55);
+  color: var(--ink);
+  font: 700 22px/1.3 var(--font);
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.page-enter small {
+  display: block;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mint);
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -292,54 +666,225 @@ button:disabled {
   overflow: hidden;
   clip-path: inset(50%);
 }
-@media (max-width: 760px) {
-  :root {
-    --edge: 14px;
-  }
-  .who {
-    padding: 10px 14px;
-    max-width: calc(100% - 2 * var(--edge) - 44px);
-  }
-  .who strong {
-    font-size: 17px;
-  }
-  /* On a phone the brand is the mark alone. */
-  .brand {
-    font-size: 0;
-    gap: 0;
-    padding: 9px;
-  }
-  .conversation {
-    width: calc(100% - 2 * var(--edge));
-  }
-  .chat {
-    padding: 12px;
-    gap: 8px;
-  }
-  .gm-input {
-    font-size: 16px;
-  }
-  .gm-pill {
-    padding: 8px 12px;
-  }
-  .history {
-    max-height: 18dvh;
-  }
-  :root[data-keyboard] .history {
-    max-height: 14dvh;
-  }
-  :root[data-keyboard] .chat-heading {
-    display: none;
+
+/* A wide screen: the dock keeps a phone's width in the middle. */
+@media (min-width: 560px) {
+  .page-dock,
+  .page-chip {
+    left: 50%;
+    right: auto;
+    width: 480px;
+    margin-left: -240px;
   }
 }
 
-/* The white world (no place): the page is white under the canvas too, so nothing dark flashes at its edges, and
-   the cards are near-solid (their see-through dark reads as grey on white, and their quiet words were lost). */
-html.white-world,
-html.white-world .backdrop {
-  background: #ffffff;
+/* On a light ground the loading line's words are dark, as the studio draws words over its light stage
+   (viewer/ground.ts `toneOf`); the buttons keep their glass. In a phone's camera view the camera is behind them: the
+   light words stay. */
+html[data-ground='light']:not(.xr-ar) {
+  color-scheme: light;
 }
-html.white-world {
-  --glass: rgba(28, 29, 34, 0.92);
-  --float: 0 18px 50px rgba(0, 0, 0, 0.18);
+/* THE OWNER'S LOOK on another site (src/look.ts: the studio's Embed templates). A page whose address names none of
+   these keeps today's look exactly: the words below only apply under `html[data-...]` values other than today's. */
+:root {
+  --mic-w: 72px;
+  --mic-h: 72px;
+  --mic-x: 50%;
+}
+:root[data-mic='pill'] {
+  --mic-w: 136px;
+  --mic-h: 58px;
+}
+:root[data-mic='bar'] {
+  --mic-w: min(300px, calc(100vw - 150px));
+  --mic-h: 58px;
+}
+:root[data-mic-at='left'] {
+  --mic-x: calc(90px + var(--mic-w) / 2);
+}
+:root[data-mic-at='right'] {
+  --mic-x: calc(100vw - 20px - var(--mic-w) / 2);
+}
+:root[data-mic] .page-mic {
+  left: var(--mic-x);
+  width: var(--mic-w);
+  height: var(--mic-h);
+  margin-left: calc(var(--mic-w) / -2);
+  bottom: calc(72px + (72px - var(--mic-h)) / 2 + env(safe-area-inset-bottom, 0px));
+}
+:root[data-mic] .page-type {
+  left: var(--mic-x);
+  margin-left: calc(var(--mic-w) / -2 - 70px);
+}
+/* beside the wide bar the keyboard button stands closer (the bar's words need the room on a phone) */
+:root[data-mic='bar'] .page-type {
+  margin-left: calc(var(--mic-w) / -2 - 60px);
+}
+:root[data-mic] .page-room button[data-page] {
+  left: var(--mic-x) !important;
+  margin-left: calc(var(--mic-w) / 2 + 22px) !important;
+}
+/* at the right edge the room button (a headset's) stands left of the keyboard button instead */
+:root[data-mic-at='right'] .page-room button[data-page] {
+  margin-left: calc(var(--mic-w) / -2 - 128px) !important;
+}
+:root[data-mic] .page-wave {
+  left: var(--mic-x);
+}
+.page-mic .words {
+  display: none;
+}
+:root[data-mic='pill'] .page-mic,
+:root[data-mic='bar'] .page-mic {
+  gap: 9px;
+  padding: 0 22px;
+}
+:root[data-mic='bar'] .page-mic {
+  gap: 8px;
+  padding: 0 14px;
+}
+:root[data-mic='bar'] .page-mic .words {
+  font-size: 15px;
+}
+:root[data-mic='pill'] .page-mic .disc,
+:root[data-mic='pill'] .page-mic .arc,
+:root[data-mic='bar'] .page-mic .disc,
+:root[data-mic='bar'] .page-mic .arc {
+  border-radius: 999px;
+}
+:root[data-mic='pill'] .page-mic .ico svg,
+:root[data-mic='bar'] .page-mic .ico svg {
+  width: 24px;
+  height: 24px;
+}
+:root[data-mic='pill'] .page-mic .words,
+:root[data-mic='bar'] .page-mic .words {
+  display: inline;
+  position: relative;
+  font: 700 16px/1 var(--font);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* the talk button's colour at rest (listening it is mint, as today; glass is today's) */
+:root[data-mic-tone='mint'] .page-mic[data-look='off'] {
+  color: var(--onmint);
+}
+:root[data-mic-tone='mint'] .page-mic[data-look='off'] .disc {
+  background: var(--mint);
+  border-color: var(--mint);
+}
+:root[data-mic-tone='white'] .page-mic[data-look='off'] {
+  color: #17181c;
+}
+:root[data-mic-tone='white'] .page-mic[data-look='off'] .disc {
+  background: #fff;
+  border-color: #fff;
+  box-shadow: 0 6px 22px -8px rgba(0, 0, 0, 0.45);
+}
+:root[data-mic-tone='dark'] .page-mic[data-look='off'] {
+  color: #f5f4f0;
+}
+:root[data-mic-tone='dark'] .page-mic[data-look='off'] .disc {
+  background: #111216;
+  border-color: #111216;
+}
+
+/* the name, and a line under it: under the badge, or over the dock (with a shade so white words read on any place) */
+.page-name {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  pointer-events: none !important;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #fff;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.55);
+}
+.page-name b {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.page-name span {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 0.92;
+}
+.page-name span[hidden] {
+  display: none;
+}
+:root[data-name-at='top'] .page-name {
+  top: calc(60px + env(safe-area-inset-top, 0px));
+}
+:root[data-name-at='bottom'] .page-name {
+  bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+  align-items: center;
+  text-align: center;
+}
+:root[data-font='serif'] .page-name {
+  font-family: Georgia, 'Times New Roman', serif;
+}
+:root[data-font='serif'] .page-name b {
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root[data-font='round'] .page-name {
+  font-family: ui-rounded, 'Arial Rounded MT Bold', 'Nunito', var(--font);
+}
+:root[data-ink='dark'] .page-name {
+  color: #17181c;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.6);
+}
+:root[data-name-at='bottom'][data-ink='light'] .page::before,
+:root[data-name-at='top'][data-ink='light'] .page::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 42%;
+  pointer-events: none;
+}
+:root[data-name-at='bottom'][data-ink='light'] .page::before {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(8, 9, 12, 0.6), rgba(8, 9, 12, 0));
+}
+:root[data-name-at='top'][data-ink='light'] .page::before {
+  top: 0;
+  height: 30%;
+  background: linear-gradient(to bottom, rgba(8, 9, 12, 0.5), rgba(8, 9, 12, 0));
+}
+
+/* A PAGE IN A FRAME ON ANOTHER SITE (a card: the studio's Embed templates; in a square or a card the talk button
+   belongs at the foot, not high in the frame): the talk button and the buttons beside it
+   stand at the foot of the card, and what stands above them (the typed line, the name at the bottom, the hints) comes
+   down with them. A page in a tab of its own keeps its own room under the button. */
+:root[data-framed] {
+  --lift: 56px;
+}
+:root[data-framed] .page-mic,
+:root[data-framed][data-mic] .page-mic {
+  bottom: calc(16px + (72px - var(--mic-h, 72px)) / 2 + env(safe-area-inset-bottom, 0px));
+}
+:root[data-framed] .page-type,
+:root[data-framed] .page-room button {
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+}
+:root[data-framed] .page-ask {
+  bottom: calc(176px - var(--lift) + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+}
+:root[data-framed][data-name-at='bottom'] .page-name {
+  bottom: calc(158px - var(--lift) + env(safe-area-inset-bottom, 0px));
+}
+:root[data-framed] .page-chip,
+:root[data-framed] .gameable-xr-hint {
+  bottom: calc(184px - var(--lift) + env(safe-area-inset-bottom, 0px)) !important;
+}
+/* the open microphone's waveform: over the button, as the foot is the button's */
+:root[data-framed] .page-wave {
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }

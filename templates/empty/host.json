@@ -1,0 +1,18 @@
+{
+  "owned": [
+    "src/hostAssets.ts",
+    "src/instance.ts",
+    "src/main.ts",
+    "src/online.ts",
+    "src/persistStart.ts",
+    "src/physicsOptions.ts",
+    "src/session.ts",
+    "src/solo.ts",
+    "src/starterFloor.ts",
+    "src/startHereMessage.ts",
+    "src/testHooks.ts",
+    "src/worldSelection.ts",
+    "src/xr.ts"
+  ],
+  "retired": []
+}

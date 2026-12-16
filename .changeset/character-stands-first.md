@@ -1,0 +1,7 @@
+---
+'@gameable/character': minor
+'@gameable/gameable-character': minor
+'gameable': minor
+---
+
+A character stands first. `loadGameableCharacter` draws it as soon as what a standing, idling figure needs is in: its points, bindings, skeleton and own clips, and of its head everything but the expression table, asked by byte range. The expression table, the face's UV binding, the shared clip pack and, when no shadow is asked for at load, the body's shadow mesh come after the first frame, off the page's thread or in slices. The face is put into the character where it stands, with no second copy on the GPU. On a 1.1 million-point character this halves the bytes needed before it stands and the time from its files to its first frame, and keeps every step under about a quarter of a second of the page's thread. New: `character.faceReady` resolves when the face can move (expressions are held at rest until then, so start a spoken line after it); `character.clipsReady` resolves when the shared clips are in `clips` (one played before then plays when it is in). A host that does not answer a byte range exactly gets the whole file, as before. So does a character whose mouth is built from the table (its closed mouth's points, or the mouth's inside when it is asked for). A package with a DEC1 decoder loads its UV binding before the first frame so the host can start the decoder when the character is returned.

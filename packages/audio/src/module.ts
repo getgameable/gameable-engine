@@ -6,28 +6,39 @@ import type { EngineModule, HostContext } from '@gameable/core';
 
 import type { AudioEngine, AudioEngineOptions } from './engine';
 import { createAudioEngine } from './engine';
+import { createAudioUnlock, type AudioUnlock, type AudioUnlockOptions } from './unlock';
 
 /**
  * The asset registry, as the engine context hands it over.
  *
- * Audio reads exactly one method off it — `get` — and `get` returns `unknown`,
- * so {@link audio} checks the bytes at the call site.
+ * Audio validates manifest entries and loads encoded bytes through the registry;
+ * {@link audio} checks the loaded value before decoding it.
  */
 type EngineAssets = HostContext['assets'];
 
 /** Options for {@link audio}. */
 export interface AudioModuleOptions extends AudioEngineOptions {
   /**
-   * Where the one-time unlock listener is installed. Defaults to the global
+   * Where the unlock listeners are installed. Defaults to the global
    * object; pass the canvas to scope it, or a stub in tests.
    */
   unlockTarget?: EventTarget;
+  /**
+   * The phone unlock's settings (`unlock.ts`): play as media under the silent
+   * switch, the silent loop for older phones, a change listener. Defaults on.
+   */
+  unlock?: Omit<AudioUnlockOptions, 'target'>;
   /** Position in the module order. Lower runs first. Defaults to 30. */
   order?: number;
 }
 
 /** The `'audio'` module. Its service is the {@link AudioEngine} it owns. */
 export interface AudioModule extends EngineModule {
+  /**
+   * The phone unlock, once `init` has armed it: `unlock()` from a gesture
+   * handler of your own, `running` for whether sound can play now.
+   */
+  readonly unlock: AudioUnlock | null;
   /**
    * The audio engine this module owns, or `null` before `init` and after
    * `dispose`.
@@ -62,8 +73,8 @@ export interface AudioModule extends EngineModule {
    *
    * This is the bridge from a `play-sound` command — which carries an asset
    * handle, never a URL — to the `AudioBuffer` {@link AudioEngine.play} wants.
-   * The asset must already be loaded; `type: 'audio'` entries load as an
-   * `ArrayBuffer`.
+   * Declared `type: 'audio'` entries load on demand as an `ArrayBuffer`
+   * before decoding. Concurrent requests share one load and decode.
    *
    * @param idOrHandle Manifest asset id, or the handle the guest minted for it.
    * @returns The decoded buffer; rejects when the asset is missing or not audio.
@@ -129,8 +140,10 @@ function cacheKey(assets: EngineAssets | undefined, idOrHandle: string | number)
  * {@link AudioModule.service} is `null` and no `AudioContext` exists.
  *
  * Browsers keep an `AudioContext` suspended until the page sees a user
- * gesture, so `init` installs a single `pointerdown` + `keydown` listener that
- * calls `resume()` once and then removes itself.
+ * gesture, so `init` arms the phone unlock (`unlock.ts`): the first touch,
+ * key or click opens the output, with the session type and the silent loop a
+ * phone needs, and a context suspended again (a call, the lock screen) is
+ * opened again by the next touch.
  *
  * @param options Engine options, plus the unlock target and module order.
  * @returns The module, ready to register.
@@ -156,17 +169,16 @@ export function audio(options: AudioModuleOptions = {}): AudioModule {
 
   let engine: AudioEngine | null = null;
   let assets: EngineAssets | undefined;
-  let target: EventTarget | undefined;
-  let unlock: (() => void) | undefined;
+  let unlock: AudioUnlock | null = null;
   /** Buffers whose decode has already settled, by normalised asset id. */
   const settled = new Map<string, AudioBuffer>();
+  /** In-flight loads and decodes, shared by ids and handles. */
+  const pending = new Map<string, Promise<AudioBuffer>>();
 
-  /** Drop the unlock listener, whether or not it has fired. */
+  /** Drop the unlock, listeners and silent loop alike. */
   function removeUnlock(): void {
-    if (!target || !unlock) return;
-    target.removeEventListener('pointerdown', unlock);
-    target.removeEventListener('keydown', unlock);
-    unlock = undefined;
+    unlock?.dispose();
+    unlock = null;
   }
 
   return {
@@ -177,20 +189,27 @@ export function audio(options: AudioModuleOptions = {}): AudioModule {
       return engine;
     },
 
+    get unlock(): AudioUnlock | null {
+      return unlock;
+    },
+
     init(ctx: HostContext): AudioEngine {
       // First touch of the page's audio hardware: nothing before this line has
       // constructed an `AudioContext`.
       const live = engine ?? createAudioEngine(options);
       engine = live;
       assets = ctx.assets;
-      target = resolveUnlockTarget(options.unlockTarget);
+      const target = resolveUnlockTarget(options.unlockTarget);
       if (target) {
-        unlock = (): void => {
-          removeUnlock();
-          void live.resume();
-        };
-        target.addEventListener('pointerdown', unlock);
-        target.addEventListener('keydown', unlock);
+        removeUnlock();
+        unlock = createAudioUnlock(live.context, {
+          ...options.unlock,
+          target,
+          onGesture: () => {
+            live.music.prime();
+            options.unlock?.onGesture?.();
+          },
+        });
       }
       return live;
     },
@@ -204,23 +223,41 @@ export function audio(options: AudioModuleOptions = {}): AudioModule {
       if (!live || !assets) {
         return Promise.reject(new Error('audio: decodeAsset called before init'));
       }
-      const data: unknown = assets.get(idOrHandle);
-      if (!(data instanceof ArrayBuffer)) {
+      const entry = assets.entry(idOrHandle);
+      if (entry === undefined) {
         return Promise.reject(
-          new Error(
-            `audio: asset ${String(idOrHandle)} is not a loaded audio buffer; load it before playing it`,
-          ),
+          new Error(`audio: unknown asset ${String(idOrHandle)}; add it to assets.json`),
         );
       }
+      if (entry.type !== 'audio') {
+        return Promise.reject(new Error(`audio: asset ${entry.id} is not type 'audio'`));
+      }
       const key = cacheKey(assets, idOrHandle);
-      const pending = live.decode(key, data);
-      // Remember the settled buffer so `decodedAsset` can answer synchronously
-      // on every repeat of this sound.
-      void pending.then(
-        (buffer) => settled.set(key, buffer),
-        () => undefined,
+      const running = pending.get(key);
+      if (running !== undefined) return running;
+
+      const decode = (data: unknown): Promise<AudioBuffer> => {
+        if (!(data instanceof ArrayBuffer)) {
+          return Promise.reject(new Error(`audio: asset ${entry.id} is not an audio buffer`));
+        }
+        return live.decode(key, data);
+      };
+      const data: unknown = assets.get(idOrHandle);
+      const result = data === undefined ? assets.load(idOrHandle).then(decode) : decode(data);
+      pending.set(key, result);
+      // Remember the settled buffer so repeats can play synchronously. A
+      // failed load or decode is evicted so a later play can retry.
+      void result.then(
+        (buffer) => {
+          if (pending.get(key) !== result) return;
+          pending.delete(key);
+          settled.set(key, buffer);
+        },
+        () => {
+          if (pending.get(key) === result) pending.delete(key);
+        },
       );
-      return pending;
+      return result;
     },
 
     decodedAsset(idOrHandle: string | number): AudioBuffer | undefined {
@@ -230,9 +267,9 @@ export function audio(options: AudioModuleOptions = {}): AudioModule {
 
     dispose(): void {
       removeUnlock();
-      target = undefined;
       assets = undefined;
       settled.clear();
+      pending.clear();
       // `dispose` before `init` is a no-op: there is nothing to tear down, and
       // building a context here to close it would be absurd.
       engine?.dispose();

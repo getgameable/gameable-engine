@@ -1,5 +1,5 @@
 /**
- * The third-person spring-arm camera rig.
+ * The third-person camera-arm camera rig.
  *
  * The camera sits on a sphere around a pivot above the target and looks back at
  * it. When something is in the way, the arm shortens: `collisionProbe` is asked

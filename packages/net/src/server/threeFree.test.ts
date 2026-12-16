@@ -13,7 +13,8 @@ describe('the server entry of the net package', () => {
     expect(typeof server.createRoom).toBe('function');
     expect(typeof server.createEngineRoomGame).toBe('function');
     expect(threeLoads.count).toBe(0);
-  });
+    // (the import graph takes a second or two alone, over five under the whole suites' parallel load)
+  }, 20_000);
 
   it('counts a three.js load when one happens (positive control for the zero above)', async () => {
     vi.resetModules();

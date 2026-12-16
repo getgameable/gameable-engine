@@ -5,7 +5,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { AUTHORITY_SENDER, PROTOCOL_VERSION } from '../../protocol/constants.js';
-import { AckingGame, AdmittingGame, blankInput, flush, inputFrame, roomSetup as setup } from './roomTesting.js';
+import {
+  AckingGame,
+  AdmittingGame,
+  blankInput,
+  flush,
+  inputFrame,
+  roomSetup as setup,
+} from './roomTesting.js';
 
 const hello = (name: string): string =>
   JSON.stringify({ t: 'hello', v: PROTOCOL_VERSION, room: 'ABCD', name });
@@ -19,7 +26,7 @@ describe('Room: the first joiner is player 0 (I4)', () => {
     expect(game.calls).toContain('join 0 A null');
   });
 
-  it("names the authority as the sender of its messages, not player 0", () => {
+  it('names the authority as the sender of its messages, not player 0', () => {
     const { room, game, ports } = setup();
     room.handle('a', hello('A'));
     game.messages = [{ name: 'pong', payload: '1' }];
@@ -43,7 +50,7 @@ describe('Room: close and crash', () => {
     expect(ports.texts('a')).toHaveLength(1);
   });
 
-  it("a game that ends itself closes the room with its reason, and the players are told", () => {
+  it('a game that ends itself closes the room with its reason, and the players are told', () => {
     const { room, game, ports } = setup();
     room.handle('a', hello('A'));
     ports.advance(1000 / 60);
@@ -56,7 +63,7 @@ describe('Room: close and crash', () => {
 });
 
 describe('Room: the ack names applied input only (M2)', () => {
-  it("acks what the game says a step applied, not what was handed over", () => {
+  it('acks what the game says a step applied, not what was handed over', () => {
     const game = new AckingGame();
     game.applied = 3;
     const { room, ports } = setup({ game });

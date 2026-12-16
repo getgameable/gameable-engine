@@ -1,16 +1,15 @@
-// Ported from aos-threejs-poc/packages/avataros-character-runtime/src/evalBody.js @ cdd63b10
 /**
  * evalCore — the node dispatcher shared by `evalBody` and `sm`.
  *
- * The POC had `evalBody.js` and `sm.js` importing each other: `evalBody`
+ * `evalBody.js` and `sm.js` used to import each other: `evalBody`
  * needed `createSMHandler`, `sm` needed `evaluateSubgraph`. That cycle worked
  * because both uses were call-time, but it is fragile under a bundler and hard
  * to read. The dispatcher lives here instead, so `evalBody -> evalCore` and
  * `sm -> evalCore` are both one-way. The handler-injection pattern is kept
- * exactly as the POC had it, because that is what lets the state-machine node
+ * as it always was, because that is what lets the state-machine node
  * type be resolved without `evalCore` knowing about state machines.
  *
- * Contract preserved from the POC:
+ * Unchanged contract:
  *
  *  - `rt.valueCache` is per frame; the caller clears it;
  *  - `rt.rand` falls back to `() => 0.5`, a deterministic stand-in, so tests are
@@ -341,7 +340,7 @@ export function evaluateNode(
       const clipName = strField(node.data, 'clipName');
       if (clipName !== null) {
         acc.weights.set(clipName, (acc.weights.get(clipName) ?? 0) + masterWeight);
-        // First-writer-wins per clip, matching the POC's GraphEvaluator: two
+        // First-writer-wins per clip, as it always has been: two
         // branches of a blend can name the same clip, and the first one to
         // claim it owns its loop and speed.
         if (!acc.loop.has(clipName)) acc.loop.set(clipName, node.data?.loop === true);
@@ -401,8 +400,8 @@ export function evaluateNode(
     }
 
     // getVariable and random are value nodes. In practice they are only reached
-    // through evaluateValue, but a graph may wire one into a pose input; the
-    // POC fell through silently there and so do we.
+    // through evaluateValue, but a graph may wire one into a pose input, and
+    // there it falls through silently, as it always has.
     case 'getVariable':
     case 'random':
       return;

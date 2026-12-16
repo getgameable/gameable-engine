@@ -2,7 +2,7 @@
  * A room over the real engine game: hello, ticks, and what one client is sent.
  *
  * Heap, measured as a one-off with `npx vitest run <file> --execArgv=--expose-gc`
- * on 2026-10-02, two seated players sending input every tick, rows at 20 Hz:
+ * with two seated players sending input every tick, rows at 20 Hz:
  * 10,000 room ticks grew the retained heap by 450,816 and 406,632 bytes (two
  * runs). Four blocks of 10,000 measured 460,336 / 466,560 / 471,440 / 473,304
  * bytes after each: the first block's growth is warm-up (JIT, pools filling),
@@ -46,7 +46,12 @@ const sink: RowSink = {
 
 describe('Room over EngineRoomGame', () => {
   it('welcomes two players and streams them commands, rows and pongs', async () => {
-    const game = await createEngineRoomGame({ definition: await loadTinyGame(), manifest: MANIFEST, maxPlayers: 4, seed: 7 });
+    const game = await createEngineRoomGame({
+      definition: await loadTinyGame(),
+      manifest: MANIFEST,
+      maxPlayers: 4,
+      seed: 7,
+    });
     const ports = new FakePorts();
     const room = createRoom({ code: 'ABCD', game, ports, maxPlayers: 4, sendHz: 20 });
     room.handle('a', hello('Ana'));
@@ -82,7 +87,12 @@ describe('Room over EngineRoomGame', () => {
   }, 60_000);
 
   it('a steady room of two walking players keeps the retained heap flat', async () => {
-    const game = await createEngineRoomGame({ definition: await loadTinyGame(), manifest: MANIFEST, maxPlayers: 4, seed: 7 });
+    const game = await createEngineRoomGame({
+      definition: await loadTinyGame(),
+      manifest: MANIFEST,
+      maxPlayers: 4,
+      seed: 7,
+    });
     const ports = new FakePorts();
     const room = createRoom({ code: 'ABCD', game, ports, maxPlayers: 4, sendHz: 20 });
     room.handle('a', hello('Ana'));

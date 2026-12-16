@@ -12,8 +12,10 @@ import { RoomBrowser } from './RoomBrowser.js';
 import type { RoomListLoader } from './roomList.js';
 import { probeRooms } from './probeRooms.js';
 import { friendsHref, rememberRoom, roomHref, type PageHistory } from './roomHref.js';
-import type { RoomMode } from './roomMode.js';
-import { roomsEndpoint } from './roomsEndpoint.js';
+import { roomMode, type RoomMode } from './roomMode.js';
+import { parentOrigin } from './parentCharacters.js';
+import { ParentRooms } from './parentRooms.js';
+import { parentRoomSession, roomsEndpoint } from './roomsEndpoint.js';
 import { netStatusText } from './statusText.js';
 
 /**
@@ -65,6 +67,8 @@ export interface PageRoomBadgeOptions {
   readonly copy?: (text: string) => Promise<void>;
   /** Go to an address. Default `location.assign`. */
   readonly navigate?: (href: string) => void;
+  /** Set false to keep only the code, status and Copy link; the page supplies its own menu. */
+  readonly actions?: boolean;
   /**
    * Is there a room server? Asked once on a solo page, which offers "Play
    * with friends" only on yes. Default `probeRooms(roomsEndpoint(location.href))`:
@@ -96,6 +100,7 @@ export class PageRoom {
   /** How many times the badge was redrawn. */
   renders = 0;
   readonly #net: PageRoomNet;
+  readonly #parent: ParentRooms | null;
   readonly #mode: RoomMode;
   readonly #page: PageHistory;
   readonly #badge: RoomBadge;
@@ -109,21 +114,27 @@ export class PageRoom {
   /** @param options See {@link PageRoomBadgeOptions}. */
   constructor(options: PageRoomBadgeOptions) {
     this.#net = options.net;
-    this.#mode = options.mode;
+    const session = parentRoomSession((options.page ?? window).location.href);
+    const origin = session ? parentOrigin() : null;
+    this.#parent = origin ? new ParentRooms(origin) : null;
+    this.#mode = options.mode.kind === 'solo' && session?.room ? roomMode('') : options.mode;
     this.#page = options.page ?? window;
     const copy = options.copy ?? ((text: string) => navigator.clipboard.writeText(text));
     const navigate =
       options.navigate ??
       ((href: string) => {
-        window.location.assign(href);
+        if (this.#parent) {
+          const code = new URL(href).searchParams.get('room');
+          if (code) this.#parent.join(code);
+        } else window.location.assign(href);
       });
     const doc = options.document ?? document;
-    const browse = options.browse;
+    const browse = options.actions === false ? undefined : options.browse;
     this.#browser =
       browse === undefined
         ? null
         : new RoomBrowser(doc, {
-            game: browse.game,
+            game: parentRoomSession(this.#page.location.href)?.game ?? browse.game,
             list: browse.list,
             endpoint: () => roomsEndpoint(this.#page.location.href),
             href: () => this.#page.location.href,
@@ -139,13 +150,15 @@ export class PageRoom {
           };
     this.#badge = new RoomBadge(
       doc,
-      options.mode.kind === 'solo'
-        ? {
-            playWithFriends: () => {
-              navigate(friendsHref(this.#page.location.href));
-            },
-            ...toggle,
-          }
+      this.#mode.kind === 'solo'
+        ? options.actions === false
+          ? {}
+          : {
+              playWithFriends: () => {
+                navigate(friendsHref(this.#page.location.href));
+              },
+              ...toggle,
+            }
         : {
             copyLink: () => {
               this.#copyLink(copy);
@@ -158,7 +171,7 @@ export class PageRoom {
       options.net.onChange?.(() => {
         this.frame();
       }) ?? (() => undefined);
-    if (options.mode.kind === 'solo') {
+    if (this.#mode.kind === 'solo' && options.actions !== false) {
       const probe = options.probe ?? (() => probeRooms(roomsEndpoint(this.#page.location.href)));
       void probe().then((yes) => {
         if (!this.#disposed) this.#badge.offerFriends(yes);
@@ -180,13 +193,17 @@ export class PageRoom {
       status: netStatusText(state, closeReason, solo),
     });
     this.renders += 1;
-    if (state === 'joined') rememberRoom(this.#mode, room, this.#page);
+    if (state === 'joined') {
+      if (this.#parent) this.#parent.report(solo ? null : room);
+      else rememberRoom(this.#mode, room, this.#page);
+    }
   }
 
   /** Take the badge off the page. */
   dispose(): void {
     this.#disposed = true;
     this.#off();
+    this.#parent?.dispose();
     this.#browser?.dispose();
     this.#badge.dispose();
   }
@@ -200,7 +217,10 @@ export class PageRoom {
 
   #copyLink(copy: (text: string) => Promise<void>): void {
     if (this.#code === null) return;
-    copy(roomHref(this.#page.location.href, this.#code)).catch((error: unknown) => {
+    (this.#parent
+      ? this.#parent.copy(this.#code)
+      : copy(roomHref(this.#page.location.href, this.#code))
+    ).catch((error: unknown) => {
       console.warn('copy link: the clipboard refused', error);
     });
   }

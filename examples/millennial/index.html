@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#141519" />
+    <title>Millennial</title>
+    <link rel="icon" href="/brand/icon-mint.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* The loading screen draws before any script: its first frame is the page's first frame. */
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #141519; }
+      #loading { position: fixed; inset: 0; z-index: 50; color: #f2f2f4; font: 600 14px/1.45 'Plus Jakarta Sans', system-ui, sans-serif;
+        background: #141519 url('./brand/office.jpg') center / cover no-repeat; display: flex; align-items: flex-end; transition: opacity 0.8s; }
+      #loading::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,21,25,0.15) 0%, rgba(20,21,25,0.55) 45%, rgba(20,21,25,0.94) 100%); }
+      #loading.gone { opacity: 0; pointer-events: none; }
+      #loading .in { position: relative; padding: max(24px, env(safe-area-inset-left)) 28px calc(30px + env(safe-area-inset-bottom)); width: min(720px, 100%); box-sizing: border-box; }
+      #loading h1 { font-size: clamp(40px, 9vw, 84px); font-weight: 800; letter-spacing: -0.03em; margin: 0; line-height: 0.95; }
+      #loading .tag { color: #c9cad0; margin: 10px 0 18px; font-size: 15px; }
+      #load-cast { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+      #load-cast li { color: #6c6d75; font-size: 13px; }
+      #load-cast li.loading { color: #f2f2f4; }
+      #load-cast li.ready { color: #74ecc6; }
+      #load-cast li.ready::before { content: '\2713  '; }
+      .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); overflow: hidden; }
+      #load-fill { height: 100%; width: 0; background: #74ecc6; transition: width 0.2s; }
+      #load-line { margin-top: 8px; color: #9a9ba3; font-size: 12px; }
+    </style>
+  </head>
+  <body>
+    <div id="loading">
+      <div class="in">
+        <h1>Millennial</h1>
+        <div class="tag">One working day at Spectrum Graphic Supply. Get through it. Get out early. Keep the job.</div>
+        <ul id="load-cast"><li>Saskia</li><li>Betsy</li><li>Meg</li><li>Granny</li><li>Jimmy</li><li>Nigel</li><li>Boss Man</li></ul>
+        <div class="bar"><div id="load-fill"></div></div>
+        <div id="load-line">Starting</div>
+      </div>
+    </div>
+    <canvas id="canvas"></canvas>
+    <div id="hud">
+      <div id="tl"><div id="clock">9:17</div><div id="objective"></div></div>
+      <div id="tr">
+        <div id="susp" class="meter"><span class="k">Suspicion</span><div class="track"><div id="susp-fill"></div></div><span id="susp-n" class="v">15</span></div>
+        <div id="pat" class="meter"><span class="k">Patience</span><div class="track"><div id="pat-fill"></div></div><span id="pat-n" class="v">70</span></div>
+        <div id="phone"></div>
+      </div>
+      <div id="countdown"></div>
+      <div id="prompt"></div>
+      <div id="subtitle"></div>
+      <div id="choices"></div>
+      <div id="topbtns"><button id="btn-notebook" aria-label="Notebook">Notebook</button><button id="btn-pause" aria-label="Menu">Menu</button></div>
+      <button id="use">Use</button>
+      <button id="hurry">Hurry</button>
+    </div>
+    <div id="notebook"></div>
+    <div id="card"></div>
+    <div id="proof"></div>
+    <div id="ending"></div>
+    <div id="pause">
+      <div class="box">
+        <h2>Paused</h2>
+        <label>Speech <input id="vol-voice" type="range" min="0" max="1" step="0.05" value="1" /></label>
+        <label>Effects <input id="vol-sfx" type="range" min="0" max="1" step="0.05" value="0.8" /></label>
+        <p class="keys">Walk: W A S D or the left thumb. Look: the mouse or the right thumb. Hurry: Shift. Use and go on: E or a tap. Answer: 1 to 4 or a tap. Notebook: N. Menu: Escape.</p>
+        <div class="row"><button id="resume" class="primary">Go on</button><button id="retry">Back to the start of this scene</button><button id="newday">Start the day again</button></div>
+      </div>
+    </div>
+    <button id="skip">Skip</button>
+    <div id="error"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

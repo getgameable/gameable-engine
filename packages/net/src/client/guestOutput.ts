@@ -8,7 +8,10 @@
  *   with every entity and sound id moved into the client's own range by
  *   `LocalIds`, so they never land on an authority entity; physics commands
  *   are dropped, because the authority owns the simulation, except, on a
- *   page that predicts, the guest's own character body (`Predictor`);
+ *   page that predicts, the guest's own character body (`Predictor`); its own
+ *   `set-player-camera` is dropped the same way when the page does not
+ *   predict, so the authority's replicated camera is never shadowed by a
+ *   client camera aimed at a body that never moves;
  * - its transform rows, for its own entities, shifted the same way;
  * - its frame camera, unless the authority set this player's camera;
  * - its HUD, unless the authority set this player's HUD.
@@ -56,6 +59,11 @@ function applyOne(
     predictor.command(command, ids);
     return;
   }
+  // A client guest's own `set-player-camera` (its `ctx.localPlayer.camera`
+  // facade) means "film my predicted body"; without a predicted body it is
+  // noise that would otherwise win the local adapter's camera gate and hide
+  // the authority's replicated one (see `ReplicaWriter.applyCamera`).
+  if (predictor === null && command.tag === 'set-player-camera') return;
   const mapped = ids.map(command);
   if (mapped !== null) applyCommand(adapter, mapped);
 }
@@ -87,6 +95,7 @@ export function applyGuestOutput(
   const local = out.localCommands;
   for (let i = 0; i < local.length; i += 1) applyOne(adapter, local[i], net, ids, true, predictor);
   replica.applyCamera(ids.mapCamera(out.camera));
+  adapter.setUi(out.ui ?? undefined);
   const hud = out.hud ?? undefined;
   if (hud !== undefined && !replica.hasHud) adapter.setHud(hud);
 }

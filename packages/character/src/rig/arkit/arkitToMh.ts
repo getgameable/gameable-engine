@@ -1,6 +1,6 @@
 // ARKit-52 -> MetaHuman-188 control mapping.
 //
-// Ported verbatim from D:/Projects/AvatarOS/aos-facerigmatcher/facerigmatcher/utils/arkit_mapper.py
+// Ported verbatim from the face rig matcher's utils/arkit_mapper.py
 // (function arkit_to_mh). Maps 52 ARKit blendshape weights to a 188-element
 // MetaHuman control array — the same mapping used to generate rig2mesh's
 // training data. Includes signed/unsigned splits, max() over left/right
@@ -8,8 +8,6 @@
 //
 // This is the canonical reference implementation: `arkitToRig.ts` is the only
 // consumer, and the 188-name ordering it writes into is `rigNamesMh.ts`.
-//
-// Ported from aos-threejs-poc/src/ogs/rig/arkitToMh.js @ cdd63b10
 
 /** The MetaHuman control-vector width `arkitToMh` writes into. */
 export const MH_LEN = 188;

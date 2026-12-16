@@ -4,6 +4,41 @@
 /// <reference path="./gameable-engine-types.d.ts" />
 declare module 'gameable:engine/physics-query@0.2.0' {
   /**
+   * Closest hit while sweeping the primitive from its world-space position
+   * and unit-quaternion rotation, or none. Direction need not be normalised;
+   * max-distance and hit.distance are travel in metres. Unsupported kinds
+   * return none with one warning. solid-only filtering is deferred.
+   */
+  export function shapeCast(
+    shape: QueryShape,
+    position: Vec3,
+    rotation: Quat,
+    direction: Vec3,
+    maxDistance: number,
+    filter: QueryFilter,
+  ): RayHit | undefined;
+  /**
+   * Bodies overlapping the oriented primitive, nearest first, capped at
+   * max-results. Position/dimensions are metres; rotation is a unit quaternion.
+   * Unsupported kinds return an empty list with one warning. solid-only
+   * filtering is deferred.
+   */
+  export function overlapShape(
+    shape: QueryShape,
+    position: Vec3,
+    rotation: Quat,
+    filter: QueryFilter,
+    maxResults: number,
+  ): Array<OverlapHit>;
+  /**
+   * Joint coordinate, or none when unavailable. Axis is 0 for one-axis joints
+   * or 0..5 (tx, ty, tz, rx, ry, rz) for six-dof. Rotation is radians;
+   * translation and distance length are metres. Values measure body A relative
+   * to body B or the world: slider positive along +axis, hinge positive by the
+   * right-hand rule about +axis. Distance returns the current unsigned length.
+   */
+  export function jointValue(joint: JointId, axis: number): number | undefined;
+  /**
    * Closest hit along the ray, or none.
    */
   export function raycast(
@@ -27,6 +62,9 @@ declare module 'gameable:engine/physics-query@0.2.0' {
     maxResults: number,
   ): Array<OverlapHit>;
   export type Vec3 = import('gameable:engine/types@0.2.0').Vec3;
+  export type Quat = import('gameable:engine/types@0.2.0').Quat;
+  export type QueryShape = import('gameable:engine/types@0.2.0').QueryShape;
+  export type JointId = import('gameable:engine/types@0.2.0').JointId;
   export type QueryFilter = import('gameable:engine/types@0.2.0').QueryFilter;
   export type RayQuery = import('gameable:engine/types@0.2.0').RayQuery;
   export type RayHit = import('gameable:engine/types@0.2.0').RayHit;

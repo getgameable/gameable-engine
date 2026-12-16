@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "id": "horror-coop",
+  "title": "Night Ledger",
+  "description": "Co-op scavenging horror: explore dark rooms with two AI companions, recover salvage and extract to a rising quota.",
+  "genres": ["horror-coop", "investigation"],
+  "camera": ["first-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "scavenging",
+    "quota",
+    "scrap",
+    "ship terminal",
+    "salvage divers submarine",
+    "hotel numbered doors",
+    "keys library puzzle",
+    "hide audio cues",
+    "monsters",
+    "ghost evidence journal",
+    "valuables cart fragile",
+    "proximity voice",
+    "camera recording views",
+    "abyss underwater repair bill",
+    "moons",
+    "co-op",
+    "sanity emf spirit hunts",
+    "oxygen diving bell"
+  ],
+  "examplePrompts": [
+    "Scavenge a dark facility with AI teammates and meet a salvage quota.",
+    "Escape room by room through a haunted hotel with keys and hiding places.",
+    "Investigate a ghost with a team and return to the truck."
+  ],
+  "limits": [
+    "Solo-first: two AI teammates; room seats require adapting GameMode and authority.",
+    "Demo implements salvage quotas; hotel generation, investigation tools, underwater movement, hauling physics and video recording need game-specific extensions.",
+    "Three-day runs reset on restart; no between-visit persistence or engine snapshot restore.",
+    "Legacy FPS host page: no editable JSON settings or generic player parity."
+  ],
+  "notSupported": [
+    "Live co-op or proximity voice",
+    "Solo stalker horror or deathrun courses",
+    "Procedural 100-room hotels, private ghost evidence, camera feeds or video capture"
+  ],
+  "exclude": ["tests", "AGENTS.md", "GUIDE.md"]
+}

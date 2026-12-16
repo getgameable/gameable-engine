@@ -205,7 +205,11 @@ describe('a package with and without its corrections', () => {
   });
 
   /** A four-file package of one splat, plus what a correction needs, served by name. */
-  function serve(extra: Record<string, Uint8Array | string>, withDescriptorKey = false) {
+  function serve(
+    extra: Record<string, Uint8Array | string>,
+    withDescriptorKey = false,
+    uvAttachment?: string,
+  ) {
     const ply = plyOf(1);
     const bindings = bindingsOf(1);
     const glb = new Uint8Array([0x67, 0x6c, 0x54, 0x46]);
@@ -241,6 +245,13 @@ describe('a package with and without its corrections', () => {
         d.corrective = {
           index: 'corrective/index.json',
           sha256: await sha(new TextEncoder().encode(files['corrective/index.json'] as string)),
+        };
+      if (uvAttachment)
+        d.uvAttachment = {
+          src: uvAttachment,
+          sha256: await sha(files[uvAttachment] as Uint8Array),
+          rows: 1,
+          format: 'GUVZ',
         };
       return JSON.stringify(d);
     };
@@ -331,6 +342,76 @@ describe('a package with and without its corrections', () => {
     'corrective/arms_up_90/points_side.bin': Uint8Array.from([0, 1]),
   });
 
+  it('carries the UV attachment character.json names, hash-checked, and goes without one that does not match', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const uv = Uint8Array.from([0x47, 0x55, 0x56, 0x5a, 1, 0, 0, 0]);
+    serve({ 'uvbind.bin': uv }, false, 'uvbind.bin');
+    const good = await loadAosrigSplatBundle('http://test/pkg/character.json');
+    expect(good.uvAttachment).toEqual(uv);
+    expect(good.descriptor.uvAttachment?.src).toBe('uvbind.bin');
+    // nothing said but the loader's first line (the level)
+    const said = () => warn.mock.calls.filter((c) => !String(c[0]).includes(' points, '));
+    expect(said()).toEqual([]);
+    const asked = vi.mocked(fetch).mock.calls.length;
+    const none = await loadAosrigSplatBundle('http://test/pkg/character.json', undefined, {
+      uvAttachment: false,
+    });
+    expect(none.uvAttachment).toBeUndefined();
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.slice(asked)
+        .map((c) => c[0] as string),
+    ).not.toContain('http://test/pkg/uvbind.bin');
+    // a file that is not the one its hash names: said, and the character loads without it
+    const served = vi.mocked(fetch).getMockImplementation()!;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) =>
+        url.endsWith('/uvbind.bin') ? new Response(Uint8Array.from([9])) : served(url),
+      ),
+    );
+    const bad = await loadAosrigSplatBundle('http://test/pkg/character.json');
+    expect(bad.uvAttachment).toBeUndefined();
+    expect(bad.files.size).toBe(4);
+    expect(said()).toHaveLength(1);
+    expect(String(said()[0]?.[0])).toContain('UV attachment is not used');
+  });
+
+  it('drops a uvAttachment it cannot read, and says so', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const base = {
+      format: 'aosrig-splat',
+      version: 1,
+      rig: 'aosrig_v0',
+      renderer: 'webgpu',
+      units: 'm',
+      splatCount: 1,
+      headVertexCount: 3,
+      jointNames: JOINTS,
+      plyToCharacter: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+      bounds: { center: [0, 0, 0], radius: 1 },
+      files: {
+        'character.ply': { src: 'character.ply', sha256: 'a'.repeat(64) },
+        'rig.glb': { src: 'rig.glb', sha256: 'b'.repeat(64) },
+        'head.aosrig': { src: 'head.aosrig', sha256: 'c'.repeat(64) },
+        'bindings.bin': { src: 'bindings.bin', sha256: 'd'.repeat(64) },
+      },
+    };
+    const kept = parseDescriptor({
+      ...base,
+      uvAttachment: { src: 'uvbind.bin', sha256: 'e'.repeat(64) },
+    });
+    expect(kept.uvAttachment?.src).toBe('uvbind.bin');
+    expect(warn).not.toHaveBeenCalled();
+    const dropped = parseDescriptor({
+      ...base,
+      uvAttachment: { src: '../uvbind.bin', sha256: 'e'.repeat(64) },
+    });
+    expect(dropped.uvAttachment).toBeUndefined();
+    expect(String(warn.mock.calls[0]?.[0])).toContain('uvAttachment');
+  });
+
   it('loads a package without them exactly as before', async () => {
     serve({});
     const bundle = await loadAosrigSplatBundle('http://test/pkg/character.json');
@@ -346,7 +427,8 @@ describe('a package with and without its corrections', () => {
     expect(bundle.corrective?.[0].info.name).toBe('arms_up_90');
     expect(bundle.corrective?.[0].fade.length).toBe(2);
     expect(bundle.corrective?.[0].pointsSide.length).toBe(2);
-    expect(warn).not.toHaveBeenCalled();
+    // nothing said but the loader's first line (the level)
+    expect(warn.mock.calls.filter((c) => !String(c[0]).includes(' points, '))).toEqual([]);
   });
 
   it('checks the index against the hash character.json gives, and says so when it fails', async () => {
@@ -355,15 +437,17 @@ describe('a package with and without its corrections', () => {
     const good = await loadAosrigSplatBundle('http://test/pkg/character.json');
     expect(good.corrective?.length).toBe(1);
     expect(good.descriptor.corrective?.index).toBe('corrective/index.json');
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.mock.calls.filter((c) => !String(c[0]).includes(' points, '))).toEqual([]);
     // the same descriptor, a changed side file: the sizes check catches it
     const files = correctionFiles();
     files['corrective/arms_up_90/side.bin'] = Uint8Array.from([1, 1]);
     serve(files, true);
     const bad = await loadAosrigSplatBundle('http://test/pkg/character.json');
     expect(bad.corrective).toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(1);
-    const [said, reason] = warn.mock.calls[0] as [string, Error];
+    // one line about the corrections (the loader's own first line, the level, aside)
+    const about = warn.mock.calls.filter((c) => !String(c[0]).includes(' points, '));
+    expect(about).toHaveLength(1);
+    const [said, reason] = about[0] as [string, Error];
     expect(said).toContain('not used');
     expect(reason.message).toContain('size');
   });

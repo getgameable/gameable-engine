@@ -8,7 +8,7 @@ import type { MutableInputSnapshot } from '../../protocol/types.js';
 
 /** One seat's input as the guest reads it. */
 interface Slot {
-  input: PlayerInput;
+  input: PlayerInput & { control: NonNullable<PlayerInput['control']> };
   seq: number;
   /** The seq a simulation step has read. */
   applied: number;
@@ -17,7 +17,7 @@ interface Slot {
 /**
  * @returns A neutral `PlayerInput`: nothing held, focused, mouse locked.
  */
-function neutral(): PlayerInput {
+function neutral(): PlayerInput & { control: NonNullable<PlayerInput['control']> } {
   return {
     keys: {
       down: new Uint32Array(KEY_WORDS),
@@ -25,9 +25,20 @@ function neutral(): PlayerInput {
       released: new Uint32Array(KEY_WORDS),
     },
     mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
-    // The wire has no pointer-lock bit; a client sends look deltas only while it plays, so locked.
-    mouse: { x: 0, y: 0, dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0, locked: true },
+    // ClientLoop sends gated, gain-adjusted look deltas; read them with unit gain.
+    mouse: {
+      x: 0,
+      y: 0,
+      dx: 0,
+      dy: 0,
+      wheel: 0,
+      buttons: 0,
+      pressed: 0,
+      released: 0,
+      locked: true,
+    },
     gamepads: [],
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
     focused: true,
   };
 }
@@ -167,6 +178,11 @@ export class RoomInputs implements InputSource {
     mouse.buttons = from.mouse.buttons;
     mouse.pressed |= from.mouse.pressed;
     mouse.released |= from.mouse.released;
+    slot.input.control.yaw = from.control.yaw;
+    slot.input.control.pitch = from.control.pitch;
+    slot.input.control.moveX = from.control.moveX;
+    slot.input.control.moveY = from.control.moveY;
+    slot.input.control.spawn = from.control.spawn;
     slot.input.focused = from.focused;
     slot.seq = seq;
   }

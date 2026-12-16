@@ -6,7 +6,7 @@
 import type { AddressInfo } from 'node:net';
 
 import { type Identities, identitiesFromEnv } from '@gameable/net/server';
-import { type Presence, Server } from '@colyseus/core';
+import { matchMaker, type Presence, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 
 import { GameableColyseusRoom } from '../GameableColyseusRoom.js';
@@ -15,6 +15,7 @@ import { readHealth, type RoomServerHealth } from './health.js';
 import { createSingleLobby } from './lobby.js';
 import { createOriginPolicy, type OriginPolicy } from './origins.js';
 import { ProcessGuard } from './ProcessGuard.js';
+import type { GameableRoomEntry } from '../GameableRoomEntry.js';
 import type { GateLimits } from './AddressLimits.js';
 import { RequestGate } from './RequestGate.js';
 import {
@@ -46,6 +47,11 @@ export interface RoomServerOptions {
   readonly games: Readonly<Record<string, CatalogGame>> | RoomCatalog;
   /** Rooms this process may hold at once. Default 8 (the Jolt measurement). */
   readonly maxRooms?: number;
+  /** Trusted storage adapter. Called only by requests for games outside the catalog. */
+  readonly bundles?: {
+    resolveLive(gameId: string): Promise<string>;
+    loadGame(gameId: string, version: string): Promise<CatalogGame>;
+  };
   /**
    * How long a dropped seat is held for its player, in ms. Default 30,000. It
    * applies to a prebuilt catalog too, except to a game that set its own
@@ -172,6 +178,53 @@ export class RoomServer {
         .enableRealtimeListing();
     }
     this.server.define(LOBBY_ROOM, createSingleLobby(this.gate.limits));
+    const defined = new Set(this.catalog.names());
+    this.gate.prepare = async (method, name, request) => {
+      // Lookup methods name a room id; moderation always checks its game id.
+      if (method === 'joinById' || method === 'reconnect') {
+        const room = matchMaker.getLocalRoomById(name) as { roomName: string } | undefined;
+        if (room && !this.catalog.names().includes(room.roomName) && room.roomName !== LOBBY_ROOM)
+          await options.bundles?.resolveLive(room.roomName);
+        return;
+      }
+      if (
+        !['create', 'join', 'joinOrCreate'].includes(method) ||
+        this.catalog.names().includes(name) ||
+        name === LOBBY_ROOM
+      )
+        return;
+      if (options.bundles === undefined) return;
+      if (!/^[a-z0-9][a-z0-9-]{2,62}$/.test(name)) throw new Error('Invalid gameId');
+      if ((request.gameId ?? request.game) !== name)
+        throw new Error('gameId must match the requested game');
+      const liveVersion = await options.bundles.resolveLive(name);
+      request.version ??= liveVersion;
+      if (typeof request.version !== 'string') throw new Error('Invalid game version');
+      if (defined.has(name)) return;
+      const source = options.bundles;
+      const openBundle = async (gameId: string, version: string): Promise<GameableRoomEntry> => {
+        try {
+          const game = await source.loadGame(gameId, version);
+          if (game.direct === true) throw new Error('stored games require a wasm guest');
+          return createRoomCatalog({ [gameId]: game }, { reconnectSeconds }).entry(gameId, holds);
+        } catch (error) {
+          throw new Error(
+            `Cannot open ${gameId}@${version}: ${error instanceof Error ? error.message : String(error)}`,
+            { cause: error },
+          );
+        }
+      };
+      this.server
+        .define(name, GameableColyseusRoom, {
+          openBundle,
+          registry: this.registry,
+          limits: this.gate.limits,
+          ...(identities === null ? {} : { identities }),
+        })
+        .filterBy(['code', 'version'])
+        .enableRealtimeListing();
+      defined.add(name);
+    };
   }
 
   /** @returns The origin policy the server checks against. */

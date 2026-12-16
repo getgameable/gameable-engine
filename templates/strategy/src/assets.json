@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "cube-dark",
+      "type": "gltf",
+      "src": "cube-dark.gltf"
+    },
+    {
+      "id": "cube-muted",
+      "type": "gltf",
+      "src": "cube-muted.gltf"
+    },
+    {
+      "id": "char.hero.elara",
+      "type": "character",
+      "src": "characters/Vesper_claude/character.json",
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.hero.mara",
+      "type": "character",
+      "src": "characters/Ari_claude/character.json",
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.hero.alistair",
+      "type": "character",
+      "src": "characters/Bastian_claude/character.json",
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.hero.rowan",
+      "type": "character",
+      "src": "characters/Jomo_claude/character.json",
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    },
+    {
+      "id": "char.soldier",
+      "type": "character",
+      "src": "characters/enemy/character.json",
+      "rig": {
+        "backend": "aosrig-splat"
+      }
+    }
+  ]
+}

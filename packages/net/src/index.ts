@@ -6,6 +6,17 @@
  */
 
 /**
+ * Keep a public HTTPS character URL, or drop an invalid look.
+ *
+ * @example
+ * ```ts
+ * import { normaliseLook } from 'gameable/net';
+ * normaliseLook('https://example.com/character.json');
+ * ```
+ */
+export { normaliseLook } from './protocol/index.js';
+
+/**
  * The protocol's fixed numbers: the version `hello` carries, the payload,
  * client text and nesting caps, and the byte sizes of the binary frames.
  *
@@ -24,6 +35,7 @@ export {
   MAX_PAYLOAD_BYTES,
   MAX_ROWS,
   PROTOCOL_VERSION,
+  VERSION_REFUSAL_MESSAGE,
   ROW_FLAG_MASK,
   ROWS_HEADER_BYTES,
 } from './protocol/index.js';
@@ -77,6 +89,7 @@ export {
  *   released: new Uint32Array(KEY_WORDS),
  *   mods: { shift: false, ctrl: false, alt: false, meta: false, capsLock: false, numLock: false },
  *   mouse: { dx: 0, dy: 0, wheel: 0, buttons: 0, pressed: 0, released: 0 },
+ *   control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
  *   focused: true,
  * });
  * const snapshot = blank();
@@ -182,6 +195,7 @@ export type {
   RowsHeader,
   ServerErrorCode,
   ServerText,
+  WireControl,
   WireMods,
   WireMouse,
 } from './protocol/index.js';

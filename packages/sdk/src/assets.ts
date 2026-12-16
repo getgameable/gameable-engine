@@ -30,7 +30,14 @@ export function assetId(name: string): AssetId {
   rt.assetIds.set(name, resolved);
   if (resolved === 0) {
     rt.host.log('warn', `asset "${name}" is not in the manifest; add an entry for it`);
-  } else if (rt.initialised) {
+  } else {
+    const desc = rt.assetDescs.get(resolved) ?? rt.host.describe(resolved);
+    if (desc) {
+      if (desc.name !== name)
+        rt.host.log('warn', `GAMEABLE_ASSET_ALIAS_USED: "${name}" is now "${desc.name}"`);
+    }
+  }
+  if (resolved !== 0 && rt.initialised) {
     rt.host.log(
       'debug',
       `asset "${name}" resolved during tick; resolve names in init() and cache the handle`,

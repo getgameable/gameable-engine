@@ -26,9 +26,10 @@ const IDENTITY = { x: 0, y: 0, z: 0, w: 1 };
 /**
  * @param entity The entity.
  * @param parent Its parent, if any.
+ * @param asset Its renderable asset, if any.
  * @returns A spawn command.
  */
-function spawn(entity: number, parent?: number): Command {
+function spawn(entity: number, parent?: number, asset?: number): Command {
   const val = {
     entity,
     position: ORIGIN,
@@ -36,8 +37,18 @@ function spawn(entity: number, parent?: number): Command {
     scale: ONE,
     visible: true,
     ...(parent ? { parent } : {}),
+    ...(asset === undefined ? {} : { asset }),
   };
   return { tag: 'spawn', val };
+}
+
+/**
+ * @param entity The entity.
+ * @param bundle Its character bundle.
+ * @returns A spawn-character command.
+ */
+function spawnCharacter(entity: number, bundle: number): Command {
+  return { tag: 'spawn-character', val: { entity, bundle, position: ORIGIN, rotation: IDENTITY } };
 }
 
 /**
@@ -117,7 +128,8 @@ describe('the client loop, scripted', () => {
     p.steps(5);
     expect(p.deaths).toEqual([sandbox.trap]);
     expect(sandbox.inputs).toHaveLength(2);
-    expect(net.inputs).toEqual([1, 2]);
+    // A trapped step has no final look to send.
+    expect(net.inputs).toEqual([1]);
   });
 
   it("shows the authority's camera for this player every step, over the guest's", async () => {
@@ -150,6 +162,16 @@ describe('the client loop, scripted', () => {
     expect(huds()).toEqual(['{"guest":1}', '{"mine":1}']);
   });
 
+  it('renders the client UI even when the authority owns the HUD', async () => {
+    const net = new ScriptedNet();
+    net.welcome(0, [{ tag: 'set-player-hud', val: { player: 0, hud: '{"authority":1}' } }]);
+    const sandbox = new StubSandbox();
+    sandbox.output.ui = '{"nodes":[{"type":"text","text":"My page"}]}';
+    const p = await page(net, sandbox);
+    p.steps(1);
+    expect(p.adapter.by('setUi').map((c) => c.args[0])).toEqual([sandbox.output.ui]);
+  });
+
   it('takes the old world down children first when a new welcome arrives', async () => {
     const net = new ScriptedNet();
     net.welcome(0, [spawn(1), spawn(2, 1), spawn(3, 2)]);
@@ -158,6 +180,40 @@ describe('the client loop, scripted', () => {
     net.welcome(0, []);
     p.steps(1);
     expect(p.adapter.by('despawn').map((c) => c.args[0])).toEqual([3, 2, 1]);
+  });
+
+  it('keeps a kept entity across a second, identical welcome: no despawn, no reload', async () => {
+    const net = new ScriptedNet();
+    net.welcome(0, [spawn(1), spawnCharacter(1, 7)]);
+    const p = await page(net, null);
+    p.steps(1);
+    net.welcome(0, [spawn(1), spawnCharacter(1, 7)]); // same id, same character
+    p.steps(1);
+    expect(p.adapter.by('despawn')).toHaveLength(0);
+    expect(p.adapter.by('spawn').map((c) => c.args[0])).toEqual([1]); // only the first welcome's
+    expect(p.adapter.by('spawnCharacter')).toHaveLength(1); // not reloaded on the second
+  });
+
+  it('despawns only the entity a fresh welcome drops, keeping the one it still names', async () => {
+    const net = new ScriptedNet();
+    net.welcome(0, [spawn(1), spawn(2)]);
+    const p = await page(net, null);
+    p.steps(1);
+    net.welcome(0, [spawn(1)]); // 2 is gone, 1 stays
+    p.steps(1);
+    expect(p.adapter.by('despawn').map((c) => c.args[0])).toEqual([2]);
+    expect(p.adapter.by('spawn').map((c) => c.args[0])).toEqual([1, 2]); // only the first welcome's
+  });
+
+  it('despawns and respawns an entity whose character changed, even at the same id', async () => {
+    const net = new ScriptedNet();
+    net.welcome(0, [spawn(1), spawnCharacter(1, 7)]);
+    const p = await page(net, null);
+    p.steps(1);
+    net.welcome(0, [spawn(1), spawnCharacter(1, 9)]); // same id, a different character
+    p.steps(1);
+    expect(p.adapter.by('despawn').map((c) => c.args[0])).toEqual([1]);
+    expect(p.adapter.by('spawnCharacter').map((c) => c.args[1])).toEqual([7, 9]);
   });
 
   it('snaps on a TELEPORT row instead of blending to it', async () => {

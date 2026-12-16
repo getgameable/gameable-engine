@@ -53,7 +53,7 @@ import {
   mergeManifests,
 } from 'gameable/aam';
 
-let manifest = await loadManifest('/assets/assets.json');
+let manifest = await loadManifest('assets/assets.json');
 
 const config = aamConfigFromEnv();
 if (config !== null) {

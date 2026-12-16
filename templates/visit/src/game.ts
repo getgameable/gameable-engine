@@ -12,40 +12,61 @@
  * | `greeting:<text>`                | What to say when a visitor arrives                      |
  * | `ready:<headY>`                  | The character is on screen; its head joint's height    |
  * | `clips:<a,b,...>`                | The animation clips its rig carries                     |
- * | `aspect:<w/h>,<bottom>,<top>`    | The screen's shape, and how much the page covers        |
+ * | `camera:` `figure:` `pose:`      | Camera choices, figure, saved view (`src/camera.ts`)     |
+ * | `lens:<fov>`                     | The owner's lens for this screen, degrees (`src/camera.ts`) |
+ * | `pan:<x>,<y>`                    | A move of the view, shares of the screen's height (`src/camera.ts`) |
+ * | `aspect:<w/h>,<bottom>,<top>`    | The screen's shape (the rest is no longer read)         |
  * | `room:<x0>,<x1>,<z0>,<z1>,<top>` | The place's walls and ceiling: the camera stays inside  |
  * | `goto:<x>,<z>`                   | Hangout: the visitor tapped the floor (or her) there    |
+ * | `walkto:<x>,<z>,<px>,<pz>`       | A headset or phone room view: the floor tapped at x,z   |
+ * |                                  | once she stands in the room; the person's head at px,pz |
+ * | `gesture:<clip>`                 | A clip her reply brought (the page added it to her rig): |
+ * |                                  | play it once; `gesture:` alone: back to the idle        |
+ * | `orbit?`                         | Say the camera's orbit in the next HUD (`orbit`)        |
+ * | `orbit?:hand`                    | Say the orbit as `handOrbit` if visitor input moved it    |
  * | `start` / `end`                  | The visitor started or ended a conversation             |
- * | `wave`, `interrupt`, `microphone-on` / `-off` | The talk panel's buttons                   |
+ * | `interrupt`, `microphone-on` / `-off` | The talk panel's buttons                           |
  *
  * and `input` events carry what the visitor typed or said. What goes back:
- * the camera, the character's clips, head and facing, `character.say` for the
- * greeting line, `conversation.command` for the relay, and the HUD model
- * `{ near }` that tells the page whether talking is open.
+ * the camera, the character's clips, `character.say` for the greeting line,
+ * `conversation.command` for the relay, and the HUD model `{ near, walking }`
+ * that tells the page whether talking is open and whether the character is on
+ * its way to a tapped spot.
+ *
+ * Nothing here moves her body on its own (the page plays
+ * what the studio set up and nothing of its own): she stands in her package's
+ * idle, her life (the breath, the glances, the look at the person) is the
+ * engine's by her Life setting, her talk gestures are her reply's, and a walk
+ * is the engine's movement on a floor tap.
  */
 import {
+  actors,
   camera,
   character,
   conversation,
   defineGame,
   hud,
   input,
-  markMoved,
+  loadLevel,
   MOUSE_BUTTONS,
   physics,
-  prefab,
+  playerControllerOf,
+  possess,
   quatFromYawPitch,
+  spawnActor,
   Transform,
-  TRANSFORM_FLAGS,
   type GameContext,
 } from 'gameable';
+
+import { Visitor, VISITOR_HALF, VISITOR_RADIUS } from './actors/Visitor';
+import { aimHeight, figureOf, frameSpan, owner, ownerLine, panMove, PITCH, ZOOM } from './camera';
+import { levels } from './levels/index';
+import { sent } from './sent';
 
 /** Every tuning number. Distances in metres, angles in radians, times in seconds. */
 export const rules = {
   /** Seconds after the character appears before the greeting. */
   greetAfter: 0.8,
-  /** How long the greeting wave plays. */
-  waveFor: 2.2,
   /** Hangout: within this distance of the character the visitor can talk. */
   nearDistance: 2.4,
   /** Hangout: tapping on (or right next to) the character walks up to this distance. */
@@ -55,6 +76,8 @@ export const rules = {
   walkRadius: 8,
   /** Hangout: the visitor's eye height. */
   eyeHeight: 1.6,
+  /** Hangout: a floor tap sends the 'visitor' or 'character' (`src/sent.ts`). */
+  tapSends: 'visitor',
   /** Orbit and look sensitivity, per pixel of drag. */
   dragTurn: 0.006,
   /** Zoom per wheel line (or pinch step). */
@@ -64,56 +87,22 @@ export const rules = {
   /** How far inside the place's walls the camera stays, and how wide the lens may go there. */
   wallMargin: 0.35,
   maxFov: 75,
-  /** Show: the camera drifts round at this rate while nobody drags. */
-  showDrift: 0.08,
-  /** Seconds between life clips while the character is idle (hangout and chat). */
-  lifeEvery: 11,
-  /** A clip the character plays now and then while idle, if the rig has it. */
-  life: ['ual_idle_look_around'],
-  /** Show: the routine, in order, with seconds for each. Clips the rig lacks are skipped. */
-  show: [
-    ['wave', 2.4],
-    ['ual_idle_look_around', 4.6],
-    ['ual_dance', 6],
-    ['ual_celebration', 4],
-    ['ual_idle_talking', 5],
-    ['ual_counter_show', 4.7],
-  ] as [string, number][],
-  /** Seconds of plain idle between routine clips. */
-  showRest: 1.2,
   /**
-   * The start views, in shares of the character's head height (so a child and
-   * a giant are framed alike): the span from `low` to `high` fills the part of
-   * the screen the page leaves free, and at least `width` stays in frame side
-   * to side. `pitch` looks down a little; `fov` is the lens, in degrees.
+   * The start views, in shares of the figure (0 the soles, 1 the top of the hair: a child and a giant are framed
+   * alike, `src/camera.ts`): `low` to `high` fills the screen, at least `width` across. `pitch` looks down a little;
+   * `fov` is the lens, in degrees.
    */
   views: {
-    portrait: { low: 0.8, high: 1.28, width: 0.34, pitch: 0.02, fov: 30 },
-    half: { low: 0.5, high: 1.28, width: 0.45, pitch: 0.04, fov: 30 },
-    body: { low: -0.03, high: 1.3, width: 0.56, pitch: 0.06, fov: 35 },
-    room: { low: -0.25, high: 1.9, width: 1.9, pitch: 0.2, fov: 50 },
+    portrait: { low: 0.7, high: 1, width: 0.3, pitch: 0.02, fov: 30 },
+    half: { low: 0.42, high: 1, width: 0.4, pitch: 0.04, fov: 30 },
+    body: { low: 0, high: 1, width: 0.5, pitch: 0.06, fov: 35 },
+    room: { low: -0.15, high: 1.6, width: 1.7, pitch: 0.2, fov: 50 },
   },
 };
 
-type Mode = 'chat' | 'hangout' | 'show';
+/** The lookup's `show` is the chat behaviour: the page has no routine of its own. */
+type Mode = 'chat' | 'hangout';
 type View = keyof typeof rules.views;
-
-const Visited = prefab({ name: 'visited', character: 'char.visit' });
-/** The visitor's body, hangout only: a capsule the physics world walks. */
-const VISITOR_RADIUS = 0.25;
-const VISITOR_HALF = 0.55;
-const Visitor = prefab({
-  name: 'visitor',
-  body: {
-    shape: 'capsule',
-    dims: [VISITOR_RADIUS, VISITOR_HALF],
-    kind: 'character',
-    mass: 70,
-    layer: { player: true },
-    mask: { defaultLayer: true, staticGeometry: true, character: true },
-    flags: { lockRotation: true, noSleep: true },
-  },
-});
 
 // ---- state (reset in init: module scope is frozen into the wasm build)
 let npc = 0;
@@ -124,9 +113,6 @@ let view: View = 'half';
 let greeting = '';
 let head = 1.6;
 let aspect = 1;
-/** How much of the screen the page's panels cover, bottom and top, as shares of its height. */
-let coverBottom = 0;
-let coverTop = 0;
 /** The place's walls and ceiling (the white world has none). */
 const room = { x0: -1e3, x1: 1e3, z0: -1e3, z1: 1e3, top: 1e3 };
 let shown = false;
@@ -134,38 +120,49 @@ let greetIn = -1;
 let greeted = false;
 let talking = false;
 let near = false;
-/** The clip playing now, how long it has left, and where the routine is. */
+/** What the HUD last said of the walk to a tapped spot. */
+let walking = false;
+/** The clip playing now (a reply's gesture, else the idle). */
 let clip = 'idle';
-let clipLeft = 0;
-let step = -1;
-let lifeIn = 0;
 const clipsHere = new Set<string>();
 /** Orbit camera: angles round the look target and distance. */
 let yaw = 0;
 let pitch = 0;
 let dist = 2;
 let dragQuiet = 0;
+/** What the page said of the camera (`src/camera.ts`), the lens, the start view's distance and aim. */
+const own = owner();
+let lens = 30;
+let start = { dist: 2, y: 1 };
+/** A move of the view this step (`pan:` lines, shares of the screen's height), and whether the aim is the visitor's now. */
+const pan = { x: 0, y: 0 };
+let panned = false;
 /** Hangout: the visitor's look and where a tap sent them (NaN: nowhere). */
 let lookYaw = 0;
 let lookPitch = 0;
 let goX = Number.NaN;
 let goZ = Number.NaN;
-let faceYaw = 0;
-let looking = false;
 let hudSent = false;
+/** The page asked for the camera's orbit (`orbit?`): said in the next HUD. */
+let orbitAsked = false;
+let handAsked = false;
+let orbitMoved = false;
 
+const arrival = { x: 0, y: 0, z: 0 };
 const target = { x: 0, y: 1, z: 0 };
 const eye = { x: 0, y: 1, z: 2 };
 const turn = { x: 0, y: 0, z: 0, w: 1 };
-const lookPoint = { x: 0, y: 1.6, z: 2 };
 const NAMES = ['idle'];
 const WEIGHTS = new Float32Array([1]);
 
-/** Play one clip, alone, for `seconds` (0: until told otherwise). */
-function play(name: string, seconds = 0): void {
+/**
+ * Play one clip, alone, at its own pace: the idle, or a once-only clip (a
+ * reply's gesture) until the engine says it ended; the engine's own short
+ * blend takes one into the other.
+ */
+function play(name: string): void {
   if (name !== 'idle' && !clipsHere.has(name)) return;
   clip = name;
-  clipLeft = seconds;
   NAMES[0] = name;
   character.setClipWeights(npc, NAMES, WEIGHTS, 1);
 }
@@ -177,18 +174,16 @@ function play(name: string, seconds = 0): void {
  */
 function frame(v: View): void {
   const f = rules.views[v];
-  const tan = Math.tan((f.fov * Math.PI) / 360);
-  const free = Math.max(0.3, 1 - coverBottom - coverTop);
-  const span = (f.high - f.low) * head;
-  const seen = Math.max(span / free, (f.width * head) / Math.max(0.2, aspect));
-  dist = seen / (2 * tan);
-  // Where the free part's middle is, as a share of the screen height above the centre.
-  const middle = (coverBottom + 1 - coverTop) / 2 - 0.5;
-  target.x = 0;
-  target.z = 0;
-  target.y = ((f.low + f.high) / 2) * head - middle * seen;
-  yaw = 0;
-  pitch = f.pitch;
+  const p = own.pose;
+  // the owner's lens frames the view (the saved view carries its own); the view's own lens only when the page named none
+  const fov = own.lens ?? f.fov;
+  const at = frameSpan({ ...f, fov }, figureOf(own, head), aspect);
+  [dist, lens, yaw, pitch] = p ? [p.radius, p.fov, p.yaw, p.elev] : [at.dist, fov, 0, f.pitch];
+  [target.x, target.y, target.z] = p ? p.target : [0, at.aimY, 0];
+  start = { dist, y: target.y };
+  panned = false;
+  orbitMoved = false;
+  pan.x = pan.y = 0;
 }
 
 /** A drag this step: the button is held, or a quick flick let go of it during the step. */
@@ -196,18 +191,45 @@ function dragging(): boolean {
   return input.mouseDown(MOUSE_BUTTONS.LEFT) || input.mouseReleased(MOUSE_BUTTONS.LEFT);
 }
 
-/** Orbit: drag turns, wheel zooms; show drifts round on its own. */
+/**
+ * Orbit, as the studio's stage lets its owner move it: a drag turns, the wheel (a pinch) zooms toward the aim, a move
+ * (`pan:` lines: a right-button drag, two fingers) carries the aim with the picture; all as the owner allows
+ * (`src/camera.ts`). Until the visitor moves the aim it stands where the start view put it, sliding to the figure's
+ * middle as they zoom out; once moved it is theirs, and the zoom goes toward it.
+ */
 function orbit(ctx: GameContext): void {
   const mouse = input.mouse;
   const f = rules.views[view];
-  if (dragging() && (mouse.dx !== 0 || mouse.dy !== 0)) {
+  const tilt = own.free ? PITCH.free : PITCH.limited;
+  const moving = own.move && (pan.x !== 0 || pan.y !== 0);
+  const turning = own.move && !moving && dragging() && (mouse.dx !== 0 || mouse.dy !== 0);
+  const previousYaw = yaw;
+  const previousPitch = pitch;
+  if (turning) {
     yaw -= mouse.dx * rules.dragTurn;
-    pitch = Math.min(0.9, Math.max(-0.25, pitch + mouse.dy * rules.dragTurn));
+    pitch = Math.min(tilt.high, Math.max(tilt.low, pitch + mouse.dy * rules.dragTurn));
     dragQuiet = 3;
   } else if (dragQuiet > 0) dragQuiet -= ctx.dt;
-  else if (mode === 'show' && !talking) yaw += rules.showDrift * ctx.dt;
-  if (mouse.wheel !== 0) dist = Math.min(12, Math.max(0.5, dist * rules.zoomStep ** mouse.wheel));
-  if (mode === 'chat') yaw = Math.min(rules.chatYawLimit, Math.max(-rules.chatYawLimit, yaw));
+  if (own.move && mouse.wheel !== 0) {
+    const zoomed = Math.min(ZOOM.far, Math.max(ZOOM.near, dist * rules.zoomStep ** mouse.wheel));
+    if (zoomed !== dist) orbitMoved = true;
+    dist = zoomed;
+  }
+  const lim = rules.chatYawLimit;
+  yaw = own.free ? wrap(yaw) : Math.min(lim, Math.max(-lim, yaw));
+  if (turning && (yaw !== previousYaw || pitch !== previousPitch)) orbitMoved = true;
+  if (moving) {
+    const m = panMove(yaw, pitch, dist, lens, pan.x, pan.y);
+    const y = Math.max(0.05, target.y + m.y);
+    if (m.x !== 0 || m.z !== 0 || y !== target.y) orbitMoved = true;
+    target.x += m.x;
+    target.y = y;
+    target.z += m.z;
+    panned = true;
+    dragQuiet = 3;
+  }
+  pan.x = pan.y = 0;
+  if (!panned) target.y = aimHeight(lens, f.width, aspect, figureOf(own, head), head, dist, start);
   const cp = Math.cos(pitch);
   eye.x = target.x + dist * Math.sin(yaw) * cp;
   eye.y = target.y + dist * Math.sin(pitch);
@@ -215,16 +237,16 @@ function orbit(ctx: GameContext): void {
   inside(eye, rules.wallMargin);
   // A wall stopped the camera short: widen the lens so the same span stays in frame.
   const reach = Math.hypot(eye.x - target.x, eye.y - target.y, eye.z - target.z);
-  let fov = f.fov;
+  let fov = lens;
   if (reach < dist * 0.98) {
-    const wider = 2 * Math.atan((Math.tan((f.fov * Math.PI) / 360) * dist) / Math.max(0.3, reach));
+    const wider = 2 * Math.atan((Math.tan((lens * Math.PI) / 360) * dist) / Math.max(0.3, reach));
     fov = Math.min(rules.maxFov, (wider * 180) / Math.PI);
   }
   camera.set(eye, turn, fov);
   camera.lookAt(target);
 }
 
-/** Hangout: walk with WASD or the arrows (the page's joystick presses the same keys), drag to look, tap to go. */
+/** Hangout: walk with WASD, the arrows or the left thumb (`axis2` folds the stick in), drag to look, tap to go. */
 function walk(ctx: GameContext): void {
   const mouse = input.mouse;
   if (dragging() && (mouse.dx !== 0 || mouse.dy !== 0)) {
@@ -294,8 +316,19 @@ function visitorEye(): { x: number; y: number; z: number } {
 /** Hangout: the visitor steps in where the start view's camera stands, inside the walls. */
 function arrive(ctx: GameContext): void {
   if (visitor !== 0) return;
-  const z = Math.max(1, Math.min(dist, room.z1 - rules.wallMargin - VISITOR_RADIUS));
-  visitor = ctx.spawn(Visitor, { x: 0, y: VISITOR_HALF + VISITOR_RADIUS + 0.05, z }, turn);
+  const start = actors.named('visitorStart');
+  if (!start) throw new Error('The visit level needs visitorStart');
+  arrival.x = start.position.x;
+  arrival.y = start.position.y;
+  arrival.z = Math.max(
+    start.position.z,
+    Math.min(dist, room.z1 - rules.wallMargin - VISITOR_RADIUS),
+  );
+  visitor = spawnActor(ctx, Visitor, {
+    name: 'visitor',
+    position: arrival,
+    rotation: start.rotation,
+  }).entity;
   lookYaw = 0;
   lookPitch = -0.08;
 }
@@ -307,25 +340,33 @@ function status(textIn: string, ctx: GameContext): void {
   const value = at < 0 ? '' : textIn.slice(at + 1);
   if (key === 'setup') {
     const [m, v, place] = value.split(',');
-    mode = m === 'hangout' || m === 'show' ? m : 'chat';
+    mode = m === 'hangout' ? m : 'chat';
     view = v in rules.views ? (v as View) : 'half';
     hasPlace = place === '1';
     frame(view);
     // A walker waits for the ground: the place's collision arrives with its walls.
     if (mode === 'hangout' && !hasPlace) arrive(ctx);
+  } else if (key === 'pan') {
+    const [sx, sy] = value.split(',').map(Number);
+    if (Number.isFinite(sx) && Number.isFinite(sy)) {
+      pan.x += sx;
+      pan.y += sy;
+    }
+  } else if (ownerLine(own, key, value)) {
+    if (mode !== 'hangout') frame(view);
   } else if (key === 'greeting') greeting = value;
-  else if (key === 'aspect') {
-    const [a, bottom, top] = value.split(',').map(Number);
+  else if (key === 'orbit?') {
+    if (value === 'hand') handAsked = true;
+    else orbitAsked = true;
+  } else if (key === 'aspect') {
+    const a = Number(value.split(',')[0]);
     aspect = a > 0 ? a : 1;
-    coverBottom = bottom >= 0 && bottom < 0.7 ? bottom : 0;
-    coverTop = top >= 0 && top < 0.5 ? top : 0;
     if (mode !== 'hangout') frame(view);
   } else if (key === 'ready') {
     head = Number(value) > 0.3 ? Number(value) : 1.6;
     if (mode !== 'hangout') frame(view);
     shown = true;
     greetIn = mode === 'hangout' ? -1 : rules.greetAfter;
-    lifeIn = rules.lifeEvery;
   } else if (key === 'room') {
     const [x0, x1, z0, z1, top] = value.split(',').map(Number);
     if ([x0, x1, z0, z1, top].every(Number.isFinite) && x1 > x0 && z1 > z0) {
@@ -342,6 +383,7 @@ function status(textIn: string, ctx: GameContext): void {
   } else if (key === 'goto') {
     const [gx, gz] = value.split(',').map(Number);
     if (!Number.isFinite(gx) || !Number.isFinite(gz) || visitor === 0) return;
+    if (sent.to(play, npc, visitor, gx, gz, room, rules)) return;
     // A tap on or right beside the character: walk up to talking distance, facing her.
     const d = Math.hypot(gx, gz);
     if (d < rules.approachDistance) {
@@ -354,15 +396,27 @@ function status(textIn: string, ctx: GameContext): void {
       goX = Math.min(room.x1 - rules.wallMargin, Math.max(room.x0 + rules.wallMargin, gx));
       goZ = Math.min(room.z1 - rules.wallMargin, Math.max(room.z0 + rules.wallMargin, gz));
     }
+  } else if (key === 'walkto') {
+    // A room view (headset or phone): she stands in the room and the floor was tapped. The
+    // movement system walks her there at her own pace and she arrives facing the person.
+    const [gx, gz, px, pz] = value.split(',').map(Number);
+    if (![gx, gz, px, pz].every(Number.isFinite)) return;
+    sent.toward(play, npc, gx, gz, px, pz, room, rules);
+  } else if (key === 'gesture') {
+    // A clip her reply brought, added to her rig by the page: play it once over the idle; nothing named: the idle.
+    if (value === '') {
+      if (clip !== 'idle') play('idle');
+    } else if (!sent.on) {
+      clipsHere.add(value);
+      play(value);
+    }
   } else if (key === 'start') {
     talking = true;
     conversation.command(npc, 'start', 'visit');
-    if (clip !== 'idle' && mode === 'show') play('idle');
   } else if (key === 'end') {
     talking = false;
     conversation.command(npc, 'end', 'visit');
-  } else if (key === 'wave') play('wave', rules.waveFor);
-  else if (
+  } else if (
     talking &&
     (key === 'interrupt' || key === 'microphone-on' || key === 'microphone-off')
   ) {
@@ -370,81 +424,47 @@ function status(textIn: string, ctx: GameContext): void {
   }
 }
 
-/** Greet: wave and say the greeting. */
+/**
+ * Greet: say the greeting, standing as she is. No wave: the raised arms do not fit the character; nothing on this page
+ * asks for the wave clip.
+ */
 function greet(): void {
   greeted = true;
-  step = 0; // the routine's first clip is the wave; the greeting just did it
-
-  play('wave', rules.waveFor);
   if (greeting) character.say(npc, greeting);
 }
 
-/** What the character does with its body this step. */
-function behave(ctx: GameContext): void {
-  if (clipLeft > 0) {
-    clipLeft -= ctx.dt;
-    if (clipLeft <= 0) {
-      play('idle');
-      clipLeft = mode === 'show' && !talking ? -rules.showRest : 0;
-    }
-    return;
-  }
-  if (clipLeft < 0) {
-    clipLeft += ctx.dt;
-    if (clipLeft < 0) return;
-    clipLeft = 0;
-  }
-  if (mode === 'show' && greeted && !talking) {
-    // The routine: the next clip the rig has.
-    for (let i = 0; i < rules.show.length; i++) {
-      step = (step + 1) % rules.show.length;
-      const [name, seconds] = rules.show[step];
-      if (clipsHere.has(name)) {
-        play(name, seconds);
-        return;
-      }
-    }
-    return;
-  }
-  lifeIn -= ctx.dt;
-  if (lifeIn <= 0 && !talking) {
-    lifeIn = rules.lifeEvery;
-    for (const name of rules.life) if (clipsHere.has(name)) return play(name, 4.6);
-  }
-}
-
-/** Hangout: turn to face a visitor who comes near, and say whether talking is open. */
-function attend(ctx: GameContext): void {
-  const v = visitorEye();
-  const d = Math.hypot(v.x, v.z);
+/**
+ * Say whether talking is open (hangout: the visitor is near), and greet a visitor who comes near. Nothing turns her
+ * or aims her head from here: the engine's life layer looks at the person by her own Life setting, as the studio's
+ * stage does.
+ */
+function attend(): void {
+  const d = sent.from(npc, visitorEye());
   const nowNear = mode !== 'hangout' || d < rules.nearDistance;
-  if (nowNear !== near || !hudSent) {
+  if (nowNear !== near || sent.on !== walking || !hudSent || orbitAsked || handAsked) {
     near = nowNear;
+    walking = sent.on;
     hudSent = true;
-    hud.set({ near: near ? 1 : 0 });
+    // the orbit, when the page asked for it (`orbit?`: the studio's preview keeping the camera as turned, look.ts)
+    const byHand = handAsked && orbitMoved;
+    const pose =
+      orbitAsked || byHand
+        ? [yaw, pitch, dist, lens, target.x, target.y, target.z].map(
+            (v) => Math.round(v * 1e4) / 1e4,
+          )
+        : null;
+    // Each request gets a fresh reply even when the last reported coordinates match.
+    if (orbitAsked || byHand) hud.invalidate();
+    hud.set({
+      near: near ? 1 : 0,
+      walking: walking ? 1 : 0,
+      ...(orbitAsked ? { orbit: pose } : {}),
+      ...(byHand ? { handOrbit: pose } : {}),
+    });
+    if (handAsked) orbitMoved = false;
+    orbitAsked = handAsked = false;
   }
-  if (mode === 'hangout') {
-    if (near && !greeted && shown) greet();
-    // Face the visitor while they are near; back to the front when they leave.
-    const want = d < rules.nearDistance * 1.6 ? Math.atan2(v.x, v.z) : 0;
-    const next = faceYaw + wrap(want - faceYaw) * Math.min(1, ctx.dt * 2.5);
-    if (Math.abs(next - faceYaw) > 1e-4) {
-      faceYaw = next;
-      Transform.qx[npc] = 0;
-      Transform.qy[npc] = Math.sin(faceYaw / 2);
-      Transform.qz[npc] = 0;
-      Transform.qw[npc] = Math.cos(faceYaw / 2);
-      markMoved(npc, TRANSFORM_FLAGS.ROTATION);
-    }
-  }
-  // Eyes and head on the visitor while they are in front and close enough.
-  lookPoint.x = v.x;
-  lookPoint.y = v.y;
-  lookPoint.z = v.z;
-  const facing = Math.abs(wrap(Math.atan2(v.x, v.z) - faceYaw)) < 1.2;
-  if (near && facing) character.lookAt(npc, lookPoint, 1);
-  else if (looking) character.lookAt(npc, null, 0);
-  looking = near && facing;
+  if (mode === 'hangout' && !sent.on && near && !greeted && shown) greet();
 }
 
 export default defineGame({
@@ -459,33 +479,41 @@ export default defineGame({
     hasPlace = false;
     view = 'half';
     greeting = '';
+    Object.assign(own, owner());
+    pan.x = pan.y = 0;
+    panned = false;
     head = 1.6;
     aspect = 1;
-    coverBottom = coverTop = 0;
-    shown = greeted = talking = near = false;
+    shown = greeted = talking = near = walking = false;
     greetIn = -1;
     clip = 'idle';
-    clipLeft = 0;
-    step = -1;
-    lifeIn = rules.lifeEvery;
     clipsHere.clear();
     room.x0 = room.z0 = -1e3;
     room.x1 = room.z1 = room.top = 1e3;
     goX = goZ = Number.NaN;
-    faceYaw = 0;
-    looking = false;
-    hudSent = false;
-    npc = ctx.spawn(Visited, { x: 0, y: 0, z: 0 });
+    hudSent = sent.on = orbitAsked = handAsked = false;
+    // File order keeps the visited character at entity 1 for the page and XR hooks.
+    npc = loadLevel(ctx, levels.main).named.visited.entity;
     play('idle');
     frame(view);
   },
   update(ctx) {
     for (const event of ctx.events) {
+      // The engine says the clip playing now has ended: the idle fades back in.
+      if (event.tag === 'anim-event') {
+        const { entity, clip: name, name: what } = event.val;
+        if (entity === npc && what === 'ended' && name === clip && clip !== 'idle') play('idle');
+        continue;
+      }
+      sent.end(event, npc, 0);
       if (event.tag !== 'conversation-event' || event.val.entity !== npc) continue;
       const { kind, text } = event.val;
       if (kind === 'status') status(text, ctx);
       else if (kind === 'input' && talking && near) conversation.command(npc, 'ask', 'visit', text);
     }
+    // Arrival can come before the mode logs seat 0 in.
+    const controller = visitor !== 0 ? playerControllerOf(0) : null;
+    if (controller && ctx.player !== visitor) possess(ctx, controller, visitor);
     if (mode === 'hangout' && visitor !== 0) walk(ctx);
     else orbit(ctx);
     if (!shown) return;
@@ -493,7 +521,6 @@ export default defineGame({
       greetIn -= ctx.dt;
       if (greetIn <= 0) greet();
     }
-    behave(ctx);
-    attend(ctx);
+    attend();
   },
 });

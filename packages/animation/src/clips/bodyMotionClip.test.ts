@@ -1,5 +1,3 @@
-// Ported from aos-threejs-poc/tests/unit/bodyMotionClip.test.mjs and
-// aos-threejs-poc/tests/unit/generatedGestureClip.test.mjs @ cdd63b10
 import { Bone, Object3D } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 

@@ -1,0 +1,35 @@
+{
+  "title": "Mint Circuit",
+  "drivers": [
+    {
+      "name": "You",
+      "asset": "char.p0",
+      "class": "nimble"
+    },
+    {
+      "name": "Ember",
+      "asset": "char.p1",
+      "class": "balanced"
+    },
+    {
+      "name": "Pebble",
+      "asset": "char.p2",
+      "class": "heavy"
+    },
+    {
+      "name": "Wisp",
+      "asset": "char.p3",
+      "class": "nimble"
+    },
+    {
+      "name": "Fern",
+      "asset": "char.p4",
+      "class": "balanced"
+    },
+    {
+      "name": "Glint",
+      "asset": "char.p5",
+      "class": "heavy"
+    }
+  ]
+}

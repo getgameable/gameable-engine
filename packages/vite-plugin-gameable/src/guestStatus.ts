@@ -106,16 +106,34 @@ export function guestFreshness(paths: {
  */
 export function guestSources(root: string): string[] {
   const sources = [join(root, 'src'), join(root, 'scripts', 'build-guest.mjs')];
+  const require = createRequire(join(root, 'package.json'));
+  let umbrellaRequire: ReturnType<typeof createRequire> | undefined;
   try {
-    const pkg = realpathSync(
-      dirname(createRequire(join(root, 'package.json')).resolve('gameable/package.json')),
-    );
-    // In the engine repository the guest is built from the SDK workspace's
-    // sources; an installed `gameable` only changes when it is reinstalled.
-    const workspaceSdk = join(pkg, '..', 'sdk', 'src');
-    sources.push(existsSync(workspaceSdk) ? workspaceSdk : join(pkg, 'dist'));
+    umbrellaRequire = createRequire(require.resolve('gameable/package.json'));
   } catch {
-    // No SDK resolvable from here: the app's own files are all there is to check.
+    // Scoped-only applications have no compatibility umbrella.
+  }
+  for (const name of ['@gameable/sdk', '@gameable/wasm-host', 'gameable']) {
+    try {
+      let manifest: string;
+      try {
+        manifest = require.resolve(`${name}/package.json`);
+      } catch {
+        if (umbrellaRequire === undefined) continue;
+        manifest = umbrellaRequire.resolve(`${name}/package.json`);
+      }
+      const pkg = realpathSync(dirname(manifest));
+      const workspaceSdk = join(pkg, '..', 'sdk', 'src');
+      sources.push(
+        name === 'gameable' && existsSync(workspaceSdk)
+          ? workspaceSdk
+          : existsSync(join(pkg, 'src'))
+            ? join(pkg, 'src')
+            : join(pkg, 'dist'),
+      );
+    } catch {
+      // Optional compatibility names need not be installed.
+    }
   }
   return sources;
 }

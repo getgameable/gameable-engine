@@ -24,8 +24,6 @@
 // SPACE: the rig's own, in centimetres. The caller maps vertices in and the result
 // back out, which is exact rather than approximate — a similarity conjugates a
 // rigid motion: S(rel(p)) = (S∘rel∘S⁻¹)(S(p)).
-//
-// Ported from aos-threejs-poc/src/lib/orl/shellDeform.js @ cdd63b10
 
 /**
  * Union-find split of a mesh into connected components by shared vertices.

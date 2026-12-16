@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gameable Engine — splat bake</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      /* Gameable tokens — see STYLE.md. */
+      :root {
+        --canvas: #141519;
+        --s1: #1c1d22;
+        --s2: #24252b;
+        --border: #2e2f36;
+        --text: #f2f2f4;
+        --muted: #9a9ba3;
+        --dim: #5f6069;
+        --mint: #74ecc6;
+        --onmint: #0e1f1a;
+        --pink: #ff7ab8;
+        --mint-tint: rgba(116, 236, 198, 0.12);
+        --glass: rgba(28, 29, 34, 0.6);
+        --glow: 0 12px 30px rgba(255, 122, 184, 0.45);
+        --float: 0 30px 80px rgba(0, 0, 0, 0.55);
+        --font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--canvas);
+        color: var(--text);
+        font: 500 14px/1.5 var(--font);
+        -webkit-font-smoothing: antialiased;
+      }
+      #canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .gm-card {
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      #panel {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        bottom: 16px;
+        width: 320px;
+        overflow-y: auto;
+        z-index: 10;
+      }
+      #status {
+        position: fixed;
+        left: 16px;
+        bottom: 16px;
+        z-index: 10;
+        font: 500 12px/1.5 var(--mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        white-space: pre;
+      }
+      #drop {
+        position: fixed;
+        inset: 0;
+        display: none;
+        place-items: center;
+        background: rgba(10, 11, 14, 0.55);
+        backdrop-filter: blur(6px);
+        z-index: 20;
+        font: 800 22px/1 var(--font);
+        letter-spacing: -0.035em;
+      }
+      #drop.on {
+        display: grid;
+      }
+      .title {
+        font: 800 22px/1.2 var(--font);
+        letter-spacing: -0.035em;
+      }
+      .caps {
+        font: 700 10px/1 var(--font);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+        margin-top: 6px;
+      }
+      .note {
+        font: 500 12px/1.5 var(--font);
+        color: var(--muted);
+      }
+      .gm-error {
+        font: 500 12px/1.45 var(--font);
+        color: var(--pink);
+        word-break: break-word;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      label.field {
+        display: grid;
+        grid-template-columns: 84px 1fr 44px;
+        align-items: center;
+        gap: 8px;
+        font: 600 13px/1 var(--font);
+        color: var(--muted);
+      }
+      label.field output {
+        font: 500 12px/1 var(--mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--dim);
+        text-align: right;
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--mint);
+      }
+      input[type='color'] {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: transparent;
+      }
+      input[type='checkbox'] {
+        accent-color: var(--mint);
+      }
+      .gm-chip {
+        background: transparent;
+        color: var(--text);
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        padding: 7px 12px;
+        font: 700 12px/1 var(--font);
+        cursor: pointer;
+      }
+      .gm-chip:hover {
+        border-color: #3a3b44;
+      }
+      .gm-chip.on {
+        background: var(--mint);
+        color: var(--onmint);
+        border-color: var(--mint);
+      }
+      .gm-seg {
+        display: flex;
+        background: rgba(36, 37, 43, 0.9);
+        border-radius: 999px;
+        padding: 3px;
+      }
+      .gm-seg button {
+        flex: 1;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font: 700 13px/1 var(--font);
+        padding: 8px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .gm-seg button.on {
+        background: #151515;
+        color: var(--text);
+      }
+      .gm-btn {
+        border: 0;
+        border-radius: 999px;
+        padding: 12px 18px;
+        font: 800 14px/1 var(--font);
+        cursor: pointer;
+      }
+      .gm-btn.primary {
+        background: var(--mint);
+        color: var(--onmint);
+        box-shadow: var(--glow);
+      }
+      .gm-btn.primary:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 30px rgba(255, 122, 184, 0.7);
+      }
+      .gm-btn.secondary {
+        background: var(--s2);
+        color: var(--text);
+      }
+      .gm-btn:disabled {
+        background: var(--s1);
+        color: var(--dim);
+        border: 1px solid var(--border);
+        box-shadow: none;
+        transform: none;
+        cursor: default;
+      }
+      .light {
+        background: var(--s1);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        cursor: pointer;
+      }
+      .light.on {
+        background: var(--mint-tint);
+        border-color: var(--mint);
+      }
+      .light .name {
+        font: 700 13px/1 var(--font);
+        flex: 1;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <aside id="panel" class="gm-card"></aside>
+    <div id="status"></div>
+    <div id="drop">Drop a splat or a .light.bin</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

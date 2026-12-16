@@ -1,4 +1,3 @@
-// Ported from aos-threejs-poc/src/lib/bodyMotionClip.js @ cdd63b10
 /**
  * bodyMotionClip — turn a generated per-frame bone-quaternion payload into a
  * first-class mixer clip.
@@ -8,13 +7,13 @@
  * directly into keyframes, so the mixer drives it as an ordinary
  * `AnimationAction` rather than a bespoke post-mixer override.
  *
- * The POC read the rig from `window.__AVATAR_SCENE__` and registered the clip
+ * The rig used to be read from `window.__AVATAR_SCENE__` and the clip registered
  * into `window.__AVATAR_MIXER__` / `window.__AVATAR_ACTIONS__` through a
  * `window.__DIRECT_PLAY__` hold. All of that is gone: the rig root is injected,
  * and registering the clip is `animator.addClip(name, clip)`. `playGeneratedClip`
- * had no portable core left once the globals went, so it is not ported —
- * {@link computeRootDelta} is, because the root-motion commit formula is the
- * part that was hard to get right.
+ * had no portable core left once the globals went, so it was dropped —
+ * {@link computeRootDelta} was kept, because the root-motion commit formula is
+ * the part that was hard to get right.
  */
 import {
   AnimationClip,
@@ -54,14 +53,14 @@ export type RootMode = 'travel' | 'lock';
 
 /** Options for {@link buildBodyMotionClip}. */
 export interface BuildBodyMotionClipOptions {
-  /** The rig root the clip binds to. Replaces the POC's `window.__AVATAR_SCENE__`. */
+  /** The rig root the clip binds to. Replaces the old `window.__AVATAR_SCENE__`. */
   root: Object3D;
   /** Clip name; defaults to `generated_motion`. */
   name?: string;
   /** See {@link RootMode}; defaults to `travel`. */
   rootMode?: RootMode;
   /**
-   * Called once per bone name that is absent from the rig, instead of the POC's
+   * Called once per bone name that is absent from the rig, instead of the old
    * `console.warn`. Omit to ignore missing bones silently.
    */
   onMissingBone?: (boneName: string) => void;

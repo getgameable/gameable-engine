@@ -98,6 +98,101 @@
       #error.visible {
         display: block;
       }
+      /* ?light=: the relighting panel, a glass card in the right stack. */
+      #lighting {
+        position: fixed;
+        top: 28px;
+        right: 28px;
+        width: 300px;
+        box-sizing: border-box;
+        max-height: calc(100% - 146px - env(safe-area-inset-bottom, 0px));
+        overflow: auto;
+        scrollbar-width: thin;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 14px 16px;
+        background: var(--glass);
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        z-index: 10;
+      }
+      #lighting .caps {
+        margin-top: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      #lighting .chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      #lighting .gm-chip {
+        padding: 7px 12px;
+        border: 1.5px solid var(--border);
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text);
+        font: 700 12px/1 var(--font);
+        cursor: pointer;
+      }
+      #lighting .gm-chip:hover {
+        border-color: #3a3b44;
+      }
+      #lighting .gm-chip.on {
+        background: var(--mint);
+        border-color: var(--mint);
+        color: var(--onmint);
+      }
+      #lighting .gm-chip:focus-visible,
+      #lighting input:focus-visible {
+        outline: 2px solid var(--pink);
+        outline-offset: 3px;
+      }
+      #lighting .row {
+        display: grid;
+        grid-template-columns: 92px 1fr 36px;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      #lighting input[type='range'] {
+        width: 100%;
+        accent-color: var(--mint);
+      }
+      #lighting output {
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        color: var(--dim);
+      }
+      #lighting input[type='color'] {
+        width: 36px;
+        height: 28px;
+        padding: 2px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(20, 21, 25, 0.6);
+        cursor: pointer;
+      }
+      @media (max-width: 760px) {
+        #lighting {
+          top: auto;
+          right: 14px;
+          left: 14px;
+          width: auto;
+          bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+          max-height: 45%;
+        }
+      }
       /* Made with Gameable — keep the badge clear of the viewport controls. */
       .brand {
         position: fixed;

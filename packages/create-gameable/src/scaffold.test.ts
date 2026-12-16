@@ -332,3 +332,70 @@ describe('envExample', () => {
     expect(envExample(false).startsWith('#')).toBe(true);
   });
 });
+
+describe('a game made from a published package', () => {
+  it('turns the engine sources off in the Vite plugin, whatever options the template gives it', () => {
+    const tpl = `${scratch}/template-talk`;
+    mkdirSync(tpl, { recursive: true });
+    writeFileSync(
+      `${tpl}/package.json`,
+      JSON.stringify({ name: 't', dependencies: { gameable: '*' } }),
+      'utf8',
+    );
+    writeFileSync(
+      `${tpl}/template.json`,
+      JSON.stringify({ name: 'talk', title: 'T', description: 'd' }),
+      'utf8',
+    );
+    const configs: Record<string, string> = {
+      'plugins: [gameable()],': 'plugins: [gameable({ source: false })],',
+      'plugins: [gameable({ talk: true })],': 'plugins: [gameable({ source: false, talk: true })],',
+      'plugins: [gameable({ source: true })],': 'plugins: [gameable({ source: true })],',
+    };
+    for (const [given, made] of Object.entries(configs)) {
+      writeFileSync(`${tpl}/vite.config.ts`, `export default { ${given} };\n`, 'utf8');
+      const dir = `${scratch}/out-talk`;
+      rmSync(dir, { recursive: true, force: true });
+      scaffold({
+        targetDir: dir,
+        templateDir: tpl,
+        manifest: readManifest(tpl, 'talk'),
+        name: 'talk-game',
+        title: 'Talk',
+        versions: { mode: 'semver', version: '0.4.2', gameDir: dir },
+        aam: false,
+      });
+      expect(readFileSync(`${dir}/vite.config.ts`, 'utf8'), given).toBe(
+        `export default { ${made} };\n`,
+      );
+    }
+  });
+
+  it('gives a template with a vitest config a test command that runs vitest itself', () => {
+    const tpl = `${scratch}/template-tests`;
+    mkdirSync(tpl, { recursive: true });
+    writeFileSync(`${tpl}/package.json`, JSON.stringify({ name: 't' }), 'utf8');
+    writeFileSync(
+      `${tpl}/template.json`,
+      JSON.stringify({ name: 'tests', title: 'T', description: 'd' }),
+      'utf8',
+    );
+    writeFileSync(`${tpl}/vitest.config.ts`, 'export default {\n  test: {},\n};\n', 'utf8');
+    const dir = `${scratch}/out-tests`;
+    scaffold({
+      targetDir: dir,
+      templateDir: tpl,
+      manifest: readManifest(tpl, 'tests'),
+      name: 'tests-game',
+      title: 'Tests',
+      versions: { mode: 'semver', version: '0.4.2', gameDir: dir },
+      aam: false,
+    });
+    // NODE_ENV stays vitest's own: under `production` a jsdom test cannot import node:fs.
+    const { scripts } = JSON.parse(readFileSync(`${dir}/package.json`, 'utf8')) as {
+      scripts: Record<string, string>;
+    };
+    expect(scripts.test).toBe('vitest run --passWithNoTests');
+    expect(existsSync(`${dir}/scripts`)).toBe(false);
+  });
+});

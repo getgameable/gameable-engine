@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "party-arena",
+  "title": "Lantern Shuffle",
+  "description": "Lantern Shuffle: a solo party arena with five AI rivals.",
+  "genres": [
+    "party",
+    "social deduction",
+    "social-deduction",
+    "hide and seek",
+    "prop hunt",
+    "bowling",
+    "tennis"
+  ],
+  "camera": ["third-person"],
+  "input": ["keyboard-mouse", "touch"],
+  "multiplayer": {
+    "minSeats": 1,
+    "maxSeats": 1
+  },
+  "modules": ["characters", "physics", "input", "audio"],
+  "settings": {
+    "file": "settings.json",
+    "keys": {}
+  },
+  "keywords": [
+    "hidden roles",
+    "seeker",
+    "runners",
+    "tasks",
+    "knock off",
+    "last standing",
+    "knockout",
+    "hazard arena",
+    "minigames",
+    "tag",
+    "last survivor",
+    "bots",
+    "shove",
+    "shrinking tiles"
+  ],
+  "examplePrompts": [
+    "Make a shrinking platform party with shoves and a last survivor.",
+    "Make a hidden role party with a seeker and runner tasks.",
+    "Make a rotation of short elimination minigames."
+  ],
+  "limits": [
+    "Bots are a template roster; GameMode registers only the local seat in solo",
+    "Five rounds; two minigames; third-person camera only. Other family games need camera and rule adaptations.",
+    "No persistence between visits: every visit starts a fresh match.",
+    "Edit src/game.ts and content tables; JSON settings have an empty allowlist."
+  ],
+  "notSupported": [
+    "Online multiplayer without adapting seatFor and host room plumbing",
+    "Prop disguise, voting, sabotage, weapon roles, random item drops, ragdolls and sports simulations require new rules",
+    "Generic player parity with this template-specific host page"
+  ]
+}

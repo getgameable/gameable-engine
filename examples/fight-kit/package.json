@@ -1,0 +1,20 @@
+{
+  "name": "@gameable/example-fight-kit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A fighting game on the engine's fight kit alone: two studio characters, the fight pack's moves, the fight driver, the rag-doll and the fight camera, driven from the guest.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build:direct": "vite build --mode direct",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "gameable": "*",
+    "three": "0.186.0"
+  },
+  "devDependencies": {
+    "vite": "8.3.0"
+  }
+}

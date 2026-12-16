@@ -32,6 +32,27 @@ jobs:
       - name: npm run build
         run: npm run build
 
+  # A new game made the way a user makes one: the release published to a local
+  # registry, create-gameable run from it, the game installed and built. A
+  # package the release needs but does not publish fails here, before release.
+  registry:
+    name: new game from a registry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Publish to a local registry, create, install and build
+        run: node tools/release/registry-smoke.mjs --template fps --template third-person
+
   # Real-GPU end-to-end tests. Disabled until a self-hosted Windows runner with
   # a GPU is registered; flip `if:` to `github.event_name != 'pull_request'`
   # (or remove it) at that point. Kept here so the job definition is reviewed

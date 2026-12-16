@@ -22,9 +22,9 @@ const LINKED: VersionContext = {
 };
 
 describe('isEnginePackage', () => {
-  it('recognises the one published package, not the workspace ones', () => {
+  it('recognises scoped packages and the compatibility umbrella', () => {
     expect(isEnginePackage('gameable')).toBe(true);
-    expect(isEnginePackage('@gameable/sdk')).toBe(false);
+    expect(isEnginePackage('@gameable/sdk')).toBe(true);
     expect(isEnginePackage('three')).toBe(false);
   });
 });
@@ -64,7 +64,7 @@ describe('packed dependencies', () => {
     const ctx: VersionContext = {
       mode: 'packed',
       version: '0.0.0',
-      gameDir: '/games/mystery',
+      gameDir: '/games/race',
       packagesDir: '/games/packs',
     };
     expect(engineDependency('gameable', '*', ctx)).toBe('file:../packs/gameable-0.0.0.tgz');
@@ -130,5 +130,61 @@ describe('gamePackageJson', () => {
     expect(pkg.files).toBeUndefined();
     expect(pkg.workspaces).toBeUndefined();
     expect(pkg.publishConfig).toBeUndefined();
+  });
+});
+
+describe('independent release pins', () => {
+  const versions = { '@gameable/sdk': '0.3.2', '@gameable/character': '1.4.7' };
+  it('uses each package version rather than the scaffolder version', () => {
+    for (const [name, version] of Object.entries(versions)) {
+      expect(engineDependency(name, '*', { ...PUBLISHED, versions })).toBe(version);
+    }
+  });
+  it('refreshes an explicit scoped pin from the release manifest', () => {
+    expect(engineDependency('@gameable/character', '1.0.0', { ...PUBLISHED, versions })).toBe(
+      '1.4.7',
+    );
+  });
+  it('links the owning workspace and names scoped npm archives', () => {
+    expect(engineDependency('@gameable/character', '*', { ...LINKED, versions })).toBe(
+      'file:../../packages/character',
+    );
+    expect(
+      engineDependency('@gameable/character', '*', {
+        ...PUBLISHED,
+        versions,
+        mode: 'packed',
+        packagesDir: 'F:/games/packs',
+      }),
+    ).toBe('file:../packs/gameable-character-1.4.7.tgz');
+  });
+  it('rejects a workspace dependency without a release pin', () => {
+    expect(() => engineDependency('@gameable/missing', '*', { ...PUBLISHED, versions })).toThrow(
+      'No release version',
+    );
+  });
+});
+
+it('refuses unpublished registry dependencies and permits checkout links', () => {
+  const versions = { '@gameable/sdk': '0.3.2' };
+  expect(() => engineDependency('@gameable/world', '0.0.0', { ...PUBLISHED, versions })).toThrow(
+    'No release version for @gameable/world',
+  );
+  expect(engineDependency('@gameable/world', '0.0.0', { ...LINKED, versions })).toBe(
+    'file:../../packages/world',
+  );
+});
+
+it('routes transitive packed dependencies to supplied archives', () => {
+  const ctx: VersionContext = {
+    ...PUBLISHED,
+    mode: 'packed',
+    packagesDir: 'F:/games/packs',
+    versions: { '@gameable/sdk': '0.3.2', '@gameable/animation': '1.2.3' },
+  };
+  const pkg = gamePackageJson({ dependencies: { '@gameable/sdk': '0.0.0' } }, 'game', ctx);
+  expect(pkg.overrides).toEqual({
+    '@gameable/sdk': 'file:../packs/gameable-sdk-0.3.2.tgz',
+    '@gameable/animation': 'file:../packs/gameable-animation-1.2.3.tgz',
   });
 });

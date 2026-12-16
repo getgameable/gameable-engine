@@ -14,7 +14,7 @@ license = "UNLICENSED"
 
 # This crate is deliberately its own cargo workspace root: the repository is an
 # npm workspace, not a cargo one, and an empty `[workspace]` stops cargo from
-# walking up F:/work looking for a parent manifest.
+# walking up the parent folders looking for a parent manifest.
 [workspace]
 
 [lib]

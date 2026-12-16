@@ -1,6 +1,6 @@
 {
   "name": "@gameable/animation",
-  "version": "0.0.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Layered animator: body mixer and state machine, additive gestures, ARKit face, procedurals.",
@@ -16,12 +16,20 @@
   "files": [
     "dist",
     "assets",
-    "tools"
+    "tools",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "peerDependencies": {
-    "three": ">=0.186.0 <0.187.0"
+    "three": ">=0.186.0 <0.187.0",
+    "@gameable/core": "^0.2.0"
   },
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node ../../tools/release/pack-package.mjs",
+    "postpack": "node ../../tools/release/pack-package.mjs --restore"
+  },
+  "devDependencies": {
+    "@gameable/core": "0.2.0"
   }
 }

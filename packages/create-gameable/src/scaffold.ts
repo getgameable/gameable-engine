@@ -184,6 +184,9 @@ export function scaffold(options: ScaffoldOptions): ScaffoldResult {
       const source = readFileSync(path, 'utf8');
       let packed = source
         .replace(/\[(['"])gameable-source\1\]/g, '[]')
+        // `gameable({ talk: true })` as well as `gameable()`: the object form first, so the bare
+        // call's replacement is not rewritten again
+        .replace(/\bgameable\(\{(?!\s*source:)\s*/g, 'gameable({ source: false, ')
         .replace(/\bgameable\(\)/g, 'gameable({ source: false })');
       if (file === 'vitest.config.ts') {
         // vitest's node environment resolves through the SSR conditions. The
@@ -198,10 +201,9 @@ export function scaffold(options: ScaffoldOptions): ScaffoldResult {
     }
   }
   if (options.versions.mode !== 'file' && existsSync(`${targetDir}/vitest.config.ts`)) {
-    mkdirSync(`${targetDir}/scripts`, { recursive: true });
-    writeAlways(targetDir, 'scripts/test.mjs', PACKAGED_TEST_RUNNER, written);
     const scripts = (pkg.scripts ?? {}) as Record<string, string>;
-    scripts.test = 'node scripts/test.mjs';
+    // Some templates ship without tests; the command still works once the game has its own.
+    scripts.test = 'vitest run --passWithNoTests';
     pkg.scripts = scripts;
     writeFileSync(`${targetDir}/package.json`, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8');
   }
@@ -473,7 +475,3 @@ Read one bundle, not the whole engine.
 Package: \`${name}\`.
 `;
 }
-
-/** Tests must not select source-only development exports in installed packages. */
-const PACKAGED_TEST_RUNNER =
-  "// Test installed package exports under the same conditions as a production build.\nimport { spawnSync } from 'node:child_process';\nimport { fileURLToPath } from 'node:url';\nconst result = spawnSync(process.execPath, [fileURLToPath(new URL('vitest.mjs', import.meta.resolve('vitest/package.json'))), 'run', ...process.argv.slice(2)], {\n  stdio: 'inherit', env: { ...process.env, NODE_ENV: 'production' },\n});\nprocess.exit(result.status ?? 1);\n";

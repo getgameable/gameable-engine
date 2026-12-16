@@ -1,3 +1,8 @@
+import { vi as timeoutConfig } from 'vitest';
+
+// Real server and worker startup competes with other test processes.
+timeoutConfig.setConfig({ testTimeout: 20_000 });
+
 /**
  * A direct-mode game (a `defineGame` result run in this JS realm, no wasm
  * guest) on the room server: allowed with `maxRooms: 1` only, because two

@@ -1,8 +1,8 @@
 // Load one character bundle: its manifest, its per-branch mesh topology, and every
 // byte the decoder chain and the rig backend will need.
 //
-// ONE LOADER FOR BOTH LAYOUTS, which is the shape the POC arrived at and the reason
-// its two bundle generations still share a pipeline:
+// ONE LOADER FOR BOTH LAYOUTS, which is the reason the two bundle generations still
+// share a pipeline:
 //
 //   multi_region   `scene.json` names the branches, their meshes and their decoders.
 //   schema_version 1  flat `geom`/`appr`/`mesh` plus an `export_manifest.json`, no
@@ -16,8 +16,7 @@
 // (`directoryResolver`). That is also what makes the tests able to drive a whole bundle
 // out of an in-memory map.
 //
-// Replaces aos-threejs-poc/src/ogs/assets/* and lib/ogsContentPacks.js @ cdd63b10; the
-// Asset Manager plumbing, the disk cache and the streaming path are dropped.
+// The Asset Manager plumbing, disk cache and streaming path this once had are gone.
 
 import {
   parseExpressionSpace,
@@ -101,7 +100,7 @@ function decodeJson(bytes: Uint8Array, name: string): unknown {
  * ```ts
  * import { loadCharacterBundle } from 'gameable/character';
  *
- * const bundle = await loadCharacterBundle('/assets/characters/myra/');
+ * const bundle = await loadCharacterBundle('assets/characters/myra/');
  * console.log(bundle.manifest.rig.backend, bundle.manifest.expressionSpace.dim);
  * ```
  */

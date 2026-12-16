@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://gameable.avataros.dev/schemas/assets.schema.json",
+  "$id": "https://engine.gameable.com/schemas/assets.schema.json",
   "title": "Gameable Engine asset manifest",
   "description": "assets.json: the string-id contract between game logic (guest) and the host. Game code refers to assets by id only; the host resolves ids to bytes.",
   "type": "object",
@@ -20,6 +20,16 @@
       "description": "Prefix joined to every relative asset src. Defaults to the manifest's own directory.",
       "type": "string"
     },
+    "include": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
+    "exclude": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true
+    },
     "assets": {
       "description": "Every asset the game can reference, keyed by a unique id.",
       "type": "array",
@@ -35,19 +45,39 @@
       "additionalProperties": false,
       "properties": {
         "id": {
-          "description": "Stable identifier used by game logic. Renaming an id is a breaking change.",
+          "description": "Stable identifier used by game logic. Keep previous ids in aliases.",
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]*$",
           "minLength": 1,
           "maxLength": 64
         },
+        "aliases": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]*$",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "uniqueItems": true
+        },
         "type": {
           "description": "What the host should load this as.",
           "type": "string",
-          "enum": ["splat", "gltf", "character", "audio"]
+          "enum": ["splat", "gltf", "character", "audio", "video"]
         },
         "src": {
           "description": "Relative path (resolved against baseUrl) or absolute URL. Never seen by game logic.",
+          "type": "string",
+          "minLength": 1
+        },
+        "poster": {
+          "description": "A still shown until a video's first frame (a cutscene's poster); relative path or absolute URL like src. Only on video entries.",
+          "type": "string",
+          "minLength": 1
+        },
+        "bakedLighting": {
+          "description": "A splat's baked lighting: a .light.bin the bake editor (examples/splat-bake) wrote for this very splat, drawn with it. Relative path or absolute URL like src. Only on splat entries.",
           "type": "string",
           "minLength": 1
         },
@@ -65,6 +95,15 @@
         },
         "rig": {
           "$ref": "#/$defs/rig"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 of pinned source bytes, verified by the asset registry."
+        },
+        "mutable": {
+          "type": "boolean",
+          "description": "Keep a remote source live when bundling instead of downloading and pinning it."
         }
       },
       "allOf": [
@@ -85,7 +124,7 @@
           "if": {
             "properties": {
               "type": {
-                "enum": ["audio", "splat"]
+                "enum": ["audio", "splat", "video"]
               }
             },
             "required": ["type"]
@@ -93,6 +132,36 @@
           "then": {
             "not": {
               "required": ["rig"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["splat", "gltf", "character", "audio"]
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "not": {
+              "required": ["poster"]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["gltf", "character", "audio", "video"]
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "not": {
+              "required": ["bakedLighting"]
             }
           }
         }
@@ -211,6 +280,11 @@
             "minLength": 1
           }
         },
+        "light": {
+          "description": "A lighter copy of the same character (aosrig-splat: its character.json, resolved like pack): drawn first, src taking over once it is down, or all a phone loads.",
+          "type": "string",
+          "minLength": 1
+        },
         "expressionSpace": {
           "type": "object",
           "required": ["kind", "dim"],
@@ -287,7 +361,7 @@
   "examples": [
     {
       "version": 1,
-      "baseUrl": "/assets/",
+      "baseUrl": "assets/",
       "assets": [
         {
           "id": "arena",

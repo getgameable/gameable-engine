@@ -1,0 +1,149 @@
+{
+  "format": 1,
+  "actors": [
+    {
+      "name": "match",
+      "class": "StreetMatch",
+      "position": [0, 0, 0]
+    },
+    {
+      "name": "playerStart",
+      "class": "PlayerStart",
+      "position": [-0.7, 5.15, 0]
+    },
+    {
+      "name": "ball",
+      "class": "StreetBall",
+      "position": [0, 4.3, 0]
+    },
+    {
+      "name": "broadcast",
+      "class": "CameraActor",
+      "position": [0, 18, 17]
+    },
+    {
+      "name": "navigation",
+      "class": "NavigationBounds",
+      "position": [0, 4, 0],
+      "props": {
+        "halfExtents": [10, 2, 6],
+        "build": "flat",
+        "cellSize": 0.5
+      }
+    },
+    {
+      "name": "athlete0",
+      "class": "StreetAthlete",
+      "position": [-0.7, 5.15, 0],
+      "props": {
+        "character": "char.hero",
+        "label": "Lanterns 1"
+      }
+    },
+    {
+      "name": "athlete1",
+      "class": "StreetAthlete",
+      "position": [-4.5, 5.15, 0],
+      "props": {
+        "label": "Lanterns 2"
+      }
+    },
+    {
+      "name": "athlete2",
+      "class": "StreetAthlete",
+      "position": [-7.0, 5.15, 3],
+      "props": {
+        "label": "Lanterns 3"
+      }
+    },
+    {
+      "name": "athlete3",
+      "class": "StreetAthlete",
+      "position": [2.0, 5.15, -3],
+      "props": {
+        "label": "Comets 1"
+      }
+    },
+    {
+      "name": "athlete4",
+      "class": "StreetAthlete",
+      "position": [4.5, 5.15, 0],
+      "props": {
+        "label": "Comets 2"
+      }
+    },
+    {
+      "name": "athlete5",
+      "class": "StreetAthlete",
+      "position": [7.0, 5.15, 3],
+      "props": {
+        "label": "Comets 3"
+      }
+    },
+    {
+      "name": "eastGoal",
+      "class": "TriggerBox",
+      "position": [10.5, 5, 0],
+      "props": {
+        "halfExtents": [0.5, 3, 1.8]
+      }
+    },
+    {
+      "name": "westGoal",
+      "class": "TriggerBox",
+      "position": [-10.5, 5, 0],
+      "props": {
+        "halfExtents": [0.5, 3, 1.8]
+      }
+    },
+    {
+      "name": "northOut",
+      "class": "TriggerBox",
+      "position": [0, 5, -6.5],
+      "props": {
+        "halfExtents": [12, 3, 0.5]
+      }
+    },
+    {
+      "name": "southOut",
+      "class": "TriggerBox",
+      "position": [0, 5, 6.5],
+      "props": {
+        "halfExtents": [12, 3, 0.5]
+      }
+    },
+    {
+      "name": "eastOut",
+      "class": "TriggerBox",
+      "position": [11.5, 5, 0],
+      "props": {
+        "halfExtents": [0.5, 3, 7]
+      }
+    },
+    {
+      "name": "westOut",
+      "class": "TriggerBox",
+      "position": [-11.5, 5, 0],
+      "props": {
+        "halfExtents": [0.5, 3, 7]
+      }
+    },
+    {
+      "name": "courtFloor",
+      "class": "BlockingVolume",
+      "position": [0, 3.8, 0],
+      "props": {
+        "halfExtents": [12, 0.2, 8]
+      }
+    },
+    {
+      "name": "courtDeck",
+      "class": "MeshActor",
+      "position": [0, 3.9, 0],
+      "props": {
+        "scale": [24, 0.2, 16],
+        "tint": [0.11, 0.114, 0.133]
+      }
+    }
+  ]
+}

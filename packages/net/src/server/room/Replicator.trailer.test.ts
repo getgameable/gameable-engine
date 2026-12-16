@@ -82,6 +82,7 @@ function room(): {
       commands,
       camera: CAMERA,
       hud: undefined,
+      ui: undefined,
     };
     applyOutput(adapter, out);
     adapter.applyBodyRows(new Float32Array(physics.rows.flat()), physics.rows.length);
@@ -148,4 +149,16 @@ describe('Replicator: the player trailer', () => {
     for (let p = 0; p < 4; p += 1) replicator.viewFor(p).takeRows();
     expect(physics.reads).toBe(1);
   });
+});
+
+it('carries view generations without a body, including wrapped zero, and keeps them through welcome', () => {
+  const { replicator, step } = room();
+  replicator.add(0);
+  step([spawn(5), { tag: 'set-player-entity', val: { player: 0, entity: 5, spawn: 65535 } }]);
+  expect(replicator.viewFor(0).takeRows().player?.spawn).toBe(65535);
+  replicator.snapshotFor(0); // reconnect/resume welcome restarts rows, not the view generation
+  step();
+  expect(replicator.viewFor(0).takeRows().player?.spawn).toBe(65535);
+  step([{ tag: 'set-player-entity', val: { player: 0, entity: 5, spawn: 0 } }]);
+  expect(replicator.viewFor(0).takeRows().player?.spawn).toBe(0);
 });

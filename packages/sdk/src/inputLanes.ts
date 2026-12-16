@@ -21,6 +21,8 @@ export interface InputLanes {
   mouse: MouseState;
   gamepads: MutableGamepad[];
   gamepadCount: number;
+  control: NonNullable<InputState['control']>;
+  hasControl: boolean;
   focused: boolean;
 }
 
@@ -68,6 +70,12 @@ export function copyInput(to: InputLanes, src: InputState): void {
     for (let a = 0; a < 6; a += 1) pad.axes[a] = from.axes[a] ?? 0;
   }
   to.gamepadCount = n;
+  to.hasControl = src.control != null;
+  to.control.yaw = src.control?.yaw ?? 0;
+  to.control.pitch = src.control?.pitch ?? 0;
+  to.control.moveX = src.control?.moveX ?? 0;
+  to.control.moveY = src.control?.moveY ?? 0;
+  to.control.spawn = src.control?.spawn ?? 0;
   to.focused = src.focused;
 }
 
@@ -86,6 +94,8 @@ export function clearLanes(to: InputLanes): void {
   to.keysReleased.fill(0);
   Object.assign(to.mods, neutral.mods);
   Object.assign(to.mouse, neutral.mouse);
+  Object.assign(to.control, neutral.control);
+  to.hasControl = false;
   to.gamepadCount = 0;
   to.focused = true;
 }
@@ -126,6 +136,8 @@ export function makeLanes(): InputLanes {
     },
     gamepads: [makeGamepad(), makeGamepad(), makeGamepad(), makeGamepad()],
     gamepadCount: 0,
+    control: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, spawn: 0 },
+    hasControl: false,
     focused: true,
   };
 }

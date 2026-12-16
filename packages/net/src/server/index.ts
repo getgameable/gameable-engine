@@ -15,3 +15,5 @@ export * from './identity/index.js';
 export * from './inbound/index.js';
 export * from './room/index.js';
 export * from './store/index.js';
+
+export { readHeadlessWorld } from '@gameable/world/headless';
