@@ -48,6 +48,9 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: npm 12, as the release workflow uses
+        run: npm install --global npm@12
+
       - run: npm ci
 
       - name: Publish to a local registry, create, install and build

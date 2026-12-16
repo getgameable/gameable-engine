@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { packedPackage } from './pack-output.mjs';
 import { PRIVATE_REGISTRY_ENV, publicPackages, publishPackages } from './packages.mjs';
 
 /** The registry an `--offline` run reports, when no `--registry` is given: nothing is sent. */
@@ -41,6 +42,7 @@ const safeCodes = new Set([
   'EAI_AGAIN',
   'NPM_FAILED',
   'INVALID_STAGE_LIST',
+  'INVALID_PACK_OUTPUT',
   'LFS_POINTER',
   'ARCHIVE_CHANGED',
 ]);
@@ -211,7 +213,12 @@ export function createNpmAdapter(
         const output = checked(['pack', '--json', '--pack-destination', destination], dir, {
           GAMEABLE_PACK_BUILT: '1',
         });
-        const packed = JSON.parse(output.slice(output.search(/^\[\s*\{/m)))[0];
+        let packed;
+        try {
+          packed = packedPackage(output);
+        } catch (error) {
+          throw failure(error.message, 'INVALID_PACK_OUTPUT');
+        }
         for (const { path } of packed.files) {
           const file = join(dir, path);
           // Pointer headers fit in the first 100 bytes; avoid reading large assets.

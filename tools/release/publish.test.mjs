@@ -11,6 +11,7 @@ import {
   publishRelease,
   registryUrl,
 } from './publish.mjs';
+import { packedPackage } from './pack-output.mjs';
 
 const REGISTRY = 'https://registry.test/npm/';
 
@@ -239,6 +240,25 @@ test('npm probe treats only E404 as absence and keeps auth/network failures fata
   await assert.rejects(
     createNpmAdapter(REGISTRY, () => ({ status: 0, stdout: '"9.9.9"' })).probe(pkg),
   );
+});
+
+test('npm pack output is read from npm 11 and npm 12, after lifecycle lines', () => {
+  const packed = { name: '@gameable/core', filename: 'gameable-core-0.2.0.tgz', files: [] };
+  const lines = '\n> @gameable/core@0.2.0 prepack\n> node pack.mjs\n\n[info] packing\n';
+  for (const value of [[packed], { '@gameable/core': packed }])
+    for (const before of ['', lines])
+      assert.deepEqual(packedPackage(`${before}${JSON.stringify(value, null, 2)}\n`), packed);
+  for (const output of ['', 'npm notice\n', '[\n]\n', '{\n  "error": {}\n}\n'])
+    assert.throws(() => packedPackage(output));
+});
+
+test('npm pack output can follow formatted JSON from a lifecycle script', () => {
+  const packed = { name: '@gameable/core', filename: 'gameable-core-0.2.0.tgz', files: [] };
+  const lifecycle = JSON.stringify({ step: 'packing' }, null, 2);
+  for (const value of [[packed], { '@gameable/core': packed }]) {
+    const report = JSON.stringify(value, null, 2);
+    assert.deepEqual(packedPackage(`${lifecycle}\n${report}\n`), packed);
+  }
 });
 
 test('npm publish uses the archive, selected registry and disables scripts/provenance', async () => {

@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { packedPackage } from './pack-output.mjs';
 import { publishPackages } from './packages.mjs';
 
 // These entries import versioned gameable:engine/* modules supplied only by
@@ -107,9 +108,7 @@ for (const pkg of ordered) {
     const output = npmRun(['pack', '--json', '--pack-destination', temp], dir, {
       GAMEABLE_PACK_BUILT: '1',
     });
-    // npm may forward lifecycle stdout before its JSON result.
-    const start = output.search(/^\[\s*\{/m);
-    const packed = JSON.parse(output.slice(start))[0];
+    const packed = packedPackage(output);
     report.size = packed.size;
     report.files = packed.files.length;
     report.archive = join(temp, packed.filename);
